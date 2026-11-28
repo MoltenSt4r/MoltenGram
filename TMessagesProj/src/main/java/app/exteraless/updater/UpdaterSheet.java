@@ -35,11 +35,13 @@ import org.telegram.messenger.browser.Browser;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.LineProgressView;
 import org.telegram.ui.Components.RadialProgressView;
 
 import app.exteraless.icons.IconShapeHelper;
+import app.exteraless.ota.MoltenGramOtaManager;
 import app.exteraless.settings.AboutHeaderCell;
 import tw.nekomimi.nekogram.helpers.remote.UpdateHelper;
 import xyz.nextalone.nagram.NaConfig;
@@ -54,17 +56,14 @@ public class UpdaterSheet extends BottomSheet {
     private static final int[] CHANNELS = {
             UpdateHelper.UPDATE_OFF,
             UpdateHelper.UPDATE_CHANNEL_RELEASE,
-            UpdateHelper.UPDATE_CHANNEL_BETA,
     };
     private static final int[] CHANNEL_NAMES = {
             R.string.OEUpdaterChannelOff,
             R.string.OEUpdaterChannelStable,
-            R.string.OEUpdaterChannelBeta,
     };
     private static final int[] CHANNEL_INFO = {
             R.string.OEUpdaterChannelOffInfo,
             R.string.OEUpdaterChannelStableInfo,
-            R.string.OEUpdaterChannelBetaInfo,
     };
 
     private final BaseFragment fragment;
@@ -219,8 +218,37 @@ public class UpdaterSheet extends BottomSheet {
         channelInfo.setTextColor(getThemedColor(Theme.key_dialogTextGray2));
         content.addView(channelInfo, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 4, 8, 4, 0));
 
+        MoltenGramOtaManager otaManager = MoltenGramOtaManager.getInstance();
+        TextCheckCell betaToggle = new TextCheckCell(context, resourcesProvider);
+        betaToggle.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), Theme.RIPPLE_MASK_ROUNDRECT_6DP));
+        betaToggle.setTextAndValueAndCheck(getString(R.string.OpenExteraUpdatesBeta),
+                getString(R.string.OpenExteraUpdatesBetaDesc), otaManager.isIncludeBeta(), true, true);
+        betaToggle.setOnClickListener(v -> {
+            boolean next = !otaManager.isIncludeBeta();
+            otaManager.setIncludeBeta(next);
+            betaToggle.setChecked(next);
+            if (!downloading) {
+                check();
+            }
+        });
+        content.addView(betaToggle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 12, 0, 0));
+
+        TextCheckCell canaryToggle = new TextCheckCell(context, resourcesProvider);
+        canaryToggle.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), Theme.RIPPLE_MASK_ROUNDRECT_6DP));
+        canaryToggle.setTextAndValueAndCheck(getString(R.string.OpenExteraUpdatesCanary),
+                getString(R.string.OpenExteraUpdatesCanaryDesc), otaManager.isIncludeCanary(), true, false);
+        canaryToggle.setOnClickListener(v -> {
+            boolean next = !otaManager.isIncludeCanary();
+            otaManager.setIncludeCanary(next);
+            canaryToggle.setChecked(next);
+            if (!downloading) {
+                check();
+            }
+        });
+        content.addView(canaryToggle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 0));
+
         content.addView(createLink(context, R.drawable.msg_link, getString(R.string.OEUpdaterAllReleases), () ->
-                Browser.openUrl(getContext(), GitHubUpdater.RELEASES_URL)), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 40, 0, 20, 0, 0));
+                Browser.openUrl(getContext(), GitHubUpdater.RELEASES_URL)), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 40, 0, 16, 0, 0));
 
         setCustomView(content);
         updateChannel();
@@ -272,6 +300,9 @@ public class UpdaterSheet extends BottomSheet {
 
     private static int currentChannelIndex() {
         int channel = NaConfig.INSTANCE.getAutoUpdateChannel().Int();
+        if (channel == UpdateHelper.UPDATE_CHANNEL_BETA) {
+            return 1;
+        }
         for (int i = 0; i < CHANNELS.length; i++) {
             if (CHANNELS[i] == channel) {
                 return i;

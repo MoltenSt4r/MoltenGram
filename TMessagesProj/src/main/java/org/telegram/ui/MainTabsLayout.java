@@ -1345,12 +1345,12 @@ public class MainTabsLayout extends AnimatedLinearLayout {
 
     {
         expressivePillLeftSpring.setSpring(new SpringForce()
-                .setStiffness(480f)
-                .setDampingRatio(0.72f));
+                .setStiffness(340f)
+                .setDampingRatio(0.85f));
         expressivePillLeftSpring.setMinimumVisibleChange(0.5f);
         expressivePillRightSpring.setSpring(new SpringForce()
-                .setStiffness(480f)
-                .setDampingRatio(0.72f));
+                .setStiffness(340f)
+                .setDampingRatio(0.85f));
         expressivePillRightSpring.setMinimumVisibleChange(0.5f);
         expressiveStrokePaint.setStyle(Paint.Style.STROKE);
     }
@@ -1519,7 +1519,8 @@ public class MainTabsLayout extends AnimatedLinearLayout {
                 continue;
             }
             final boolean isSelected = child instanceof GlassTabView && ((GlassTabView) child).isTabSelected();
-            final float expand = child instanceof GlassTabView ? ((GlassTabView) child).getExpressiveExpandFactor() : (isSelected ? 1f : 0f);
+            final float rawExpand = child instanceof GlassTabView ? ((GlassTabView) child).getExpressiveExpandFactor() : (isSelected ? 1f : 0f);
+            final float expand = Math.max(0f, rawExpand);
             final float labelW = (expressiveLabelWidths != null && a < expressiveLabelWidths.length) ? expressiveLabelWidths[a] : 0f;
             final float maxExtra = labelW > 0 ? Math.min(expressiveMaxExtraPx, pillPadDiff + (float) Math.ceil(labelW) + dp(6)) : 0f;
             curExpandSum += expand * maxExtra;
@@ -1570,7 +1571,8 @@ public class MainTabsLayout extends AnimatedLinearLayout {
                 continue;
             }
             final boolean isSelected = a == selectedIndex;
-            final float expand = child instanceof GlassTabView ? ((GlassTabView) child).getExpressiveExpandFactor() : (isSelected ? 1f : 0f);
+            final float rawExpand = child instanceof GlassTabView ? ((GlassTabView) child).getExpressiveExpandFactor() : (isSelected ? 1f : 0f);
+            final float expand = Math.max(0f, rawExpand);
             final float labelW = (expressiveLabelWidths != null && a < expressiveLabelWidths.length) ? expressiveLabelWidths[a] : 0f;
             final float maxExtra = labelW > 0 ? Math.min(expressiveMaxExtraPx, pillPadDiff + (float) Math.ceil(labelW) + dp(6)) : 0f;
             final float curW = curSlotW + expand * maxExtra;
@@ -1578,7 +1580,7 @@ public class MainTabsLayout extends AnimatedLinearLayout {
 
             child.setTranslationX(x - child.getLeft());
             if (child instanceof GlassTabView) {
-                ((GlassTabView) child).setExpressiveLayoutState(curW, expand);
+                ((GlassTabView) child).setExpressiveLayoutState(curW, rawExpand);
             }
 
             if (isSelected) {

@@ -184,7 +184,7 @@ object AppearanceConfig {
                 MONET_PALETTE_MONOCHROME -> SchemeMonochrome(hct, isDark, contrastLevel)
                 MONET_PALETTE_FIDELITY -> SchemeFidelity(hct, isDark, contrastLevel)
                 MONET_PALETTE_CONTENT -> SchemeContent(hct, isDark, contrastLevel)
-                else -> SchemeExpressive(hct, isDark, contrastLevel)
+                else -> SchemeVibrant(hct, isDark, contrastLevel)
             }
         } catch (t: Throwable) {
             FileLog.e(t)

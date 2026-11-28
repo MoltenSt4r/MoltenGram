@@ -3953,6 +3953,16 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
 
             @Override
+            protected boolean hasBottomStoryButton() {
+                return myProfile;
+            }
+
+            @Override
+            protected int getBottomStoryButtonOffset() {
+                return navigationBarHeight + additionFloatingButtonOffset + dp(60);
+            }
+
+            @Override
             protected void onBottomButtonVisibilityChange() {
                 super.onBottomButtonVisibilityChange();
                 if (myProfile && bottomButtonContainer[0] != null && sharedMediaLayout != null) {
@@ -7952,6 +7962,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             editNotes(view, position);
         } else if (position == phoneRow || position == numberRow) {
             if (editRow(view, position)) return true;
+            if (position == phoneRow && NekoConfig.hidePhone.Bool() && (myProfile || (getMessagesController().getUser(userId) != null && getMessagesController().getUser(userId).self))) {
+                return false;
+            }
 
             final TLRPC.User user = getMessagesController().getUser(userId);
             if (user == null || user.phone == null || user.phone.length() == 0 || getParentActivity() == null) {

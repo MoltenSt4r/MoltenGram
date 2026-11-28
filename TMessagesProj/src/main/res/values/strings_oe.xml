@@ -126,8 +126,10 @@
     <string name="OpenExteraUpdates">Updates</string>
     <string name="OpenExteraUpdatesAutoCheck">Automatic update check</string>
     <string name="OpenExteraUpdatesAutoCheckDesc">Check for updates on application launch</string>
-    <string name="OpenExteraUpdatesCanary">Include Canary &amp; Beta</string>
-    <string name="OpenExteraUpdatesCanaryDesc">Receive experimental builds and pre-releases</string>
+    <string name="OpenExteraUpdatesBeta">Include Beta</string>
+    <string name="OpenExteraUpdatesBetaDesc">Receive beta builds and pre-releases</string>
+    <string name="OpenExteraUpdatesCanary">Include Canary</string>
+    <string name="OpenExteraUpdatesCanaryDesc">Receive experimental canary builds</string>
     <string name="OpenExteraUpdatesAutoDownload">Auto-download updates</string>
     <string name="OpenExteraUpdatesAutoDownloadDesc">Download update files automatically without permission</string>
     <string name="OpenExteraUpdatesAutoDownloadAsk">Ask before downloading</string>

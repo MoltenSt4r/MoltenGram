@@ -159,6 +159,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         @Override
         public void setValue(GlassTabView object, float value) {
             object.expressiveExpandFactor = value;
+            object.applyColors();
             if (object.getParent() instanceof android.view.View) {
                 ((android.view.View) object.getParent()).invalidate();
             }
@@ -174,8 +175,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         textView.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
         textView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.CENTER_VERTICAL));
         expressiveExpandSpring.setSpring(new SpringForce()
-                .setStiffness(480f)
-                .setDampingRatio(0.72f));
+                .setStiffness(340f)
+                .setDampingRatio(0.85f));
         expressiveExpandSpring.setMinimumVisibleChange(0.002f);
         expressiveExpandSpring.cancel();
         expressiveExpandFactor = isTabSelected() ? 1f : 0f;
@@ -203,11 +204,14 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
     public void setExpressiveLayoutState(float slotWidth, float expandFactor) {
         this.expressiveSlotWidth = slotWidth;
-        this.expressiveExpandFactor = expandFactor;
+        if (!expressiveExpandSpring.isRunning()) {
+            this.expressiveExpandFactor = expandFactor;
+        }
+        final float clampedExpand = MathUtils.clamp(expandFactor, 0f, 1f);
         final float iconSize = dp(22);
         final float collapsedX = (slotWidth - iconSize) / 2f;
         final float expandedX = dp(16);
-        final float iconX = lerp(collapsedX, expandedX, expandFactor);
+        final float iconX = lerp(collapsedX, expandedX, clampedExpand);
         this.expressiveIconX = iconX;
         if (backupImageView != null) {
             backupImageView.setTranslationX(iconX);
@@ -215,7 +219,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             imageView.setTranslationX(iconX);
         }
         textView.setTranslationX(iconX + iconSize + dp(8));
-        final float textAlpha = MathUtils.clamp((expandFactor - 0.12f) / 0.78f, 0f, 1f);
+        final float textAlpha = MathUtils.clamp((clampedExpand - 0.35f) / 0.55f, 0f, 1f);
         textView.setAlpha(textAlpha);
         invalidate();
     }
@@ -286,9 +290,9 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             canvas.saveLayer(0, 0, viewWidth, getHeight(), null);
         }
 
-        if (mainTabExpressive && expressiveSlotWidth > 0 && expressiveExpandFactor < 0.99f) {
+        if (mainTabExpressive && expressiveSlotWidth > 0) {
             canvas.save();
-            canvas.clipRect(0, 0, Math.max(0f, expressiveSlotWidth - dp(4)), getHeight());
+            canvas.clipRect(0, 0, Math.max(0f, expressiveSlotWidth), getHeight());
             super.dispatchDraw(canvas);
             canvas.restore();
         } else {
@@ -364,6 +368,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             } else {
                 expressiveExpandSpring.cancel();
                 expressiveExpandFactor = target;
+                applyColors();
                 if (getParent() instanceof android.view.View) {
                     ((android.view.View) getParent()).invalidate();
                 }
@@ -374,9 +379,11 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         }
         checkPlayAnimation(animated);
 
-        textView.setTypeface(!selected || mainTabMaterial3
-                ? AndroidUtilities.bold()
-                : AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_EXTRA_BOLD));
+        if (!mainTabExpressive) {
+            textView.setTypeface(!selected || mainTabMaterial3
+                    ? AndroidUtilities.bold()
+                    : AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_EXTRA_BOLD));
+        }
     }
 
     public boolean isTabSelected() {
@@ -397,8 +404,11 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     private boolean needUpdateBackupViewColor;
 
     private void applyColors() {
-        final int color = ColorUtils.blendARGB(colorDefault, colorSelected, isSelectedAnimator.getFloatValue());
-        final int colorText = ColorUtils.blendARGB(colorDefault, colorSelectedText, isSelectedAnimator.getFloatValue());
+        final float selectionFactor = mainTabExpressive
+                ? MathUtils.clamp(expressiveExpandFactor, 0f, 1f)
+                : isSelectedAnimator.getFloatValue();
+        final int color = ColorUtils.blendARGB(colorDefault, colorSelected, selectionFactor);
+        final int colorText = ColorUtils.blendARGB(colorDefault, colorSelectedText, selectionFactor);
 
         final PorterDuffColorFilter filter = new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN);
         if (backupImageView != null && needUpdateBackupViewColor) {

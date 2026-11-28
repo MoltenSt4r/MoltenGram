@@ -51,6 +51,7 @@ public class OpenExteraUpdatesActivity extends BaseNekoSettingsActivity implemen
     private int aboutDividerRow = -1;
 
     private int settingsHeaderRow = -1;
+    private int includeBetaRow = -1;
     private int includeCanaryRow = -1;
     private int autoCheckRow = -1;
     private int shizukuSilentRow = -1;
@@ -134,6 +135,7 @@ public class OpenExteraUpdatesActivity extends BaseNekoSettingsActivity implemen
         aboutDividerRow = addRow();
 
         settingsHeaderRow = addRow("settingsHeader");
+        includeBetaRow = addRow("includeBeta");
         includeCanaryRow = addRow("includeCanary");
         autoCheckRow = addRow("autoCheck");
         shizukuSilentRow = addRow("shizukuSilent");
@@ -180,6 +182,13 @@ public class OpenExteraUpdatesActivity extends BaseNekoSettingsActivity implemen
             showDialog(new app.exteraless.updater.WhatsNewSheet(OpenExteraUpdatesActivity.this));
         } else if (position == channelRow) {
             getMessagesController().openByUserName("MoltenGram", this, 1);
+        } else if (position == includeBetaRow) {
+            boolean next = !otaManager.isIncludeBeta();
+            otaManager.setIncludeBeta(next);
+            if (view instanceof TextCheckCell) {
+                ((TextCheckCell) view).setChecked(next);
+            }
+            recheckUpdates();
         } else if (position == includeCanaryRow) {
             boolean next = !otaManager.isIncludeCanary();
             otaManager.setIncludeCanary(next);
@@ -398,7 +407,10 @@ public class OpenExteraUpdatesActivity extends BaseNekoSettingsActivity implemen
                 }
                 case TYPE_CHECK: {
                     TextCheckCell cell = (TextCheckCell) holder.itemView;
-                    if (position == includeCanaryRow) {
+                    if (position == includeBetaRow) {
+                        cell.setTextAndValueAndCheck(getString(R.string.OpenExteraUpdatesBeta),
+                                getString(R.string.OpenExteraUpdatesBetaDesc), otaManager.isIncludeBeta(), true, true);
+                    } else if (position == includeCanaryRow) {
                         cell.setTextAndValueAndCheck(getString(R.string.OpenExteraUpdatesCanary),
                                 getString(R.string.OpenExteraUpdatesCanaryDesc), otaManager.isIncludeCanary(), true, true);
                     } else if (position == autoCheckRow) {
@@ -424,7 +436,7 @@ public class OpenExteraUpdatesActivity extends BaseNekoSettingsActivity implemen
                 return TYPE_SETTINGS;
             } else if (position == actionRow || position == changelogRow || position == channelRow) {
                 return TYPE_TEXT;
-            } else if (position == includeCanaryRow || position == autoCheckRow || position == shizukuSilentRow) {
+            } else if (position == includeBetaRow || position == includeCanaryRow || position == autoCheckRow || position == shizukuSilentRow) {
                 return TYPE_CHECK;
             } else if (position == statusDividerRow || position == aboutDividerRow || position == settingsDividerRow) {
                 return TYPE_SHADOW;

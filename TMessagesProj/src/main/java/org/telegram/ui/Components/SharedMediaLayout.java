@@ -5815,7 +5815,10 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
     public void setVisibleHeight(int height) {
         lastVisibleHeight = height;
         for (int a = 0; a < mediaPages.length; a++) {
-            float t = -(getMeasuredHeight() - Math.max(height, dp(mediaPages[a].selectedType == TAB_STORIES ? 280 : 120))) / 2f;
+            final int minHeight = pagesFullscreen
+                ? getEmptyViewPaddingTop(mediaPages[a].selectedType) + getEmptyViewPaddingBottom(mediaPages[a].selectedType) + dp(80)
+                : dp(mediaPages[a].selectedType == TAB_STORIES ? 280 : 120);
+            float t = -(getMeasuredHeight() - Math.max(height, minHeight)) / 2f;
             mediaPages[a].emptyView.setTranslationY(t);
             mediaPages[a].progressView.setTranslationY(-t);
         }
@@ -7114,6 +7117,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 mediaPages[a].listView.getPaddingRight(),
                 (mediaPages[a].listView.hintPaddingBottom = getPagePaddingBottom(isStoriesView()))
             );
+            updateEmptyViewPadding(mediaPages[a]);
 
             if (mediaPages[a].selectedType == TAB_PHOTOVIDEO) {
                 if (currentAdapter != photoVideoAdapter) {
@@ -11806,13 +11810,16 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             if (scroll != 0) {
                 AndroidUtilities.doOnLayout(page.listView, () -> page.listView.scrollBy(0, scroll));
             }
-            page.emptyView.setPadding(0, tabsTop, 0, paddingBottom);
+            updateEmptyViewPadding(page);
             if (savedMessagesContainer != null && savedMessagesContainer.getParent() == page) {
                 setTopMargin(savedMessagesContainer, tabsTop + dp(48 + 8));
             }
             if (botPreviewsContainer != null && botPreviewsContainer.getParent() == page) {
                 setTopMargin(botPreviewsContainer, tabsTop);
             }
+        }
+        if (lastVisibleHeight > 0) {
+            setVisibleHeight(lastVisibleHeight);
         }
         setClipChildren(false);
         requestLayout();
@@ -12013,9 +12020,57 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         setTopMargin(storiesContainer, tabsTop + dp(48) + shift);
         if (appliedTopPanelShift != shift) {
             appliedTopPanelShift = shift;
+            if (mediaPages != null) {
+                for (MediaPage page : mediaPages) {
+                    updateEmptyViewPadding(page);
+                }
+            }
             if (onTopPanelShiftChanged != null) {
                 onTopPanelShiftChanged.run();
             }
+        }
+    }
+
+    protected boolean hasBottomStoryButton() {
+        return false;
+    }
+
+    protected int getBottomStoryButtonOffset() {
+        return 0;
+    }
+
+    private int getEmptyViewPaddingTop(int type) {
+        if (!pagesFullscreen) {
+            return 0;
+        }
+        final int storiesChips = storiesContainer != null && (isStoryAlbumPageType(type) || type == TAB_STORIES) ? dp(42) : 0;
+        return (
+            pagesTabsTop +
+            dp(48 + 6) +
+            topLayoutPadding +
+            storiesChips +
+            (type == TAB_ARCHIVED_STORIES ? dp(64) : 0)
+        );
+    }
+
+    private int getEmptyViewPaddingBottom(int type) {
+        int bottom = pagesPaddingBottom;
+        if (isStoriesView()) {
+            bottom += dp(44 + 8);
+        } else if (hasBottomStoryButton() && (type == TAB_STORIES || type == TAB_ARCHIVED_STORIES || isStoryAlbumPageType(type))) {
+            bottom = Math.max(bottom, getBottomStoryButtonOffset());
+        }
+        return bottom;
+    }
+
+    private void updateEmptyViewPadding(MediaPage page) {
+        if (!pagesFullscreen || page == null || page.emptyView == null) {
+            return;
+        }
+        final int top = getEmptyViewPaddingTop(page.selectedType);
+        final int bottom = getEmptyViewPaddingBottom(page.selectedType);
+        if (page.emptyView.getPaddingTop() != top || page.emptyView.getPaddingBottom() != bottom) {
+            page.emptyView.setPadding(0, top, 0, bottom);
         }
     }
 

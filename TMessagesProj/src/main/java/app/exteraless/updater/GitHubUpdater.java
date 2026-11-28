@@ -28,12 +28,16 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import app.exteraless.ota.MoltenGramOtaManager;
 import okhttp3.Call;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -47,6 +51,8 @@ public final class GitHubUpdater {
     private static final String REPO = "MoltenSt4r/MoltenGram";
     public static final String RELEASES_URL = "https://github.com/" + REPO + "/releases";
     private static final String API = "https://api.github.com/repos/" + REPO;
+    private static final int RELEASES_PER_PAGE = 30;
+    private static final int MAX_RELEASE_PAGES = 3;
     private static final long AUTO_INTERVAL = TimeUnit.HOURS.toMillis(6);
     private static final String PREFS = "exteraless_updater";
     private static final String KEY_LAST_CHECK = "last_check";
@@ -72,6 +78,8 @@ public final class GitHubUpdater {
         public String apkName;
         public long apkSize;
         public long published;
+        public boolean isBeta;
+        public boolean isCanary;
 
         public String displayVersion() {
             String value = TextUtils.isEmpty(tag) ? name : tag;
@@ -135,13 +143,15 @@ public final class GitHubUpdater {
     }
 
     public static void fetch(CheckCallback callback) {
-        final boolean prerelease = NaConfig.INSTANCE.getAutoUpdateChannel().Int() == UpdateHelper.UPDATE_CHANNEL_BETA;
+        MoltenGramOtaManager ota = MoltenGramOtaManager.getInstance();
+        final boolean includeBeta = ota.isIncludeBeta();
+        final boolean includeCanary = ota.isIncludeCanary();
         new Thread(() -> {
             Release release = null;
             Boolean newer = null;
             boolean failed = false;
             try {
-                release = latest(prerelease);
+                release = latest(includeBeta, includeCanary);
                 if (release != null) {
                     newer = isNewer(release);
                     cacheRelease(release);
@@ -225,34 +235,90 @@ public final class GitHubUpdater {
         }
     }
 
-    private static Release latest(boolean prerelease) throws Exception {
-        JSONObject wrapper = getJson(API + "/releases?per_page=10");
-        JSONArray releases = wrapper == null ? null : wrapper.optJSONArray("items");
-        if (releases == null) {
-            return null;
-        }
-        for (int i = 0; i < releases.length(); i++) {
-            JSONObject item = releases.optJSONObject(i);
-            if (item == null || item.optBoolean("draft") || item.optBoolean("prerelease") && !prerelease) {
-                continue;
+    public static List<Release> fetchRecentReleases(boolean includeBeta, boolean includeCanary) throws Exception {
+        List<Release> collected = new ArrayList<>();
+        for (int page = 1; page <= MAX_RELEASE_PAGES; page++) {
+            JSONObject wrapper = getJson(API + "/releases?per_page=" + RELEASES_PER_PAGE + "&page=" + page);
+            JSONArray releases = wrapper == null ? null : wrapper.optJSONArray("items");
+            if (releases == null || releases.length() == 0) {
+                break;
             }
-            JSONObject asset = pickAsset(item.optJSONArray("assets"));
-            if (asset == null) {
-                continue;
+            for (int i = 0; i < releases.length(); i++) {
+                JSONObject item = releases.optJSONObject(i);
+                if (item == null || item.optBoolean("draft")) {
+                    continue;
+                }
+                JSONObject asset = pickAsset(item.optJSONArray("assets"));
+                if (asset == null) {
+                    continue;
+                }
+                boolean prerelease = item.optBoolean("prerelease");
+                String tag = item.optString("tag_name");
+                String name = item.optString("name", tag);
+                String apkName = asset.optString("name");
+                int channel = MoltenGramOtaManager.classifyReleaseChannel(prerelease, tag, name, apkName);
+                if (channel == MoltenGramOtaManager.CHANNEL_CANARY && !includeCanary) {
+                    continue;
+                }
+                if (channel == MoltenGramOtaManager.CHANNEL_BETA && !includeBeta) {
+                    continue;
+                }
+                Release release = new Release();
+                release.tag = tag;
+                release.name = name;
+                release.body = item.optString("body", "");
+                release.apkUrl = asset.optString("browser_download_url");
+                release.apkName = apkName;
+                release.apkSize = asset.optLong("size");
+                release.isBeta = channel == MoltenGramOtaManager.CHANNEL_BETA;
+                release.isCanary = channel == MoltenGramOtaManager.CHANNEL_CANARY;
+                long assetTime = parseDate(asset.optString("updated_at", asset.optString("created_at")));
+                long relTime = parseDate(item.optString("published_at"));
+                release.published = assetTime > 0 ? assetTime : relTime;
+                collected.add(release);
             }
-            Release release = new Release();
-            release.tag = item.optString("tag_name");
-            release.name = item.optString("name", release.tag);
-            release.body = item.optString("body", "");
-            release.apkUrl = asset.optString("browser_download_url");
-            release.apkName = asset.optString("name");
-            release.apkSize = asset.optLong("size");
-            long assetTime = parseDate(asset.optString("updated_at", asset.optString("created_at")));
-            long relTime = parseDate(item.optString("published_at"));
-            release.published = assetTime > 0 ? assetTime : relTime;
-            return release;
+            if (releases.length() < RELEASES_PER_PAGE) {
+                break;
+            }
         }
-        return null;
+        Collections.sort(collected, (a, b) -> {
+            int verCmp = compareReleasesByVersion(a, b);
+            if (verCmp != 0) {
+                return -verCmp;
+            }
+            int buildA = extractApkBuildCode(a.apkName);
+            int buildB = extractApkBuildCode(b.apkName);
+            if (buildA != buildB) {
+                return Integer.compare(buildB, buildA);
+            }
+            return Long.compare(b.published, a.published);
+        });
+        return collected;
+    }
+
+    private static int compareReleasesByVersion(Release a, Release b) {
+        int[] va = version(a.tag, a.name, a.apkName);
+        int[] vb = version(b.tag, b.name, b.apkName);
+        if (va == null && vb == null) {
+            return 0;
+        }
+        if (va == null) {
+            return -1;
+        }
+        if (vb == null) {
+            return 1;
+        }
+        for (int i = 0; i < 3; i++) {
+            if (va[i] != vb[i]) {
+                return Integer.compare(va[i], vb[i]);
+            }
+        }
+        return 0;
+    }
+
+    private static Release latest(boolean includeBeta, boolean includeCanary) throws Exception {
+        List<Release> releases = fetchRecentReleases(includeBeta, includeCanary);
+        return releases.isEmpty() ? null : releases.get(0);
     }
 
     private static int extractApkBuildCode(String name) {

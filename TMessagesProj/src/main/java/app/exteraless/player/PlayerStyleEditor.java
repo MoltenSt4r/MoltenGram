@@ -129,6 +129,56 @@ public class PlayerStyleEditor extends LinearLayout {
                 getString(R.string.OEPlayerColorsTheme)
         }, () -> AppearanceConfig.playerColorStyle() == 1 ? 1 : 0, value -> AppearanceConfig.playerColorStyle.setConfigInt(value));
 
+        addHeader(R.string.MonetPaletteHeader);
+        ChipGroup paletteChips = addChips();
+        final int[] paletteValues = {
+                AppearanceConfig.MONET_PALETTE_FOLLOW_THEME,
+                AppearanceConfig.MONET_PALETTE_VIBRANT,
+                AppearanceConfig.MONET_PALETTE_EXPRESSIVE,
+                AppearanceConfig.MONET_PALETTE_TONAL_SPOT,
+                AppearanceConfig.MONET_PALETTE_NEUTRAL,
+                AppearanceConfig.MONET_PALETTE_RAINBOW,
+                AppearanceConfig.MONET_PALETTE_FRUIT_SALAD,
+                AppearanceConfig.MONET_PALETTE_MONOCHROME,
+                AppearanceConfig.MONET_PALETTE_FIDELITY,
+                AppearanceConfig.MONET_PALETTE_CONTENT
+        };
+        final int[] paletteLabels = {
+                R.string.MonetPaletteFollowTheme,
+                R.string.MonetPaletteVibrant,
+                R.string.MonetPaletteExpressive,
+                R.string.MonetPaletteTonalSpot,
+                R.string.MonetPaletteNeutral,
+                R.string.MonetPaletteRainbow,
+                R.string.MonetPaletteFruitSalad,
+                R.string.MonetPaletteMonochrome,
+                R.string.MonetPaletteFidelity,
+                R.string.MonetPaletteContent
+        };
+        final Chip[] paletteChipViews = new Chip[paletteValues.length];
+        for (int i = 0; i < paletteValues.length; i++) {
+            final int paletteVal = paletteValues[i];
+            Chip chip = new Chip(context, getString(paletteLabels[i]),
+                    () -> AppearanceConfig.monetPaletteStyle() == paletteVal,
+                    ignored -> {
+                        if (AppearanceConfig.monetPaletteStyle() != paletteVal) {
+                            AppearanceConfig.monetPaletteStyle.setConfigInt(paletteVal);
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                                tw.nekomimi.nekogram.helpers.MonetHelper.invalidateCache();
+                            }
+                            for (Chip c : paletteChipViews) {
+                                if (c != null) {
+                                    c.refresh();
+                                }
+                            }
+                            changed();
+                        }
+                    });
+            paletteChipViews[i] = chip;
+            paletteChips.addView(chip);
+            parts.add(chip);
+        }
+
         addHeader(R.string.OEAppearancePlayerCoverShape);
         addSegmented(new String[]{
                 getString(R.string.OEAppearancePlayerCoverShapeDisabled),
@@ -244,6 +294,24 @@ public class PlayerStyleEditor extends LinearLayout {
 
         section = sections[1];
         addInfo(R.string.OEPlayerLayoutInfo);
+
+        addHeader(R.string.OEAppearancePlayerMediaSeekbarStyle);
+        ChipGroup mediaSeekbarChips = addChips();
+        addChip(mediaSeekbarChips, R.string.OEAppearancePlayerChatSeekbar, AppearanceConfig.chatMediaSeekbarEnabled);
+        addChip(mediaSeekbarChips, R.string.OEAppearancePlayerClassicSeekbar, AppearanceConfig.classicPlayerSeekbarEnabled);
+        addSegmented(new String[]{
+                getString(R.string.OEAppearancePlayerSeekbarWavy),
+                getString(R.string.OEAppearancePlayerSeekbarStraight)
+        }, () -> AppearanceConfig.mediaSeekbarStyle() == 1 ? 1 : 0, value -> AppearanceConfig.mediaSeekbarStyle.setConfigInt(value));
+        addHeader(R.string.OEAppearancePlayerMediaSeekbarIndicator);
+        addSegmented(new String[]{
+                getString(R.string.OEPlayerSeekbarIndicatorBar),
+                getString(R.string.OEPlayerSeekbarIndicatorDot),
+                getString(R.string.OEPlayerSeekbarIndicatorNone)
+        }, () -> {
+            int ind = AppearanceConfig.mediaSeekbarIndicator();
+            return ind < 0 || ind > 2 ? 0 : ind;
+        }, value -> AppearanceConfig.mediaSeekbarIndicator.setConfigInt(value));
 
         section = sections[2];
         miniPreview = PlayerMiniView.preview(context);

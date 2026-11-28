@@ -61,6 +61,12 @@ public class MoltenGramOtaManager {
 
     private static final String PREFS_NAME = "moltengram_ota";
     private static final String GITHUB_RELEASES_API = "https://api.github.com/repos/MoltenSt4r/MoltenGram/releases";
+    private static final int RELEASES_PER_PAGE = 30;
+    private static final int MAX_RELEASE_PAGES = 3;
+
+    public static final int CHANNEL_STABLE = 0;
+    public static final int CHANNEL_BETA = 1;
+    public static final int CHANNEL_CANARY = 2;
 
     public static final int AUTO_DOWNLOAD_NEVER = 0;   // Ask / Manual
     public static final int AUTO_DOWNLOAD_WIFI = 1;    // Only Wi-Fi
@@ -86,6 +92,7 @@ public class MoltenGramOtaManager {
         public String downloadUrl = "";
         public String fileName = "";
         public long fileSize = 0;
+        public boolean isBeta = false;
         public boolean isCanary = false;
         public long publishedAt = 0;
         public String commitId = "";
@@ -145,6 +152,7 @@ public class MoltenGramOtaManager {
             update.downloadUrl = prefs.getString("pending_download_url", "");
             update.fileName = prefs.getString("pending_file_name", "");
             update.fileSize = prefs.getLong("pending_file_size", 0);
+            update.isBeta = prefs.getBoolean("pending_is_beta", false);
             update.isCanary = prefs.getBoolean("pending_is_canary", false);
             update.publishedAt = prefs.getLong("pending_published_at", 0);
             update.commitId = prefs.getString("pending_commit_id", "");
@@ -161,6 +169,7 @@ public class MoltenGramOtaManager {
             editor.putString("pending_download_url", update.downloadUrl);
             editor.putString("pending_file_name", update.fileName);
             editor.putLong("pending_file_size", update.fileSize);
+            editor.putBoolean("pending_is_beta", update.isBeta);
             editor.putBoolean("pending_is_canary", update.isCanary);
             editor.putLong("pending_published_at", update.publishedAt);
             editor.putString("pending_commit_id", update.commitId);
@@ -175,6 +184,7 @@ public class MoltenGramOtaManager {
             editor.remove("pending_download_url");
             editor.remove("pending_file_name");
             editor.remove("pending_file_size");
+            editor.remove("pending_is_beta");
             editor.remove("pending_is_canary");
             editor.remove("pending_published_at");
             editor.remove("pending_commit_id");
@@ -184,7 +194,7 @@ public class MoltenGramOtaManager {
 
     private void cleanupOldIfUpdated() {
         if (pendingUpdate != null) {
-            if (!isNewerVersion(pendingUpdate.version, pendingUpdate.publishedAt, pendingUpdate.commitId, pendingUpdate.isCanary, pendingUpdate.fileName)) {
+            if (!isNewerVersion(pendingUpdate.version, pendingUpdate.publishedAt, pendingUpdate.commitId, pendingUpdate.isCanary, pendingUpdate.isBeta, pendingUpdate.fileName)) {
                 clearPendingUpdate();
             }
         }
@@ -221,12 +231,26 @@ public class MoltenGramOtaManager {
         }
     }
 
+    public boolean isIncludeBeta() {
+        return prefs.getBoolean("ota_include_beta", true);
+    }
+
+    public void setIncludeBeta(boolean includeBeta) {
+        prefs.edit().putBoolean("ota_include_beta", includeBeta).apply();
+        if (!includeBeta && pendingUpdate != null && pendingUpdate.isBeta) {
+            clearPendingUpdate();
+        }
+    }
+
     public boolean isIncludeCanary() {
         return prefs.getBoolean("ota_include_canary", true);
     }
 
     public void setIncludeCanary(boolean includeCanary) {
         prefs.edit().putBoolean("ota_include_canary", includeCanary).apply();
+        if (!includeCanary && pendingUpdate != null && pendingUpdate.isCanary) {
+            clearPendingUpdate();
+        }
     }
 
     public int getAutoDownloadMode() {
@@ -248,7 +272,7 @@ public class MoltenGramOtaManager {
     // --- State Accessors ---
 
     public boolean isUpdateAvailable() {
-        return pendingUpdate != null && isNewerVersion(pendingUpdate.version, pendingUpdate.publishedAt, pendingUpdate.commitId, pendingUpdate.isCanary, pendingUpdate.fileName);
+        return pendingUpdate != null && isNewerVersion(pendingUpdate.version, pendingUpdate.publishedAt, pendingUpdate.commitId, pendingUpdate.isCanary, pendingUpdate.isBeta, pendingUpdate.fileName);
     }
 
     public OtaUpdate getPendingUpdate() {
@@ -290,29 +314,49 @@ public class MoltenGramOtaManager {
 
         isChecking = true;
         Utilities.globalQueue.postRunnable(() -> {
-            HttpURLConnection conn = null;
             try {
-                URL url = new URL(GITHUB_RELEASES_API);
-                conn = (HttpURLConnection) url.openConnection();
-                conn.setRequestMethod("GET");
-                conn.setRequestProperty("User-Agent", "MoltenGram/" + BuildConfig.BUILD_VERSION_STRING + " (Android)");
-                conn.setRequestProperty("Accept", "application/vnd.github.v3+json");
-                conn.setConnectTimeout(15000);
-                conn.setReadTimeout(15000);
+                java.util.List<JSONObject> allReleases = new java.util.ArrayList<>();
+                for (int page = 1; page <= MAX_RELEASE_PAGES; page++) {
+                    HttpURLConnection conn = null;
+                    try {
+                        URL url = new URL(GITHUB_RELEASES_API + "?per_page=" + RELEASES_PER_PAGE + "&page=" + page);
+                        conn = (HttpURLConnection) url.openConnection();
+                        conn.setRequestMethod("GET");
+                        conn.setRequestProperty("User-Agent", "MoltenGram/" + BuildConfig.BUILD_VERSION_STRING + " (Android)");
+                        conn.setRequestProperty("Accept", "application/vnd.github.v3+json");
+                        conn.setConnectTimeout(15000);
+                        conn.setReadTimeout(15000);
 
-                int code = conn.getResponseCode();
-                if (code != 200) {
-                    throw new Exception("GitHub API HTTP " + code);
+                        int code = conn.getResponseCode();
+                        if (code != 200) {
+                            throw new Exception("GitHub API HTTP " + code);
+                        }
+
+                        InputStream is = conn.getInputStream();
+                        Scanner scanner = new Scanner(is, "UTF-8").useDelimiter("\\A");
+                        String response = scanner.hasNext() ? scanner.next() : "";
+                        scanner.close();
+                        is.close();
+
+                        JSONArray pageReleases = new JSONArray(response);
+                        for (int i = 0; i < pageReleases.length(); i++) {
+                            JSONObject rel = pageReleases.optJSONObject(i);
+                            if (rel != null) {
+                                allReleases.add(rel);
+                            }
+                        }
+                        if (pageReleases.length() < RELEASES_PER_PAGE) {
+                            break;
+                        }
+                    } finally {
+                        if (conn != null) {
+                            conn.disconnect();
+                        }
+                    }
                 }
 
-                InputStream is = conn.getInputStream();
-                Scanner scanner = new Scanner(is, "UTF-8").useDelimiter("\\A");
-                String response = scanner.hasNext() ? scanner.next() : "";
-                scanner.close();
-                is.close();
-
-                JSONArray releases = new JSONArray(response);
                 OtaUpdate bestUpdate = null;
+                boolean includeBeta = isIncludeBeta();
                 boolean includeCanary = isIncludeCanary();
                 String matchedCurrentBody = null;
                 String matchedCurrentVersion = null;
@@ -320,14 +364,14 @@ public class MoltenGramOtaManager {
                 String codenameLower = TextUtils.isEmpty(BuildVars.BUILD_CODENAME)
                         ? "" : BuildVars.BUILD_CODENAME.toLowerCase(java.util.Locale.US);
 
-                for (int i = 0; i < releases.length(); i++) {
-                    JSONObject rel = releases.getJSONObject(i);
-                    boolean prerelease = rel.optBoolean("prerelease", false);
-                    String tagName = rel.optString("tag_name", "");
-
-                    if (prerelease && !includeCanary) {
+                for (int i = 0; i < allReleases.size(); i++) {
+                    JSONObject rel = allReleases.get(i);
+                    if (rel.optBoolean("draft", false)) {
                         continue;
                     }
+                    boolean prerelease = rel.optBoolean("prerelease", false);
+                    String tagName = rel.optString("tag_name", "");
+                    String relName = rel.optString("name", "");
 
                     JSONArray assets = rel.optJSONArray("assets");
                     if (assets == null || assets.length() == 0) {
@@ -340,7 +384,7 @@ public class MoltenGramOtaManager {
                     for (int j = 0; j < assets.length(); j++) {
                         JSONObject ast = assets.getJSONObject(j);
                         String name = ast.optString("name", "");
-                        if (name.endsWith(".apk")) {
+                        if (name.toLowerCase(java.util.Locale.US).endsWith(".apk")) {
                             long assetTime = parseIsoTime(ast.optString("updated_at", ast.optString("created_at", "")));
                             String assetVer = extractVersion(null, name, null);
                             if (apkAsset == null) {
@@ -365,7 +409,17 @@ public class MoltenGramOtaManager {
                     }
 
                     String apkName = apkAsset.optString("name", "");
-                    String verStr = extractVersion(tagName, apkName, rel.optString("name", ""));
+                    int channel = classifyReleaseChannel(prerelease, tagName, relName, apkName);
+                    if (channel == CHANNEL_CANARY && !includeCanary) {
+                        continue;
+                    }
+                    if (channel == CHANNEL_BETA && !includeBeta) {
+                        continue;
+                    }
+                    boolean isCanary = channel == CHANNEL_CANARY;
+                    boolean isBeta = channel == CHANNEL_BETA;
+
+                    String verStr = extractVersion(tagName, apkName, relName);
                     long publishedTime = bestAssetTime > 0 ? bestAssetTime : parseIsoTime(rel.optString("published_at", ""));
 
                     String remoteCommit = "";
@@ -374,36 +428,38 @@ public class MoltenGramOtaManager {
                         remoteCommit = m.group(1);
                     }
 
-                    boolean isNewer = isNewerVersion(verStr, publishedTime, remoteCommit, prerelease, apkName);
+                    boolean isNewer = isNewerVersion(verStr, publishedTime, remoteCommit, isCanary, isBeta, apkName);
+                    String channelSuffix = isCanary ? " (Canary)" : (isBeta ? " (Beta)" : "");
 
                     String relBody = rel.optString("body", "");
                     if (!TextUtils.isEmpty(relBody)
                             && !TextUtils.isEmpty(BuildVars.BUILD_VERSION_STRING)
                             && verStr.contains(BuildVars.BUILD_VERSION_STRING)) {
-                        String relTitle = rel.optString("name", "");
                         boolean byCodename = !codenameLower.isEmpty()
                                 && (tagName.toLowerCase(java.util.Locale.US).contains(codenameLower)
-                                || relTitle.toLowerCase(java.util.Locale.US).contains(codenameLower));
+                                || relName.toLowerCase(java.util.Locale.US).contains(codenameLower));
                         if (matchedCurrentBody == null || (byCodename && !matchedCurrentByCodename)) {
                             matchedCurrentBody = relBody;
-                            matchedCurrentVersion = !TextUtils.isEmpty(relTitle) ? relTitle : (verStr + (prerelease ? " (Canary)" : ""));
+                            matchedCurrentVersion = !TextUtils.isEmpty(relName) ? relName : (verStr + channelSuffix);
                             matchedCurrentByCodename = byCodename;
                         }
                     }
 
                     if (isNewer) {
                         OtaUpdate candidate = new OtaUpdate();
-                        candidate.version = verStr + (prerelease ? " (Canary)" : "");
-                        candidate.title = rel.optString("name", "MoltenGram " + (prerelease ? "Canary" : tagName));
-                        candidate.changelog = rel.optString("body", "");
+                        candidate.version = verStr + channelSuffix;
+                        String fallbackTitle = isCanary ? "MoltenGram Canary" : (isBeta ? "MoltenGram Beta" : "MoltenGram " + tagName);
+                        candidate.title = !TextUtils.isEmpty(relName) ? relName : fallbackTitle;
+                        candidate.changelog = relBody;
                         candidate.downloadUrl = apkAsset.optString("browser_download_url", "");
                         candidate.fileName = !TextUtils.isEmpty(apkName) ? apkName : ("MoltenGram-" + tagName + ".apk");
                         candidate.fileSize = apkAsset.optLong("size", 0);
-                        candidate.isCanary = prerelease;
+                        candidate.isBeta = isBeta;
+                        candidate.isCanary = isCanary;
                         candidate.publishedAt = publishedTime;
                         candidate.commitId = remoteCommit;
 
-                        if (bestUpdate == null || isCandidateBetter(candidate, bestUpdate, includeCanary)) {
+                        if (bestUpdate == null || isCandidateBetter(candidate, bestUpdate, includeBeta, includeCanary)) {
                             bestUpdate = candidate;
                         }
                     }
@@ -459,10 +515,6 @@ public class MoltenGramOtaManager {
                         callback.onResult(null, e.getMessage());
                     }
                 });
-            } finally {
-                if (conn != null) {
-                    conn.disconnect();
-                }
             }
         });
     }
@@ -531,8 +583,27 @@ public class MoltenGramOtaManager {
         return 0;
     }
 
+    public static int classifyReleaseChannel(boolean prerelease, String tagName, String releaseName, String apkName) {
+        String combined = ((tagName != null ? tagName : "") + " "
+                + (releaseName != null ? releaseName : "") + " "
+                + (apkName != null ? apkName : "")).toLowerCase(java.util.Locale.US);
+        if (combined.contains("canary") || combined.contains("nightly") || combined.contains("staging")) {
+            return CHANNEL_CANARY;
+        }
+        if (combined.contains("beta") || combined.contains("-rc") || combined.contains(" rc")) {
+            return CHANNEL_BETA;
+        }
+        return prerelease ? CHANNEL_BETA : CHANNEL_STABLE;
+    }
+
     public static boolean isCandidateBetter(OtaUpdate cand, OtaUpdate current, boolean includeCanary) {
+        return isCandidateBetter(cand, current, true, includeCanary);
+    }
+
+    public static boolean isCandidateBetter(OtaUpdate cand, OtaUpdate current, boolean includeBeta, boolean includeCanary) {
         if (cand == null) return false;
+        if (cand.isCanary && !includeCanary) return false;
+        if (cand.isBeta && !includeBeta) return false;
         if (current == null) return true;
 
         int verCmp = compareSemver(cand.version, current.version);
@@ -555,10 +626,6 @@ public class MoltenGramOtaManager {
             if (cand.isCanary && !current.isCanary) {
                 return true;
             } else if (!cand.isCanary && current.isCanary) {
-                return false;
-            }
-        } else {
-            if (!includeCanary && cand.isCanary && !current.isCanary) {
                 return false;
             }
         }
@@ -628,6 +695,11 @@ public class MoltenGramOtaManager {
     }
 
     public static boolean isNewerVersion(String remoteVer, long remoteTimestamp, String remoteCommit, boolean remoteIsCanary, String apkName) {
+        boolean remoteIsBeta = remoteVer != null && remoteVer.toLowerCase(java.util.Locale.US).contains("beta");
+        return isNewerVersion(remoteVer, remoteTimestamp, remoteCommit, remoteIsCanary, remoteIsBeta, apkName);
+    }
+
+    public static boolean isNewerVersion(String remoteVer, long remoteTimestamp, String remoteCommit, boolean remoteIsCanary, boolean remoteIsBeta, String apkName) {
         if (TextUtils.isEmpty(remoteVer)) {
             return false;
         }
@@ -639,14 +711,21 @@ public class MoltenGramOtaManager {
         }
 
         boolean currentIsCanary = isCurrentCanary();
-        boolean effectiveRemoteIsCanary = remoteIsCanary || (remoteVer != null && remoteVer.toLowerCase().contains("canary"));
-        boolean includeCanary = (instance != null) ? instance.isIncludeCanary() : true;
+        String lowerVer = remoteVer.toLowerCase(java.util.Locale.US);
+        boolean effectiveRemoteIsCanary = remoteIsCanary || lowerVer.contains("canary");
+        boolean effectiveRemoteIsBeta = !effectiveRemoteIsCanary && (remoteIsBeta || lowerVer.contains("beta"));
+        boolean includeCanary = (instance == null) || instance.isIncludeCanary();
+        boolean includeBeta = (instance == null) || instance.isIncludeBeta();
+
+        if (effectiveRemoteIsCanary && !includeCanary) {
+            return false;
+        }
+        if (effectiveRemoteIsBeta && !includeBeta) {
+            return false;
+        }
 
         if (cmp == 0) {
             if (currentIsCanary && !effectiveRemoteIsCanary) {
-                return false;
-            }
-            if (!currentIsCanary && effectiveRemoteIsCanary && !includeCanary) {
                 return false;
             }
         }
@@ -688,7 +767,7 @@ public class MoltenGramOtaManager {
             return true;
         }
 
-        if (currentIsCanary || effectiveRemoteIsCanary) {
+        if (currentIsCanary || effectiveRemoteIsCanary || effectiveRemoteIsBeta) {
             long currentSec = BuildConfig.BUILD_TIMESTAMP;
             if (currentSec > 100000000000L) {
                 currentSec /= 1000L;

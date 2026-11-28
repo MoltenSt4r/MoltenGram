@@ -95,8 +95,11 @@ public final class PlayerColors {
                 });
             }
         }
+        int effectivePalette = palette == app.exteraless.appearance.AppearanceConfig.MONET_PALETTE_FOLLOW_THEME
+                ? app.exteraless.appearance.AppearanceConfig.MONET_PALETTE_VIBRANT
+                : palette;
         DynamicScheme s = app.exteraless.appearance.AppearanceConfig.createDynamicScheme(
-                palette, Hct.fromInt(seed), dark, 0.0);
+                effectivePalette, Hct.fromInt(seed), dark, 0.0);
         int surface = s.getSurface();
         int surfaceLow = s.getSurfaceContainerLow();
         int surfaceContainer = s.getSurfaceContainer();
