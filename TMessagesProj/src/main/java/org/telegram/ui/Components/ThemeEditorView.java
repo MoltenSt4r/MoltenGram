@@ -268,7 +268,7 @@ public class ThemeEditorView {
         private TextView cancelPickerButton;
         private TextView defaultPickerButton;
 
-        private static final int HEADER_HEIGHT_DP = 104;
+        private static final int HEADER_HEIGHT_DP = 114;
 
         private class SearchField extends FrameLayout {
 
@@ -281,14 +281,14 @@ public class ThemeEditorView {
                 super(context);
 
                 searchBackground = new View(context);
-                searchBackground.setBackground(ThemeKeyCatalog.createRoundedRect(palette.surfaceElevated, 20, 0, 0));
-                addView(searchBackground, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 40, Gravity.LEFT | Gravity.TOP, 14, 10, 14, 0));
+                searchBackground.setBackground(ThemeKeyCatalog.createRoundedRect(palette.surfaceStrong, 24, 0, 0));
+                addView(searchBackground, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.LEFT | Gravity.TOP, 14, 12, 14, 0));
 
                 searchIconImageView = new ImageView(context);
                 searchIconImageView.setScaleType(ImageView.ScaleType.CENTER);
                 searchIconImageView.setImageResource(R.drawable.smiles_inputsearch);
                 searchIconImageView.setColorFilter(new PorterDuffColorFilter(palette.textSecondary, PorterDuff.Mode.MULTIPLY));
-                addView(searchIconImageView, LayoutHelper.createFrame(38, 40, Gravity.LEFT | Gravity.TOP, 16, 10, 0, 0));
+                addView(searchIconImageView, LayoutHelper.createFrame(40, 48, Gravity.LEFT | Gravity.TOP, 18, 12, 0, 0));
 
                 clearSearchImageView = new ImageView(context);
                 clearSearchImageView.setScaleType(ImageView.ScaleType.CENTER);
@@ -303,7 +303,7 @@ public class ThemeEditorView {
                 clearSearchImageView.setScaleX(0.1f);
                 clearSearchImageView.setScaleY(0.1f);
                 clearSearchImageView.setAlpha(0.0f);
-                addView(clearSearchImageView, LayoutHelper.createFrame(38, 40, Gravity.RIGHT | Gravity.TOP, 14, 10, 14, 0));
+                addView(clearSearchImageView, LayoutHelper.createFrame(40, 48, Gravity.RIGHT | Gravity.TOP, 14, 12, 18, 0));
                 clearSearchImageView.setOnClickListener(v -> {
                     searchEditText.setText("");
                     AndroidUtilities.showKeyboard(searchEditText);
@@ -335,7 +335,7 @@ public class ThemeEditorView {
                 searchEditText.setCursorColor(palette.accent);
                 searchEditText.setCursorSize(AndroidUtilities.dp(19));
                 searchEditText.setCursorWidth(1.5f);
-                addView(searchEditText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 40, Gravity.LEFT | Gravity.TOP, 16 + 38, 10, 16 + 34, 0));
+                addView(searchEditText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.LEFT | Gravity.TOP, 18 + 38, 12, 18 + 38, 0));
                 searchEditText.addTextChangedListener(new TextWatcher() {
                     @Override
                     public void beforeTextChanged(CharSequence s, int start, int count, int after) {
@@ -780,10 +780,10 @@ public class ThemeEditorView {
                 wallpaperBtn = new TextView(context);
                 wallpaperBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
                 wallpaperBtn.setTypeface(AndroidUtilities.bold());
-                wallpaperBtn.setTextColor(palette.accent);
+                wallpaperBtn.setTextColor(palette.onTonalBg);
                 wallpaperBtn.setText(isRuUi ? "Обои / Фото" : "Wallpaper");
-                wallpaperBtn.setBackground(ThemeKeyCatalog.createRoundedRect(palette.chipSelectedBg, 14, 0, 0));
-                wallpaperBtn.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(6), AndroidUtilities.dp(10), AndroidUtilities.dp(6));
+                wallpaperBtn.setBackground(ThemeKeyCatalog.createPillSelectorDrawable(palette.tonalBg, palette.selector, 18));
+                wallpaperBtn.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(6), AndroidUtilities.dp(12), AndroidUtilities.dp(6));
                 wallpaperBtn.setVisibility(GONE);
                 wallpaperBtn.setOnClickListener(v -> {
                     if (wallpaperUpdater != null) {
@@ -796,8 +796,8 @@ public class ThemeEditorView {
                 LinearLayout compareBar = new LinearLayout(context);
                 compareBar.setOrientation(LinearLayout.HORIZONTAL);
                 compareBar.setGravity(Gravity.CENTER_VERTICAL);
-                compareBar.setBackground(ThemeKeyCatalog.createRoundedRect(palette.surfaceElevated, 12, 0, 0));
-                compareBar.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(7), AndroidUtilities.dp(10), AndroidUtilities.dp(7));
+                compareBar.setBackground(ThemeKeyCatalog.createRoundedRect(palette.cardBg, 16, 0, 0));
+                compareBar.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(8), AndroidUtilities.dp(10), AndroidUtilities.dp(8));
                 contentLayout.addView(compareBar, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 8));
 
                 LinearLayout beforeBox = new LinearLayout(context);
@@ -870,9 +870,9 @@ public class ThemeEditorView {
                 LinearLayout hexInputBox = new LinearLayout(context);
                 hexInputBox.setOrientation(LinearLayout.HORIZONTAL);
                 hexInputBox.setGravity(Gravity.CENTER_VERTICAL);
-                hexInputBox.setBackground(ThemeKeyCatalog.createRoundedRect(palette.surfaceElevated, 10, 0, 0));
-                hexInputBox.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(2), AndroidUtilities.dp(10), AndroidUtilities.dp(2));
-                hexRow.addView(hexInputBox, LayoutHelper.createLinear(0, 38, 1f, 0, 0, 8, 0));
+                hexInputBox.setBackground(ThemeKeyCatalog.createRoundedRect(palette.surfaceStrong, 14, 0, 0));
+                hexInputBox.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(2), AndroidUtilities.dp(12), AndroidUtilities.dp(2));
+                hexRow.addView(hexInputBox, LayoutHelper.createLinear(0, 40, 1f, 0, 0, 8, 0));
 
                 TextView hexLabel = new TextView(context);
                 hexLabel.setText("HEX");
@@ -948,23 +948,23 @@ public class ThemeEditorView {
                 copyHexBtn.setScaleType(ImageView.ScaleType.CENTER);
                 copyHexBtn.setImageResource(R.drawable.msg_copy);
                 copyHexBtn.setColorFilter(new PorterDuffColorFilter(palette.textPrimary, PorterDuff.Mode.MULTIPLY));
-                copyHexBtn.setBackground(ThemeKeyCatalog.createRoundedRect(palette.surfaceElevated, 10, 0, 0));
+                copyHexBtn.setBackground(ThemeKeyCatalog.createPillSelectorDrawable(palette.surfaceStrong, palette.selector, 14));
                 copyHexBtn.setContentDescription("Copy HEX");
                 copyHexBtn.setOnClickListener(v -> {
                     String hex = ThemeKeyCatalog.formatHex(getColor(), !forceOpaque && Color.alpha(getColor()) < 255);
                     AndroidUtilities.addToClipboard(hex);
                     BulletinFactory.of(container, resourcesProvider).createCopyBulletin((isRuUi ? "Скопировано: " : "Copied: ") + hex).show();
                 });
-                hexRow.addView(copyHexBtn, LayoutHelper.createLinear(40, 38, 0, 0, 6, 0));
+                hexRow.addView(copyHexBtn, LayoutHelper.createLinear(40, 40, 0, 0, 6, 0));
 
                 TextView pasteHexBtn = new TextView(context);
                 pasteHexBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
                 pasteHexBtn.setTypeface(AndroidUtilities.bold());
                 pasteHexBtn.setGravity(Gravity.CENTER);
-                pasteHexBtn.setTextColor(palette.accent);
+                pasteHexBtn.setTextColor(palette.onTonalBg);
                 pasteHexBtn.setText(isRuUi ? "Вставить" : "Paste");
-                pasteHexBtn.setBackground(ThemeKeyCatalog.createRoundedRect(palette.chipSelectedBg, 10, 0, 0));
-                pasteHexBtn.setPadding(AndroidUtilities.dp(12), 0, AndroidUtilities.dp(12), 0);
+                pasteHexBtn.setBackground(ThemeKeyCatalog.createPillSelectorDrawable(palette.tonalBg, palette.selector, 14));
+                pasteHexBtn.setPadding(AndroidUtilities.dp(14), 0, AndroidUtilities.dp(14), 0);
                 pasteHexBtn.setOnClickListener(v -> {
                     ClipboardManager cm = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
                     ClipData clip = cm != null ? cm.getPrimaryClip() : null;
@@ -980,7 +980,7 @@ public class ThemeEditorView {
                     }
                     BulletinFactory.of(container, resourcesProvider).createSimpleBulletin(R.raw.error, isRuUi ? "В буфере нет HEX-цвета" : "No valid HEX in clipboard").show();
                 });
-                hexRow.addView(pasteHexBtn, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 38));
+                hexRow.addView(pasteHexBtn, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 40));
 
                 // 5. Theme Palette Quick Swatches
                 paletteSection = new LinearLayout(context);
@@ -1012,7 +1012,7 @@ public class ThemeEditorView {
                 FrameLayout builtAlphaCard = null;
                 for (int a = 0; a < 4; a++) {
                     FrameLayout card = new FrameLayout(context);
-                    card.setBackground(ThemeKeyCatalog.createRoundedRect(palette.surfaceElevated, 10, 0, 0));
+                    card.setBackground(ThemeKeyCatalog.createRoundedRect(palette.cardBg, 12, 0, 0));
                     card.setPadding(AndroidUtilities.dp(6), AndroidUtilities.dp(4), AndroidUtilities.dp(6), AndroidUtilities.dp(4));
 
                     LinearLayout col = new LinearLayout(context);
@@ -1271,6 +1271,8 @@ public class ThemeEditorView {
 
                 private boolean ignoreLayout = false;
                 private RectF rect1 = new RectF();
+                private final GradientDrawable sheetBgDrawable = new GradientDrawable();
+                private final float[] sheetRadii = new float[8];
 
                 @Override
                 public boolean onInterceptTouchEvent(MotionEvent ev) {
@@ -1302,7 +1304,7 @@ public class ThemeEditorView {
                     currentPickerTopOffset = padding;
                     if (listView.getPaddingTop() != padding) {
                         ignoreLayout = true;
-                        listView.setPadding(0, padding, 0, AndroidUtilities.dp(52));
+                        listView.setPadding(0, padding, 0, AndroidUtilities.dp(66));
                         if (colorPicker.getVisibility() == VISIBLE) {
                             setScrollOffsetY(listView.getPaddingTop());
                             previousScrollPosition = 0;
@@ -1352,14 +1354,17 @@ public class ThemeEditorView {
                     shadowDrawable.setBounds(0, top, getMeasuredWidth(), height);
                     shadowDrawable.draw(canvas);
 
-                    if (radProgress != 1.0f) {
-                        Theme.dialogs_onlineCirclePaint.setColor(palette.background);
-                        rect1.set(backgroundPaddingLeft, backgroundPaddingTop + top, getMeasuredWidth() - backgroundPaddingLeft, backgroundPaddingTop + top + AndroidUtilities.dp(24));
-                        canvas.drawRoundRect(rect1, AndroidUtilities.dp(12) * radProgress, AndroidUtilities.dp(12) * radProgress, Theme.dialogs_onlineCirclePaint);
-                    }
+                    float topCorner = AndroidUtilities.dp(28) * radProgress;
+                    sheetRadii[0] = sheetRadii[1] = sheetRadii[2] = sheetRadii[3] = topCorner;
+                    sheetRadii[4] = sheetRadii[5] = sheetRadii[6] = sheetRadii[7] = 0f;
+                    sheetBgDrawable.setColor(palette.background);
+                    sheetBgDrawable.setCornerRadii(sheetRadii);
+                    sheetBgDrawable.setBounds(backgroundPaddingLeft, backgroundPaddingTop + top, getMeasuredWidth() - backgroundPaddingLeft, getMeasuredHeight());
+                    sheetBgDrawable.draw(canvas);
 
-                    int w = AndroidUtilities.dp(36);
-                    rect1.set((getMeasuredWidth() - w) / 2, y, (getMeasuredWidth() + w) / 2, y + AndroidUtilities.dp(4));
+                    int w = AndroidUtilities.dp(32);
+                    int handleTop = y + AndroidUtilities.dp(2);
+                    rect1.set((getMeasuredWidth() - w) / 2f, handleTop, (getMeasuredWidth() + w) / 2f, handleTop + AndroidUtilities.dp(4));
                     Theme.dialogs_onlineCirclePaint.setColor(palette.handleColor);
                     Theme.dialogs_onlineCirclePaint.setAlpha((int) (Color.alpha(palette.handleColor) * Math.max(listView.getAlpha(), colorPicker.getAlpha())));
                     canvas.drawRoundRect(rect1, AndroidUtilities.dp(2), AndroidUtilities.dp(2), Theme.dialogs_onlineCirclePaint);
@@ -1386,19 +1391,18 @@ public class ThemeEditorView {
             containerView.setPadding(backgroundPaddingLeft, 0, backgroundPaddingLeft, 0);
 
             frameLayout = new FrameLayout(context);
-            frameLayout.setBackgroundColor(palette.background);
+            frameLayout.setBackground(ThemeKeyCatalog.createTopRoundedRect(palette.background, 28));
 
             searchField = new SearchField(context);
-            frameLayout.addView(searchField, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 54, Gravity.TOP | Gravity.LEFT));
+            frameLayout.addView(searchField, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 62, Gravity.TOP | Gravity.LEFT));
 
             chipsScrollView = new HorizontalScrollView(context);
             chipsScrollView.setHorizontalScrollBarEnabled(false);
-            chipsScrollView.setHorizontalFadingEdgeEnabled(true);
-            chipsScrollView.setFadingEdgeLength(AndroidUtilities.dp(20));
+            chipsScrollView.setHorizontalFadingEdgeEnabled(false);
             chipsScrollView.setOverScrollMode(View.OVER_SCROLL_NEVER);
             chipsScrollView.setClipToPadding(false);
-            chipsScrollView.setPadding(AndroidUtilities.dp(14), 0, AndroidUtilities.dp(14), 0);
-            frameLayout.addView(chipsScrollView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 44, Gravity.TOP | Gravity.LEFT, 0, 56, 0, 0));
+            chipsScrollView.setPadding(AndroidUtilities.dp(16), 0, AndroidUtilities.dp(16), 0);
+            frameLayout.addView(chipsScrollView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 44, Gravity.TOP | Gravity.LEFT, 0, 64, 0, 0));
 
             chipsContainer = new LinearLayout(context);
             chipsContainer.setOrientation(LinearLayout.HORIZONTAL);
@@ -1411,8 +1415,8 @@ public class ThemeEditorView {
                     return y >= scrollOffsetY + AndroidUtilities.dp(HEADER_HEIGHT_DP);
                 }
             };
-            listView.setSelectorDrawableColor(palette.selector);
-            listView.setPadding(0, 0, 0, AndroidUtilities.dp(52));
+            listView.setSelectorDrawableColor(0);
+            listView.setPadding(0, 0, 0, AndroidUtilities.dp(66));
             listView.setClipToPadding(false);
             listView.setLayoutManager(layoutManager = new LinearLayoutManager(getContext()));
             listView.setHorizontalScrollBarEnabled(false);
@@ -1475,7 +1479,7 @@ public class ThemeEditorView {
             searchEmptyView.setTextColor(palette.textSecondary);
             updateCategoryEmptyViewText();
             listView.setEmptyView(searchEmptyView);
-            containerView.addView(searchEmptyView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT, 0, HEADER_HEIGHT_DP, 0, 52));
+            containerView.addView(searchEmptyView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT, 0, HEADER_HEIGHT_DP, 0, 62));
 
             FrameLayout.LayoutParams frameLayoutParams = new FrameLayout.LayoutParams(LayoutHelper.MATCH_PARENT, AndroidUtilities.getShadowHeight(), Gravity.TOP | Gravity.LEFT);
             frameLayoutParams.topMargin = AndroidUtilities.dp(HEADER_HEIGHT_DP);
@@ -1492,35 +1496,47 @@ public class ThemeEditorView {
             containerView.addView(colorPicker, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
 
             frameLayoutParams = new FrameLayout.LayoutParams(LayoutHelper.MATCH_PARENT, AndroidUtilities.getShadowHeight(), Gravity.BOTTOM | Gravity.LEFT);
-            frameLayoutParams.bottomMargin = AndroidUtilities.dp(52);
+            frameLayoutParams.bottomMargin = AndroidUtilities.dp(62);
             shadow[1] = new View(context);
             shadow[1].setBackgroundColor(palette.divider);
             containerView.addView(shadow[1], frameLayoutParams);
 
             bottomSaveLayout = new FrameLayout(context);
             bottomSaveLayout.setBackgroundColor(palette.background);
-            containerView.addView(bottomSaveLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 52, Gravity.LEFT | Gravity.BOTTOM));
+            containerView.addView(bottomSaveLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 62, Gravity.LEFT | Gravity.BOTTOM));
+
+            LinearLayout saveBarRow = new LinearLayout(context);
+            saveBarRow.setOrientation(LinearLayout.HORIZONTAL);
+            saveBarRow.setGravity(Gravity.CENTER_VERTICAL);
+            saveBarRow.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(10), AndroidUtilities.dp(16), AndroidUtilities.dp(10));
+            bottomSaveLayout.addView(saveBarRow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
             closeEditorButton = new TextView(context);
+            closeEditorButton.setAllCaps(false);
             closeEditorButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-            closeEditorButton.setTextColor(palette.textSecondary);
+            closeEditorButton.setTextColor(palette.onTonalBg);
             closeEditorButton.setGravity(Gravity.CENTER);
-            closeEditorButton.setBackground(Theme.createSelectorDrawable(palette.selector, 2));
-            closeEditorButton.setPadding(AndroidUtilities.dp(18), 0, AndroidUtilities.dp(18), 0);
-            closeEditorButton.setText(LocaleController.getString(R.string.CloseEditor));
+            closeEditorButton.setBackground(ThemeKeyCatalog.createPillSelectorDrawable(palette.tonalBg, palette.selector, 21));
+            closeEditorButton.setPadding(AndroidUtilities.dp(20), 0, AndroidUtilities.dp(20), 0);
+            closeEditorButton.setText(isRuUi ? "Свернуть" : "Close");
             closeEditorButton.setTypeface(AndroidUtilities.bold());
-            bottomSaveLayout.addView(closeEditorButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.CENTER_VERTICAL | Gravity.LEFT, 4, 0, 0, 0));
+            closeEditorButton.setLines(1);
+            closeEditorButton.setSingleLine(true);
+            saveBarRow.addView(closeEditorButton, LayoutHelper.createLinear(0, 42, 1f, 0, 0, 10, 0));
             closeEditorButton.setOnClickListener(v -> dismiss());
 
             saveThemeButton = new TextView(context);
+            saveThemeButton.setAllCaps(false);
             saveThemeButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             saveThemeButton.setTextColor(palette.onAccent);
             saveThemeButton.setGravity(Gravity.CENTER);
-            saveThemeButton.setBackground(ThemeKeyCatalog.createRoundedRect(palette.accent, 18, 0, 0));
-            saveThemeButton.setPadding(AndroidUtilities.dp(18), 0, AndroidUtilities.dp(18), 0);
-            saveThemeButton.setText(LocaleController.getString(R.string.SaveTheme));
+            saveThemeButton.setBackground(ThemeKeyCatalog.createPillSelectorDrawable(palette.accent, palette.selector, 21));
+            saveThemeButton.setPadding(AndroidUtilities.dp(20), 0, AndroidUtilities.dp(20), 0);
+            saveThemeButton.setText(ThemeKeyCatalog.toSentenceCase(LocaleController.getString(R.string.SaveTheme)));
             saveThemeButton.setTypeface(AndroidUtilities.bold());
-            bottomSaveLayout.addView(saveThemeButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 36, Gravity.CENTER_VERTICAL | Gravity.RIGHT, 0, 0, 14, 0));
+            saveThemeButton.setLines(1);
+            saveThemeButton.setSingleLine(true);
+            saveBarRow.addView(saveThemeButton, LayoutHelper.createLinear(0, 42, 1.35f));
             saveThemeButton.setOnClickListener(v -> {
                 Theme.saveCurrentTheme(themeInfo, true, false, false);
                 setOnDismissListener((OnDismissListener) null);
@@ -1531,17 +1547,18 @@ public class ThemeEditorView {
             bottomLayout = new FrameLayout(context);
             bottomLayout.setVisibility(View.GONE);
             bottomLayout.setBackgroundColor(palette.background);
-            containerView.addView(bottomLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 52, Gravity.LEFT | Gravity.BOTTOM));
+            containerView.addView(bottomLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 62, Gravity.LEFT | Gravity.BOTTOM));
 
             cancelPickerButton = new TextView(context);
+            cancelPickerButton.setAllCaps(false);
             cancelPickerButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             cancelPickerButton.setTextColor(palette.textSecondary);
             cancelPickerButton.setGravity(Gravity.CENTER);
-            cancelPickerButton.setBackground(Theme.createSelectorDrawable(palette.selector, 2));
-            cancelPickerButton.setPadding(AndroidUtilities.dp(16), 0, AndroidUtilities.dp(16), 0);
-            cancelPickerButton.setText(LocaleController.getString(R.string.Cancel));
+            cancelPickerButton.setBackground(ThemeKeyCatalog.createPillSelectorDrawable(palette.surfaceElevated, palette.selector, 21));
+            cancelPickerButton.setPadding(AndroidUtilities.dp(18), 0, AndroidUtilities.dp(18), 0);
+            cancelPickerButton.setText(ThemeKeyCatalog.toSentenceCase(LocaleController.getString(R.string.Cancel)));
             cancelPickerButton.setTypeface(AndroidUtilities.bold());
-            bottomLayout.addView(cancelPickerButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.CENTER_VERTICAL | Gravity.LEFT, 4, 0, 0, 0));
+            bottomLayout.addView(cancelPickerButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 42, Gravity.CENTER_VERTICAL | Gravity.LEFT, 16, 0, 0, 0));
             cancelPickerButton.setOnClickListener(v -> {
                 if (currentThemeDesription != null) {
                     for (int a = 0; a < currentThemeDesription.size(); a++) {
@@ -1555,17 +1572,18 @@ public class ThemeEditorView {
             LinearLayout linearLayout = new LinearLayout(context);
             linearLayout.setOrientation(LinearLayout.HORIZONTAL);
             linearLayout.setGravity(Gravity.CENTER_VERTICAL);
-            bottomLayout.addView(linearLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.CENTER_VERTICAL | Gravity.RIGHT, 0, 0, 14, 0));
+            bottomLayout.addView(linearLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.CENTER_VERTICAL | Gravity.RIGHT, 0, 0, 16, 0));
 
             defaultPickerButton = new TextView(context);
-            defaultPickerButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
-            defaultPickerButton.setTextColor(palette.accent);
+            defaultPickerButton.setAllCaps(false);
+            defaultPickerButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+            defaultPickerButton.setTextColor(palette.onTonalBg);
             defaultPickerButton.setGravity(Gravity.CENTER);
-            defaultPickerButton.setBackground(ThemeKeyCatalog.createRoundedRect(palette.chipSelectedBg, 18, 0, 0));
-            defaultPickerButton.setPadding(AndroidUtilities.dp(14), 0, AndroidUtilities.dp(14), 0);
-            defaultPickerButton.setText(LocaleController.getString(R.string.Default));
+            defaultPickerButton.setBackground(ThemeKeyCatalog.createPillSelectorDrawable(palette.tonalBg, palette.selector, 21));
+            defaultPickerButton.setPadding(AndroidUtilities.dp(18), 0, AndroidUtilities.dp(18), 0);
+            defaultPickerButton.setText(ThemeKeyCatalog.toSentenceCase(LocaleController.getString(R.string.Default)));
             defaultPickerButton.setTypeface(AndroidUtilities.bold());
-            linearLayout.addView(defaultPickerButton, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 36, 0, 0, 8, 0));
+            linearLayout.addView(defaultPickerButton, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 42, 0, 0, 8, 0));
             defaultPickerButton.setOnClickListener(v -> {
                 if (currentThemeDesription == null || currentThemeDesription.isEmpty()) {
                     return;
@@ -1580,14 +1598,15 @@ public class ThemeEditorView {
             });
 
             saveButton = new TextView(context);
-            saveButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
+            saveButton.setAllCaps(false);
+            saveButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             saveButton.setTextColor(palette.onAccent);
             saveButton.setGravity(Gravity.CENTER);
-            saveButton.setBackground(ThemeKeyCatalog.createRoundedRect(palette.accent, 18, 0, 0));
-            saveButton.setPadding(AndroidUtilities.dp(16), 0, AndroidUtilities.dp(16), 0);
-            saveButton.setText(LocaleController.getString(R.string.Save));
+            saveButton.setBackground(ThemeKeyCatalog.createPillSelectorDrawable(palette.accent, palette.selector, 21));
+            saveButton.setPadding(AndroidUtilities.dp(20), 0, AndroidUtilities.dp(20), 0);
+            saveButton.setText(ThemeKeyCatalog.toSentenceCase(LocaleController.getString(R.string.Save)));
             saveButton.setTypeface(AndroidUtilities.bold());
-            linearLayout.addView(saveButton, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 36));
+            linearLayout.addView(saveButton, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 42));
             saveButton.setOnClickListener(v -> setColorPickerVisible(false));
         }
 
@@ -1704,14 +1723,15 @@ public class ThemeEditorView {
                     continue;
                 }
                 TextView chip = new TextView(getContext());
-                chip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
+                chip.setAllCaps(false);
+                chip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f);
                 chip.setTypeface(AndroidUtilities.bold());
                 chip.setGravity(Gravity.CENTER);
                 chip.setSingleLine(true);
                 chip.setLines(1);
                 chip.setMaxLines(1);
                 chip.setIncludeFontPadding(false);
-                chip.setPadding(AndroidUtilities.dp(12), 0, AndroidUtilities.dp(12), 0);
+                chip.setPadding(AndroidUtilities.dp(14), 0, AndroidUtilities.dp(14), 0);
                 chip.setText(cat.getLabel(isRuUi) + " · " + count);
                 chip.setOnClickListener(v -> {
                     boolean leaveEmptyModified = activeCategory == ThemeKeyCatalog.Category.MODIFIED
@@ -1730,7 +1750,7 @@ public class ThemeEditorView {
                     }
                     layoutManager.scrollToPositionWithOffset(0, 0);
                 });
-                chipsContainer.addView(chip, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 32, 0, 0, 6, 0));
+                chipsContainer.addView(chip, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 34, 0, 0, 8, 0));
                 chipButtons.put(cat, chip);
                 lastChip = chip;
             }
@@ -1738,6 +1758,9 @@ public class ThemeEditorView {
                 ((LinearLayout.LayoutParams) lastChip.getLayoutParams()).rightMargin = 0;
             }
             updateChipStyles(modifiedCount);
+            if (activeCategory == ThemeKeyCatalog.Category.ALL && chipsScrollView != null) {
+                chipsScrollView.scrollTo(0, 0);
+            }
         }
 
         private void updateChipStyles() {
@@ -1753,11 +1776,10 @@ public class ThemeEditorView {
                     chip.setText(cat.getLabel(isRuUi) + " · " + modifiedCount);
                 }
                 chip.setTextColor(selected ? palette.chipSelectedText : palette.chipText);
-                chip.setBackground(ThemeKeyCatalog.createRoundedRect(
+                chip.setBackground(ThemeKeyCatalog.createPillSelectorDrawable(
                         selected ? palette.chipSelectedBg : palette.chipBg,
-                        16,
-                        selected ? 1 : 0,
-                        selected ? Theme.multAlpha(palette.accent, 0.45f) : 0
+                        palette.selector,
+                        12
                 ));
             }
         }
@@ -1963,6 +1985,35 @@ public class ThemeEditorView {
             }
         }
 
+        private void applyCardCellStyle(TextColorThemeCell cell, boolean isFirst, boolean isLast) {
+            cell.setThemeColors(
+                    palette.textPrimary,
+                    palette.textSecondary,
+                    palette.cardBg,
+                    palette.hexPillBg,
+                    palette.hexPillText,
+                    palette.outlineVariant,
+                    palette.accent,
+                    palette.dark
+            );
+            int topRad = isFirst ? 18 : 4;
+            int botRad = isLast ? 18 : 4;
+            cell.setBackground(ThemeKeyCatalog.createCardSelectorDrawable(palette.cardBg, palette.selector, topRad, botRad));
+            ViewGroup.LayoutParams lp = cell.getLayoutParams();
+            if (lp instanceof RecyclerView.LayoutParams) {
+                RecyclerView.LayoutParams rlp = (RecyclerView.LayoutParams) lp;
+                int hMargin = AndroidUtilities.dp(12);
+                int bMargin = AndroidUtilities.dp(isLast ? 4 : 2);
+                if (rlp.leftMargin != hMargin || rlp.rightMargin != hMargin || rlp.bottomMargin != bMargin) {
+                    rlp.leftMargin = hMargin;
+                    rlp.rightMargin = hMargin;
+                    rlp.topMargin = 0;
+                    rlp.bottomMargin = bMargin;
+                    cell.setLayoutParams(rlp);
+                }
+            }
+        }
+
         private class ListRow {
             static final int TYPE_ITEM = 0;
             static final int TYPE_SPACER = 1;
@@ -1971,13 +2022,15 @@ public class ThemeEditorView {
             final int viewType;
             final String headerTitle;
             final ColorGroup group;
-            final boolean needDivider;
+            final boolean isFirstInGroup;
+            final boolean isLastInGroup;
 
-            ListRow(int viewType, String headerTitle, ColorGroup group, boolean needDivider) {
+            ListRow(int viewType, String headerTitle, ColorGroup group, boolean isFirstInGroup, boolean isLastInGroup) {
                 this.viewType = viewType;
                 this.headerTitle = headerTitle;
                 this.group = group;
-                this.needDivider = needDivider;
+                this.isFirstInGroup = isFirstInGroup;
+                this.isLastInGroup = isLastInGroup;
             }
         }
 
@@ -1987,13 +2040,13 @@ public class ThemeEditorView {
             SectionHeaderCell(Context context) {
                 super(context);
                 titleView = new TextView(context);
-                titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
+                titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f);
                 titleView.setTypeface(AndroidUtilities.bold());
                 titleView.setTextColor(palette.accent);
                 titleView.setSingleLine(true);
                 titleView.setEllipsize(TextUtils.TruncateAt.END);
                 titleView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
-                addView(titleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.CENTER_VERTICAL, 18, 10, 18, 2));
+                addView(titleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.CENTER_VERTICAL, 18, 12, 18, 4));
             }
 
             void setText(String text) {
@@ -2004,7 +2057,7 @@ public class ThemeEditorView {
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
                 super.onMeasure(
                         MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
-                        MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(34), MeasureSpec.EXACTLY)
+                        MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(40), MeasureSpec.EXACTLY)
                 );
             }
         }
@@ -2218,9 +2271,11 @@ public class ThemeEditorView {
                             ? Theme.getColor(Theme.key_chat_wallpaper)
                             : entry.group.descriptions.get(0).getSetColor();
                     boolean modified = isSessionModified(entry.group.key, color);
+                    boolean isFirst = idx == 0;
+                    boolean isLast = idx == searchResult.size() - 1;
                     TextColorThemeCell cell = (TextColorThemeCell) holder.itemView;
-                    cell.setThemeColors(palette.textPrimary, palette.textSecondary, palette.background, palette.accent, palette.dark);
-                    cell.setThemeEntry(entry.displayTitle, entry.displayKey, color, modified, idx < searchResult.size() - 1);
+                    applyCardCellStyle(cell, isFirst, isLast);
+                    cell.setThemeEntry(entry.displayTitle, entry.displayKey, color, modified, false);
                 }
             }
 
@@ -2372,12 +2427,12 @@ public class ThemeEditorView {
                     }
 
                     if (!sectionLists.isEmpty()) {
-                        rows.add(new ListRow(ListRow.TYPE_SPACER, null, null, false));
+                        rows.add(new ListRow(ListRow.TYPE_SPACER, null, null, false, false));
                         for (int s = 0; s < sectionLists.size(); s++) {
-                            rows.add(new ListRow(ListRow.TYPE_HEADER, sectionTitles.get(s), null, false));
+                            rows.add(new ListRow(ListRow.TYPE_HEADER, sectionTitles.get(s), null, false, false));
                             ArrayList<ColorGroup> list = sectionLists.get(s);
                             for (int i = 0; i < list.size(); i++) {
-                                rows.add(new ListRow(ListRow.TYPE_ITEM, null, list.get(i), i < list.size() - 1));
+                                rows.add(new ListRow(ListRow.TYPE_ITEM, null, list.get(i), i == 0, i == list.size() - 1));
                             }
                         }
                     }
@@ -2404,9 +2459,9 @@ public class ThemeEditorView {
                         return a.info.title.compareToIgnoreCase(b.info.title);
                     });
                     if (!matched.isEmpty()) {
-                        rows.add(new ListRow(ListRow.TYPE_SPACER, null, null, false));
+                        rows.add(new ListRow(ListRow.TYPE_SPACER, null, null, false, false));
                         for (int i = 0; i < matched.size(); i++) {
-                            rows.add(new ListRow(ListRow.TYPE_ITEM, null, matched.get(i), i < matched.size() - 1));
+                            rows.add(new ListRow(ListRow.TYPE_ITEM, null, matched.get(i), i == 0, i == matched.size() - 1));
                         }
                     }
                 }
@@ -2462,8 +2517,8 @@ public class ThemeEditorView {
                             : g.descriptions.get(0).getSetColor();
                     boolean modified = isSessionModified(g.key, color);
                     TextColorThemeCell cell = (TextColorThemeCell) holder.itemView;
-                    cell.setThemeColors(palette.textPrimary, palette.textSecondary, palette.background, palette.accent, palette.dark);
-                    cell.setThemeEntry(g.info.title, g.rawKey, color, modified, row.needDivider);
+                    applyCardCellStyle(cell, row.isFirstInGroup, row.isLastInGroup);
+                    cell.setThemeEntry(g.info.title, g.rawKey, color, modified, false);
                 } else if (row.viewType == ListRow.TYPE_HEADER) {
                     ((SectionHeaderCell) holder.itemView).setText(row.headerTitle);
                 }

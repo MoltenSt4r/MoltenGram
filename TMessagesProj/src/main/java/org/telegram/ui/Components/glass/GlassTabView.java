@@ -25,6 +25,9 @@ import androidx.annotation.RawRes;
 import androidx.annotation.StringRes;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.math.MathUtils;
+import androidx.dynamicanimation.animation.FloatPropertyCompat;
+import androidx.dynamicanimation.animation.SpringAnimation;
+import androidx.dynamicanimation.animation.SpringForce;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ContactsController;
@@ -147,6 +150,22 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     private float expressiveExpandFactor;
     private float expressiveIconX;
 
+    private final SpringAnimation expressiveExpandSpring = new SpringAnimation(this, new FloatPropertyCompat<GlassTabView>("expressiveExpandFactor") {
+        @Override
+        public float getValue(GlassTabView object) {
+            return object.expressiveExpandFactor;
+        }
+
+        @Override
+        public void setValue(GlassTabView object, float value) {
+            object.expressiveExpandFactor = value;
+            if (object.getParent() instanceof android.view.View) {
+                ((android.view.View) object.getParent()).invalidate();
+            }
+            object.invalidate();
+        }
+    });
+
     private void applyMainTabsExpressiveToolbar() {
         mainTabExpressive = true;
         textView.setVisibility(VISIBLE);
@@ -154,14 +173,20 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         textView.setIncludeFontPadding(false);
         textView.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
         textView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.CENTER_VERTICAL));
-        isSelectedAnimator.setDuration(360L);
-        isSelectedAnimator.setInterpolator(CubicBezierInterpolator.Emphasized);
+        expressiveExpandSpring.setSpring(new SpringForce()
+                .setStiffness(480f)
+                .setDampingRatio(0.72f));
+        expressiveExpandSpring.setMinimumVisibleChange(0.002f);
+        expressiveExpandSpring.cancel();
+        expressiveExpandFactor = isTabSelected() ? 1f : 0f;
+        isSelectedAnimator.setDuration(260L);
+        isSelectedAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
         if (backupImageView != null) {
             backupImageView.setLayoutParams(LayoutHelper.createFrame(22, 22, Gravity.LEFT | Gravity.CENTER_VERTICAL));
         } else {
             imageView.setLayoutParams(LayoutHelper.createFrame(22, 22, Gravity.LEFT | Gravity.CENTER_VERTICAL));
         }
-        setExpressiveLayoutState(dp(44), isTabSelected() ? 1f : 0f);
+        setExpressiveLayoutState(dp(44), expressiveExpandFactor);
     }
 
     public boolean isMainTabExpressive() {
@@ -169,7 +194,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     }
 
     public float getExpressiveExpandFactor() {
-        return isSelectedAnimator.getFloatValue();
+        return mainTabExpressive ? expressiveExpandFactor : isSelectedAnimator.getFloatValue();
     }
 
     public float getExpressiveSlotWidth() {
@@ -190,7 +215,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             imageView.setTranslationX(iconX);
         }
         textView.setTranslationX(iconX + iconSize + dp(8));
-        final float textAlpha = MathUtils.clamp((expandFactor - 0.18f) / 0.82f, 0f, 1f);
+        final float textAlpha = MathUtils.clamp((expandFactor - 0.12f) / 0.78f, 0f, 1f);
         textView.setAlpha(textAlpha);
         invalidate();
     }
@@ -331,6 +356,19 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     public void setSelected(boolean selected, boolean animated) {
         if (mainTabMaterial3) {
             MainTabsUiHelper.setMaterial3MainTabSelected(isSelectedAnimator, selectedIndicatorAlphaAnimator, selected, animated);
+        } else if (mainTabExpressive) {
+            isSelectedAnimator.setValue(selected, animated);
+            final float target = selected ? 1f : 0f;
+            if (animated) {
+                expressiveExpandSpring.animateToFinalPosition(target);
+            } else {
+                expressiveExpandSpring.cancel();
+                expressiveExpandFactor = target;
+                if (getParent() instanceof android.view.View) {
+                    ((android.view.View) getParent()).invalidate();
+                }
+                invalidate();
+            }
         } else {
             isSelectedAnimator.setValue(selected, animated);
         }

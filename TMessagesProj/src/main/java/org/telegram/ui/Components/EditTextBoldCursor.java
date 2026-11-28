@@ -919,12 +919,14 @@ public class EditTextBoldCursor extends EditTextEffects {
             canvas.saveLayerAlpha(getScrollX() + getPaddingLeft() - ellipsizeWidth, 0, getScrollX() + getWidth() - getPaddingRight() + ellipsizeWidth, getHeight(), 0xFF, Canvas.ALL_SAVE_FLAG);
         }
 
-        int topPadding = getExtendedPaddingTop();
         InlineMathController inlineMath = getInlineMath();
-        int mathLeft = inlineMath == null ? 0 : getTotalPaddingLeft();
-        int mathTop = inlineMath == null ? 0 : getTotalPaddingTop();
         float cursorShiftX = inlineMath == null ? 0 : inlineMath.getCursorShiftX();
         float cursorShiftY = inlineMath == null ? 0 : inlineMath.getCursorShiftY();
+        TextAnimationEngine.onBeforeDraw(this, cursorShiftX, cursorShiftY, lineSpacingExtra);
+
+        int topPadding = getExtendedPaddingTop();
+        int mathLeft = inlineMath == null ? 0 : getTotalPaddingLeft();
+        int mathTop = inlineMath == null ? 0 : getTotalPaddingTop();
         scrollY = Integer.MAX_VALUE;
         try {
             if (mScrollYField != null) {
@@ -944,19 +946,7 @@ public class EditTextBoldCursor extends EditTextEffects {
         if (inlineMath != null) {
             inlineMath.clipReplacedParagraph(canvas, mathTop);
         }
-        int voffsetText = 0;
-        if ((getGravity() & Gravity.VERTICAL_GRAVITY_MASK) != Gravity.TOP) {
-            if (getVerticalOffsetMethod != null) {
-                try {
-                    voffsetText = (int) getVerticalOffsetMethod.invoke(this, true);
-                } catch (Exception ignore) {
-                }
-            } else {
-                voffsetText = getTotalPaddingTop() - getExtendedPaddingTop();
-            }
-        }
         canvas.translate(0, topPadding);
-        boolean animClipped = TextAnimationEngine.beforeSuperDraw(this, canvas, getCompoundPaddingLeft(), voffsetText);
         try {
             drawInMaim = true;
             super.onDraw(canvas);
@@ -966,10 +956,8 @@ public class EditTextBoldCursor extends EditTextEffects {
                 throw new RuntimeException(e);
             }
         }
-        if (animClipped) {
-            canvas.restore();
-        }
-        TextAnimationEngine.afterSuperDraw(this, canvas, getCompoundPaddingLeft(), voffsetText);
+        ignoreTopCount = 0;
+        ignoreBottomCount = 0;
         if (mScrollYField != null && scrollY != Integer.MAX_VALUE) {
             try {
                 mScrollYField.set(this, scrollY);
@@ -981,8 +969,6 @@ public class EditTextBoldCursor extends EditTextEffects {
         }
         canvas.restore();
         if (allowDrawCursor && !forceCursorEnd && TextAnimationEngine.isCustomCursorActive(this)) {
-            int voffsetCursor = getVerticalCursorOffset();
-            TextAnimationEngine.drawCustomCursor(this, canvas, cursorColor, cursorWidth, voffsetCursor, cursorShiftX, cursorShiftY);
             cursorDrawn = false;
         } else if (cursorDrawable == null) {
             try {
@@ -1052,6 +1038,7 @@ public class EditTextBoldCursor extends EditTextEffects {
                 }
             }
         }
+        TextAnimationEngine.onAfterDraw(this, canvas, cursorColor, cursorShiftX, cursorShiftY, lineSpacingExtra, allowDrawCursor && !forceCursorEnd);
         if (inlineMath != null) {
             inlineMath.draw(canvas, mathLeft, mathTop, getScrollY(), getScrollY() + getMeasuredHeight());
         }
@@ -1126,8 +1113,8 @@ public class EditTextBoldCursor extends EditTextEffects {
         }*/
     }
 
-    private int getVerticalCursorOffset() {
-        if ((getGravity() & Gravity.VERTICAL_GRAVITY_MASK) == Gravity.TOP) {
+    public int getVerticalCursorOffset() {
+        if ((getGravity() & Gravity.VERTICAL_GRAVITY_MASK) == Gravity.TOP || getLayout() == null) {
             return 0;
         }
         if (getVerticalOffsetMethod != null) {
@@ -1230,6 +1217,7 @@ public class EditTextBoldCursor extends EditTextEffects {
 
     @Override
     protected void onDetachedFromWindow() {
+        TextAnimationEngine.onDetachedFromWindow(this);
         super.onDetachedFromWindow();
         attachedToWindow = null;
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {

@@ -280,79 +280,91 @@ public final class MainTabsUiHelper {
         final int surfaceBg = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider) | 0xff000000;
         final double surfaceLum = ColorUtils.calculateLuminance(surfaceBg);
         final boolean isDark = surfaceLum < 0.5;
+        final boolean isAmoled = isDark && surfaceLum < 0.005;
 
+        int rawSurfaceHigh = 0;
         int rawPrimaryContainer = 0;
-        int rawPrimary = 0;
-        int rawOnPrimary = 0;
         int rawOnPrimaryContainer = 0;
         boolean resolvedFromMonet = false;
 
         final int seed = resolveExpressiveSeed(resourcesProvider);
+        final Hct seedHct = Hct.fromInt(seed);
+        final double seedHue = seedHct.getHue();
+        final double seedChroma = seedHct.getChroma();
+        final boolean isNeutral = seedChroma < NEUTRAL_CHROMA_THRESHOLD;
+
         final Theme.ThemeInfo activeTheme = Theme.getActiveTheme();
         if (resourcesProvider == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                 && activeTheme != null && activeTheme.isMonet()) {
             final String suffix = isDark ? "_dark" : "_light";
             final Integer monetPrimary = MonetHelper.getColorOrNull("primary" + suffix);
             final Integer monetContainer = MonetHelper.getColorOrNull("primary_container" + suffix);
-            final Integer monetOnPrimary = MonetHelper.getColorOrNull("on_primary" + suffix);
             final Integer monetOnContainer = MonetHelper.getColorOrNull("on_primary_container" + suffix);
+            final Integer monetSurfaceHigh = MonetHelper.getColorOrNull("surface_container_high" + suffix);
             if (monetPrimary != null && monetContainer != null
                     && Color.alpha(monetPrimary) != 0 && Color.alpha(monetContainer) != 0) {
-                final double seedHue = Hct.fromInt(seed).getHue();
                 final double monetHue = Hct.fromInt(monetPrimary | 0xff000000).getHue();
                 final double hueDiff = Math.abs(seedHue - monetHue);
                 final double wrappedDiff = Math.min(hueDiff, 360.0 - hueDiff);
                 if (wrappedDiff < 25.0) {
-                    rawPrimary = monetPrimary | 0xff000000;
                     rawPrimaryContainer = monetContainer | 0xff000000;
-                    rawOnPrimary = monetOnPrimary != null && Color.alpha(monetOnPrimary) != 0
-                            ? (monetOnPrimary | 0xff000000)
-                            : (isDark ? 0xff000000 : 0xffffffff);
                     rawOnPrimaryContainer = monetOnContainer != null && Color.alpha(monetOnContainer) != 0
                             ? (monetOnContainer | 0xff000000)
                             : (isDark ? 0xffffffff : 0xff000000);
+                    rawSurfaceHigh = monetSurfaceHigh != null && Color.alpha(monetSurfaceHigh) != 0
+                            ? (monetSurfaceHigh | 0xff000000)
+                            : Hct.from(seedHue, Math.min(seedChroma, 10.0), isDark ? 18.0 : 92.0).toInt() | 0xff000000;
                     resolvedFromMonet = true;
                 }
             }
         }
 
         if (!resolvedFromMonet) {
-            final Hct seedHct = Hct.fromInt(seed);
-            final double seedChroma = seedHct.getChroma();
-            if (seedChroma < NEUTRAL_CHROMA_THRESHOLD) {
+            if (isNeutral) {
                 // Preserve low-chroma neutral/grey-beige themes instead of letting
                 // SchemeTonalSpot force chroma=36 (which turns warm grey/beige olive-yellow).
-                final double hue = seedHct.getHue();
-                rawPrimaryContainer = Hct.from(hue, seedChroma, isDark ? 30.0 : 90.0).toInt() | 0xff000000;
-                rawPrimary = Hct.from(hue, seedChroma, isDark ? 80.0 : 40.0).toInt() | 0xff000000;
-                rawOnPrimary = Hct.from(hue, seedChroma, isDark ? 20.0 : 100.0).toInt() | 0xff000000;
-                rawOnPrimaryContainer = Hct.from(hue, seedChroma, isDark ? 90.0 : 10.0).toInt() | 0xff000000;
+                rawSurfaceHigh = Hct.from(seedHue, Math.min(seedChroma, 8.0), isDark ? (isAmoled ? 12.0 : 18.0) : 92.0).toInt() | 0xff000000;
+                rawPrimaryContainer = Hct.from(seedHue, seedChroma, isDark ? 34.0 : 87.0).toInt() | 0xff000000;
+                rawOnPrimaryContainer = Hct.from(seedHue, seedChroma, isDark ? 94.0 : 10.0).toInt() | 0xff000000;
             } else {
                 final PlayerColors colors = PlayerColors.fromSeed(seed, isDark);
+                rawSurfaceHigh = colors.surfaceHigh;
                 rawPrimaryContainer = colors.primaryContainer;
-                rawPrimary = colors.primary;
-                rawOnPrimary = colors.onPrimary;
                 rawOnPrimaryContainer = colors.onPrimaryContainer;
             }
         }
 
-        final float surfaceBlend = isDark ? (surfaceLum < 0.005 ? 0.55f : 0.38f) : 0.30f;
-        final int containerColor = ColorUtils.blendARGB(rawPrimaryContainer, surfaceBg, surfaceBlend);
-        final int activePillColor = rawPrimary;
+        int containerColor = ColorUtils.blendARGB(rawSurfaceHigh, rawPrimaryContainer, isDark ? 0.34f : 0.28f);
+        if (isAmoled) {
+            containerColor = ColorUtils.blendARGB(containerColor, surfaceBg, 0.38f);
+        }
 
-        int activeContent = rawOnPrimary;
+        final Hct containerHct = Hct.fromInt(rawPrimaryContainer);
+        final double pillTone = isDark ? 36.0 : 87.0;
+        final double pillChroma = isNeutral
+                ? seedChroma
+                : Math.max(containerHct.getChroma(), Math.min(seedChroma * 0.85, 52.0));
+        final int activePillColor = Hct.from(containerHct.getHue(), pillChroma, pillTone).toInt() | 0xff000000;
+
+        int activeContent = rawOnPrimaryContainer;
+        if (isDark && ColorUtils.calculateContrast(Color.WHITE, activePillColor) >= 4.5
+                && ColorUtils.calculateContrast(activeContent, activePillColor) < 6.0) {
+            activeContent = ColorUtils.blendARGB(activeContent, Color.WHITE, 0.45f);
+        }
         if (ColorUtils.calculateContrast(activeContent, activePillColor) < 4.5) {
             activeContent = ColorUtils.calculateContrast(Color.WHITE, activePillColor)
                     >= ColorUtils.calculateContrast(Color.BLACK, activePillColor)
                     ? Color.WHITE : Color.BLACK;
         }
 
-        int inactiveContent = rawOnPrimaryContainer;
+        final double mutedChroma = isNeutral ? Math.min(seedChroma, 8.0) : Math.min(seedChroma, 16.0);
+        int inactiveContent = Hct.from(seedHue, mutedChroma, isDark ? 72.0 : 38.0).toInt() | 0xff000000;
         if (ColorUtils.calculateContrast(inactiveContent, containerColor) < 4.5) {
             final int fallbackInk = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider) | 0xff000000;
             if (ColorUtils.calculateContrast(fallbackInk, containerColor) >= 4.5) {
-                inactiveContent = fallbackInk;
-            } else {
+                inactiveContent = ColorUtils.blendARGB(fallbackInk, containerColor, 0.18f);
+            }
+            if (ColorUtils.calculateContrast(inactiveContent, containerColor) < 4.5) {
                 inactiveContent = isDark ? Color.WHITE : Color.BLACK;
             }
         }

@@ -731,9 +731,18 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             int size = dp(ICON_HEIGHT_DP);
             Bitmap bm = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
             Canvas c = new Canvas(bm);
-            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            paint.setColor(Theme.getColor(Theme.key_chats_actionBackground));
-            c.drawCircle(size / 2f, size / 2f, size / 2f, paint);
+            Drawable logo = getParentActivity() != null ? androidx.core.content.ContextCompat.getDrawable(getParentActivity(), R.drawable.moltengram_intro_logo) : null;
+            if (logo != null) {
+                android.graphics.Path clip = new android.graphics.Path();
+                clip.addCircle(size / 2f, size / 2f, size / 2f, android.graphics.Path.Direction.CW);
+                c.clipPath(clip);
+                logo.setBounds(0, 0, size, size);
+                logo.draw(c);
+            } else {
+                Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                paint.setColor(Theme.getColor(Theme.key_chats_actionBackground));
+                c.drawCircle(size / 2f, size / 2f, size / 2f, paint);
+            }
             return bm;
         };
 
@@ -870,7 +879,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             loadTexture(R.drawable.intro_powerful_star, 18);
             loadTexture(R.drawable.intro_private_door, 19);
             loadTexture(R.drawable.intro_private_screw, 20);
-            loadTexture(R.drawable.moltengram_icon_foreground, 21, Color.WHITE, false);
+            loadTexture(v -> Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), 21);
             loadTexture(telegramSphereProvider, 22);
             loadTexture(telegramMaskProvider, 23);
 

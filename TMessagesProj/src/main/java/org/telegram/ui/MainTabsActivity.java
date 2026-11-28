@@ -923,9 +923,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 dropFragmentAtPosition(getPositionCallsOrSettings());
                 dropCallsFragmentAfterPageScroll = false;
             }
-            if (getPositionProfile() >= 0 && currentPosition != getPositionProfile()) {
-                dropFragmentAtPosition(getPositionProfile());
-            }
             if (pendingFolderId != null && currentPosition == POSITION_CHATS && dialogsActivity != null) {
                 dialogsActivity.scrollToFolder(pendingFolderId);
                 pendingFolderId = null;

@@ -157,6 +157,18 @@ public class LauncherIconController {
                 0, R.string.AppIconMoltenGramAero, IconGroup.MOLTENGRAM, "@moltenst4r", "Frutiger Aero sky, bubble and classic cursor", 0xFF0078D7),
         MOLTENGRAM_STONE("MoltenGramStoneIcon", R.drawable.moltengram_stone_icon_background,
                 0, R.string.AppIconMoltenGramStone, IconGroup.MOLTENGRAM, "@moltenst4r", "Carved textured granite plane on slate gradient", 0xFF788591),
+        MOLTENGRAM_CHILDHOOD("MoltenGramChildhoodIcon", R.drawable.moltengram_childhood_icon_background,
+                0, R.string.AppIconMoltenGramChildhood, IconGroup.MOLTENGRAM, "@moltenst4r", "Nostalgic childhood memories", 0xFFE57373),
+        MOLTENGRAM_DAMAGED_FILE("MoltenGramDamagedFileIcon", R.drawable.moltengram_damagedfile_icon_background,
+                0, R.string.AppIconMoltenGramDamagedFile, IconGroup.MOLTENGRAM, "@moltenst4r", "Corrupted digital artifact", 0xFF546E7A),
+        MOLTENGRAM_DREAMS("MoltenGramDreamsIcon", R.drawable.moltengram_dreams_icon_background,
+                0, R.string.AppIconMoltenGramDreams, IconGroup.MOLTENGRAM, "@moltenst4r", "Dreamy pastel atmosphere", 0xFF9575CD),
+        MOLTENGRAM_AERO_SOLID("MoltenGramAeroSolidIcon", R.drawable.moltengram_aerosolid_icon_background,
+                0, R.string.AppIconMoltenGramAeroSolid, IconGroup.MOLTENGRAM, "@moltenst4r", "Frutiger Aero solid edition", 0xFF0078D7),
+        MOLTENGRAM_AQUA("MoltenGramAquaIcon", R.drawable.moltengram_aqua_icon_background,
+                0, R.string.AppIconMoltenGramAqua, IconGroup.MOLTENGRAM, "@moltenst4r", "Frutiger Aqua glossy ocean", 0xFF00ACC1),
+        MOLTENGRAM_SUNSHINE("MoltenGramSunshineIcon", R.drawable.moltengram_sunshine_icon_background,
+                0, R.string.AppIconMoltenGramSunshine, IconGroup.MOLTENGRAM, "@moltenst4r", "Warm golden sunshine", 0xFFFFB300),
 
         // Telegram
         TELEGRAM("TelegramIcon", R.drawable.icon_background_sa, R.mipmap.icon_foreground_sa, R.string.AppIconTelegramOriginal, IconGroup.TELEGRAM, "@telegram", "The classic paper plane", 0xFF143854),

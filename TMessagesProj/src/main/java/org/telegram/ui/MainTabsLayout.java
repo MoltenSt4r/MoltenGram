@@ -1345,11 +1345,13 @@ public class MainTabsLayout extends AnimatedLinearLayout {
 
     {
         expressivePillLeftSpring.setSpring(new SpringForce()
-                .setStiffness(340f)
-                .setDampingRatio(0.76f));
+                .setStiffness(480f)
+                .setDampingRatio(0.72f));
+        expressivePillLeftSpring.setMinimumVisibleChange(0.5f);
         expressivePillRightSpring.setSpring(new SpringForce()
-                .setStiffness(340f)
-                .setDampingRatio(0.76f));
+                .setStiffness(480f)
+                .setDampingRatio(0.72f));
+        expressivePillRightSpring.setMinimumVisibleChange(0.5f);
         expressiveStrokePaint.setStyle(Paint.Style.STROKE);
     }
 
@@ -1619,8 +1621,9 @@ public class MainTabsLayout extends AnimatedLinearLayout {
         }
 
         if (expressiveHasInitialPill && expressivePillRight > expressivePillLeft) {
-            final float top = getPaddingTop();
-            final float bottom = getHeight() - getPaddingBottom();
+            final float insetV = dp(4);
+            final float top = getPaddingTop() + insetV;
+            final float bottom = getHeight() - getPaddingBottom() - insetV;
             final float left = Math.max(expressiveCapsuleRect.left + getPaddingLeft(), expressivePillLeft);
             final float right = Math.min(expressiveCapsuleRect.right - getPaddingRight(), expressivePillRight);
             if (right > left && bottom > top) {

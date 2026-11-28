@@ -1,10 +1,16 @@
 package org.telegram.ui.Components;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.os.Build;
 import android.text.TextUtils;
+
+import com.google.android.material.color.utilities.Hct;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
@@ -26,44 +32,57 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class ThemeKeyCatalog {
 
-    /** Contrast-safe dynamic palette snapshot for the theme editor UI itself. */
+    /** Contrast-safe Material 3 Expressive tonal palette snapshot for the theme editor UI itself. */
     public static final class EditorPalette {
         public final boolean dark;
         public final int background;
+        public final int cardBg;
         public final int surfaceElevated;
         public final int surfaceStrong;
+        public final int hexPillBg;
+        public final int hexPillText;
         public final int textPrimary;
         public final int textSecondary;
         public final int textMuted;
         public final int accent;
         public final int onAccent;
+        public final int tonalBg;
+        public final int onTonalBg;
         public final int chipBg;
         public final int chipSelectedBg;
         public final int chipText;
         public final int chipSelectedText;
         public final int divider;
+        public final int outlineVariant;
         public final int handleColor;
         public final int selector;
         public final int glow;
 
-        private EditorPalette(boolean dark, int background, int surfaceElevated, int surfaceStrong,
-                              int textPrimary, int textSecondary, int textMuted, int accent, int onAccent,
+        private EditorPalette(boolean dark, int background, int cardBg, int surfaceElevated, int surfaceStrong,
+                              int hexPillBg, int hexPillText, int textPrimary, int textSecondary, int textMuted,
+                              int accent, int onAccent, int tonalBg, int onTonalBg,
                               int chipBg, int chipSelectedBg, int chipText, int chipSelectedText,
-                              int divider, int handleColor, int selector, int glow) {
+                              int divider, int outlineVariant, int handleColor, int selector, int glow) {
             this.dark = dark;
             this.background = background;
+            this.cardBg = cardBg;
             this.surfaceElevated = surfaceElevated;
             this.surfaceStrong = surfaceStrong;
+            this.hexPillBg = hexPillBg;
+            this.hexPillText = hexPillText;
             this.textPrimary = textPrimary;
             this.textSecondary = textSecondary;
             this.textMuted = textMuted;
             this.accent = accent;
             this.onAccent = onAccent;
+            this.tonalBg = tonalBg;
+            this.onTonalBg = onTonalBg;
             this.chipBg = chipBg;
             this.chipSelectedBg = chipSelectedBg;
             this.chipText = chipText;
             this.chipSelectedText = chipSelectedText;
             this.divider = divider;
+            this.outlineVariant = outlineVariant;
             this.handleColor = handleColor;
             this.selector = selector;
             this.glow = glow;
@@ -75,45 +94,97 @@ public final class ThemeKeyCatalog {
                 rawBg = Theme.getColor(Theme.key_windowBackgroundWhite);
             }
             boolean isDark = Color.alpha(rawBg) >= 128 && AndroidUtilities.computePerceivedBrightness(rawBg) < 0.5f;
-            int bg = Color.alpha(rawBg) >= 128 ? (0xFF000000 | rawBg) : (isDark ? 0xFF1A1D24 : 0xFFFFFFFF);
-
-            int textPrimary = isDark ? 0xFFF2F4F8 : 0xFF1A1D22;
-            int textSecondary = isDark ? 0xFF9BA4B5 : 0xFF666E7C;
-            int textMuted = isDark ? 0xFF727C8E : 0xFF9098A6;
+            int rawOpaqueBg = Color.alpha(rawBg) >= 128 ? (0xFF000000 | rawBg) : (isDark ? 0xFF141218 : 0xFFF7F7FA);
 
             int rawAccent = Theme.getColor(Theme.key_featuredStickers_addButton);
             if (Color.alpha(rawAccent) < 180) {
                 rawAccent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4);
             }
-            float bgLum = AndroidUtilities.computePerceivedBrightness(bg);
-            float accLum = AndroidUtilities.computePerceivedBrightness(rawAccent);
-            int accent = (Color.alpha(rawAccent) >= 180 && Math.abs(bgLum - accLum) >= 0.14f)
-                    ? (0xFF000000 | rawAccent)
-                    : (isDark ? 0xFF64B5F6 : 0xFF1E88E5);
-            int onAccent = AndroidUtilities.computePerceivedBrightness(accent) < 0.58f ? 0xFFFFFFFF : 0xFF111418;
+            boolean hasAccent = Color.alpha(rawAccent) >= 180;
 
-            int surfaceElevated = Theme.blendOver(bg, isDark ? 0x16FFFFFF : 0x0B000000);
-            int surfaceStrong = Theme.blendOver(bg, isDark ? 0x24FFFFFF : 0x14000000);
-            int chipSelectedBg = Theme.blendOver(bg, Theme.multAlpha(accent, isDark ? 0.25f : 0.16f));
+            Hct bgHct = Hct.fromInt(rawOpaqueBg);
+            Hct accentSeedHct = hasAccent ? Hct.fromInt(0xFF000000 | rawAccent) : bgHct;
+            double accentHue = accentSeedHct.getChroma() >= 8.0 ? accentSeedHct.getHue() : 215.0;
+            double accentChroma = accentSeedHct.getChroma() >= 8.0 ? accentSeedHct.getChroma() : 42.0;
+
+            // Keep surface chroma low (M3 neutral/neutral-variant) so dark-tinted themes never collapse into one flat slab.
+            double neutralHue = bgHct.getChroma() >= 4.0 ? bgHct.getHue() : accentHue;
+            double neutralChroma = Math.min(6.0, Math.max(2.0, bgHct.getChroma() * 0.18));
+
+            int background;
+            int cardBg;
+            int surfaceElevated;
+            int surfaceStrong;
+            int textPrimary;
+            int textSecondary;
+            int textMuted;
+            int accent;
+            int onAccent;
+            int secondaryContainer;
+            int onSecondaryContainer;
+            int outlineVariant;
+
+            if (isDark) {
+                background = 0xFF000000 | Hct.from(neutralHue, neutralChroma, 9.5).toInt();          // surfaceContainerLow
+                cardBg = 0xFF000000 | Hct.from(neutralHue, neutralChroma, 14.5).toInt();             // surfaceContainer
+                surfaceElevated = 0xFF000000 | Hct.from(neutralHue, neutralChroma, 19.5).toInt();    // surfaceContainerHigh
+                surfaceStrong = 0xFF000000 | Hct.from(neutralHue, neutralChroma, 24.5).toInt();      // surfaceContainerHighest
+
+                textPrimary = 0xFF000000 | Hct.from(neutralHue, 3.0, 92.0).toInt();
+                textSecondary = 0xFF000000 | Hct.from(neutralHue, 5.0, 74.0).toInt();
+                textMuted = 0xFF000000 | Hct.from(neutralHue, 5.0, 56.0).toInt();
+
+                accent = 0xFF000000 | Hct.from(accentHue, Math.max(36.0, Math.min(64.0, accentChroma)), 80.0).toInt();
+                onAccent = 0xFF000000 | Hct.from(accentHue, Math.max(20.0, Math.min(44.0, accentChroma * 0.7)), 20.0).toInt();
+                secondaryContainer = 0xFF000000 | Hct.from(accentHue, Math.min(28.0, Math.max(16.0, accentChroma * 0.45)), 30.0).toInt();
+                onSecondaryContainer = 0xFF000000 | Hct.from(accentHue, Math.min(24.0, Math.max(14.0, accentChroma * 0.4)), 90.0).toInt();
+                outlineVariant = 0x1FFFFFFF;
+            } else {
+                background = 0xFF000000 | Hct.from(neutralHue, neutralChroma, 95.0).toInt();         // surfaceContainerLow
+                cardBg = 0xFF000000 | Hct.from(neutralHue, Math.min(2.0, neutralChroma), 99.5).toInt(); // surfaceContainer
+                surfaceElevated = 0xFF000000 | Hct.from(neutralHue, neutralChroma, 92.0).toInt();    // surfaceContainerHigh
+                surfaceStrong = 0xFF000000 | Hct.from(neutralHue, neutralChroma, 89.0).toInt();      // surfaceContainerHighest
+
+                textPrimary = 0xFF000000 | Hct.from(neutralHue, 4.0, 12.0).toInt();
+                textSecondary = 0xFF000000 | Hct.from(neutralHue, 6.0, 36.0).toInt();
+                textMuted = 0xFF000000 | Hct.from(neutralHue, 6.0, 52.0).toInt();
+
+                accent = 0xFF000000 | Hct.from(accentHue, Math.max(40.0, Math.min(68.0, accentChroma)), 40.0).toInt();
+                onAccent = 0xFFFFFFFF;
+                secondaryContainer = 0xFF000000 | Hct.from(accentHue, Math.min(30.0, Math.max(18.0, accentChroma * 0.45)), 90.0).toInt();
+                onSecondaryContainer = 0xFF000000 | Hct.from(accentHue, Math.min(32.0, Math.max(16.0, accentChroma * 0.5)), 14.0).toInt();
+                outlineVariant = 0x17000000;
+            }
+
+            int hexPillBg = surfaceStrong;
+            int hexPillText = isDark
+                    ? (0xFF000000 | Hct.from(neutralHue, 4.0, 82.0).toInt())
+                    : (0xFF000000 | Hct.from(neutralHue, 5.0, 30.0).toInt());
 
             return new EditorPalette(
                     isDark,
-                    bg,
+                    background,
+                    cardBg,
                     surfaceElevated,
                     surfaceStrong,
+                    hexPillBg,
+                    hexPillText,
                     textPrimary,
                     textSecondary,
                     textMuted,
                     accent,
                     onAccent,
+                    secondaryContainer,
+                    onSecondaryContainer,
                     surfaceElevated,
-                    chipSelectedBg,
+                    secondaryContainer,
                     textSecondary,
-                    accent,
-                    isDark ? 0x1AFFFFFF : 0x14000000,
-                    isDark ? 0x3CFFFFFF : 0x28000000,
-                    isDark ? 0x18FFFFFF : 0x0D000000,
-                    Theme.blendOver(bg, isDark ? 0x10FFFFFF : 0x08000000)
+                    onSecondaryContainer,
+                    isDark ? 0x18FFFFFF : 0x12000000,
+                    outlineVariant,
+                    isDark ? 0x4DFFFFFF : 0x33000000,
+                    isDark ? 0x1AFFFFFF : 0x10000000,
+                    surfaceElevated
             );
         }
     }
@@ -127,6 +198,50 @@ public final class ThemeKeyCatalog {
             d.setStroke(AndroidUtilities.dp(strokeWidthDp), strokeColor);
         }
         return d;
+    }
+
+    public static GradientDrawable createTopRoundedRect(int fillColor, int topRadiusDp) {
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.RECTANGLE);
+        float r = AndroidUtilities.dp(topRadiusDp);
+        d.setCornerRadii(new float[]{r, r, r, r, 0f, 0f, 0f, 0f});
+        d.setColor(fillColor);
+        return d;
+    }
+
+    public static Drawable createCardSelectorDrawable(int fillColor, int rippleColor, int topRadiusDp, int bottomRadiusDp) {
+        GradientDrawable content = new GradientDrawable();
+        content.setShape(GradientDrawable.RECTANGLE);
+        float top = AndroidUtilities.dp(topRadiusDp);
+        float bot = AndroidUtilities.dp(bottomRadiusDp);
+        content.setCornerRadii(new float[]{top, top, top, top, bot, bot, bot, bot});
+        content.setColor(fillColor);
+
+        GradientDrawable mask = new GradientDrawable();
+        mask.setShape(GradientDrawable.RECTANGLE);
+        mask.setCornerRadii(new float[]{top, top, top, top, bot, bot, bot, bot});
+        mask.setColor(0xFFFFFFFF);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            return new RippleDrawable(ColorStateList.valueOf(rippleColor), content, mask);
+        }
+        return content;
+    }
+
+    public static Drawable createPillSelectorDrawable(int fillColor, int rippleColor, int radiusDp) {
+        return createCardSelectorDrawable(fillColor, rippleColor, radiusDp, radiusDp);
+    }
+
+    public static String toSentenceCase(CharSequence input) {
+        if (input == null) {
+            return "";
+        }
+        String s = input.toString().trim();
+        if (s.isEmpty()) {
+            return s;
+        }
+        String lower = s.toLowerCase(Locale.getDefault());
+        return Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
     }
 
     public enum Category {

@@ -1405,8 +1405,20 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         public boolean hasEmoji;
         private boolean emojiIsCollectible;
+        private long lastBackgroundEmojiId = -1;
+        private int lastBackgroundEmojiColor;
 
         public void setBackgroundEmojiId(long emojiId, boolean isCollectible, boolean animated) {
+            if (lastBackgroundEmojiId == emojiId && emojiIsCollectible == isCollectible) {
+                if (lastBackgroundEmojiColor != emojiColor) {
+                    lastBackgroundEmojiColor = emojiColor;
+                    emoji.setColor(emojiColor);
+                    invalidate();
+                }
+                return;
+            }
+            lastBackgroundEmojiId = emojiId;
+            lastBackgroundEmojiColor = emojiColor;
             emoji.set(emojiId, animated);
             emoji.setColor(emojiColor);
             emojiIsCollectible = isCollectible;
@@ -2440,8 +2452,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         setActionsMode();
 
-        additionNavigationBarHeight = hasMainTabs ? dp(app.exteraless.appearance.MainTabsUiHelper.getTabsViewHeightDp()) : 0;
-        additionFloatingButtonOffset = hasMainTabs ? dp(app.exteraless.appearance.MainTabsUiHelper.getTabsFabOffsetDp()) : 0;
+        updateMainTabsOffsets();
 
         return true;
     }
@@ -2688,12 +2699,17 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
+    private boolean profileDataInitializedInCreateView;
+
     @Override
     public View createView(Context context) {
-        Theme.createProfileResources(context);
-        Theme.createChatResources(context, false);
-        additionNavigationBarHeight = hasMainTabs ? dp(app.exteraless.appearance.MainTabsUiHelper.getTabsViewHeightDp()) : 0;
-        additionFloatingButtonOffset = hasMainTabs ? dp(app.exteraless.appearance.MainTabsUiHelper.getTabsFabOffsetDp()) : 0;
+        if (Theme.profile_verifiedDrawable == null) {
+            Theme.createProfileResources(context);
+        }
+        if (Theme.chat_msgInDrawable == null) {
+            Theme.createChatResources(context, false);
+        }
+        updateMainTabsOffsets();
 
         BaseFragment lastFragment = parentLayout.getLastFragment();
         if (lastFragment instanceof ChatActivity && ((ChatActivity) lastFragment).themeDelegate != null && ((ChatActivity) lastFragment).themeDelegate.getCurrentTheme() != null && !((ChatActivity) lastFragment).themeDelegate.isGiftTheme()) {
@@ -5918,6 +5934,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         giftsView = new ProfileGiftsView(context, currentAccount, getDialogId(), avatarContainer, avatarImage, resourcesProvider);
         avatarContainer2.addView(giftsView, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         updateProfileData(true);
+        profileDataInitializedInCreateView = true;
 
         writeButton = new RLottieImageView(context);
 
@@ -6193,8 +6210,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             stopTabsReorder();
         });
         bottomButton2Container.setVisibility(View.GONE);
-        bottomButton2Container.setTranslationY(dp(69));
+        bottomButton2Container.setTranslationY(dp(69) + navigationBarHeight + additionNavigationBarHeight);
         contentView.addView(bottomButton2Container, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL));
+        applyBottomButtonsMargins();
 
         // the glass of the header's buttons is over the colored header and the avatar as well
         // only the images of the header: its texts (the name, the status) and buttons are over the glass, not under it
@@ -6286,7 +6304,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         sharedMediaLayout.sendTabsOrder();
         sharedMediaLayout.updateTabs(true);
         bottomButton2Container.animate()
-            .translationY(dp(69))
+            .translationY(dp(69) + navigationBarHeight + additionNavigationBarHeight)
             .setDuration(180)
             .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
             .withEndAction(() -> bottomButton2Container.setVisibility(View.GONE))
@@ -10196,7 +10214,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             sharedMediaLayout.onResume();
         }
         invalidateIsInLandscapeMode();
-        if (listAdapter != null) {
+        final boolean initialResume = profileDataInitializedInCreateView;
+        profileDataInitializedInCreateView = false;
+        if (listAdapter != null && !initialResume && !(hasMainTabs && listAdapter.getItemCount() > 0)) {
             // saveScrollPosition();
             firstLayout = true;
             listAdapter.notifyDataSetChanged();
@@ -10211,7 +10231,24 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             setParentActivityTitle(LocaleController.getString(R.string.Settings));
         }
 
-        updateProfileData(true);
+        final int prevNavHeight = additionNavigationBarHeight;
+        updateMainTabsOffsets();
+        applyBottomButtonsMargins();
+        if (prevNavHeight != additionNavigationBarHeight) {
+            applyPagesInsets();
+        }
+
+        if (!initialResume) {
+            if (hasMainTabs && listView != null) {
+                listView.post(() -> {
+                    if (!isFinishing() && fragmentView != null) {
+                        updateProfileData(false);
+                    }
+                });
+            } else {
+                updateProfileData(true);
+            }
+        }
         fixLayout();
         if (nameTextView != null) {
             setParentActivityTitle(nameTextView.getText());
@@ -11878,6 +11915,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         return botVerificationDrawable;
     }
 
+    private long lastEmojiStatusDocId = Long.MIN_VALUE;
+    private boolean lastEmojiStatusParticles;
+    private boolean lastEmojiStatusIsPremium;
+
     private Drawable getEmojiStatusDrawable(TLRPC.EmojiStatus emojiStatus, boolean switchable, boolean animated) {
         if (emojiStatusDrawable == null) {
             emojiStatusDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(nameTextView, AndroidUtilities.dp(24), AnimatedEmojiDrawable.CACHE_TYPE_KEYBOARD);
@@ -11889,29 +11930,38 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (emojiStatusDrawable.isEmpty()) {
             animated = false;
         }
-        emojiStatusGiftId = null;
+        long targetDocId = 0;
+        boolean targetParticles = false;
+        boolean targetIsPremium = true;
+        Long targetGiftId = null;
         if (emojiStatus instanceof TLRPC.TL_emojiStatus) {
             final TLRPC.TL_emojiStatus status = (TLRPC.TL_emojiStatus) emojiStatus;
             if ((status.flags & 1) == 0 || status.until > (int) (System.currentTimeMillis() / 1000)) {
-                emojiStatusDrawable.set(status.document_id, animated);
-                emojiStatusDrawable.setParticles(false, animated);
-            } else {
-                emojiStatusDrawable.set(getPremiumCrossfadeDrawable(), animated);
-                emojiStatusDrawable.setParticles(false, animated);
+                targetDocId = status.document_id;
+                targetIsPremium = false;
             }
         } else if (emojiStatus instanceof TLRPC.TL_emojiStatusCollectible) {
             final TLRPC.TL_emojiStatusCollectible status = (TLRPC.TL_emojiStatusCollectible) emojiStatus;
             if ((status.flags & 1) == 0 || status.until > (int) (System.currentTimeMillis() / 1000)) {
-                emojiStatusGiftId = status.collectible_id;
-                emojiStatusDrawable.set(status.document_id, animated);
-                emojiStatusDrawable.setParticles(true, animated);
-            } else {
-                emojiStatusDrawable.set(getPremiumCrossfadeDrawable(), animated);
-                emojiStatusDrawable.setParticles(false, animated);
+                targetGiftId = status.collectible_id;
+                targetDocId = status.document_id;
+                targetParticles = true;
+                targetIsPremium = false;
             }
-        } else {
-            emojiStatusDrawable.set(getPremiumCrossfadeDrawable(), animated);
-            emojiStatusDrawable.setParticles(false, animated);
+        }
+        emojiStatusGiftId = targetGiftId;
+        if (lastEmojiStatusIsPremium != targetIsPremium || (!targetIsPremium && lastEmojiStatusDocId != targetDocId) || emojiStatusDrawable.isEmpty()) {
+            lastEmojiStatusIsPremium = targetIsPremium;
+            lastEmojiStatusDocId = targetDocId;
+            if (targetIsPremium) {
+                emojiStatusDrawable.set(getPremiumCrossfadeDrawable(), animated);
+            } else {
+                emojiStatusDrawable.set(targetDocId, animated);
+            }
+        }
+        if (lastEmojiStatusParticles != targetParticles) {
+            lastEmojiStatusParticles = targetParticles;
+            emojiStatusDrawable.setParticles(targetParticles, animated);
         }
         updateEmojiStatusDrawableColor();
         return emojiStatusDrawable;
@@ -12021,6 +12071,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             musicView.updatePosition(bottom - height, height - bandHeight);
         }
     }
+
+    private CharSequence lastRawProfileTitle;
+    private CharSequence lastReplacedProfileTitle;
 
     private MessagesController.PeerColor peerColor;
 
@@ -12163,9 +12216,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
             }
             hasCustomPhoto = user.photo != null && user.photo.personal;
-            try {
-                newString = Emoji.replaceEmoji(newString, nameTextView.getPaint().getFontMetricsInt(), false);
-            } catch (Exception ignore) {
+            if (!TextUtils.equals(lastRawProfileTitle, newString)) {
+                lastRawProfileTitle = newString;
+                try {
+                    newString = Emoji.replaceEmoji(newString, nameTextView.getPaint().getFontMetricsInt(), false);
+                } catch (Exception ignore) {
+                }
+                lastReplacedProfileTitle = newString;
+            } else if (lastReplacedProfileTitle != null) {
+                newString = lastReplacedProfileTitle;
             }
             if (copyFromChatActivity) {
                 ChatActivity chatActivity = (ChatActivity) prevFragment;
@@ -17778,28 +17837,53 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         applyPagesInsets();
     }
 
-    @NonNull
-    private WindowInsetsCompat onApplyWindowInsets(@NonNull View v, @NonNull WindowInsetsCompat insets) {
-        navigationBarHeight = insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom;
+    private void updateMainTabsOffsets() {
+        final boolean showTabs = hasMainTabs && !MainTabsLayout.isBottomNavigationHidden();
+        additionNavigationBarHeight = showTabs ? dp(app.exteraless.appearance.MainTabsUiHelper.getTabsViewHeightDp()) : 0;
+        if (!showTabs) {
+            additionFloatingButtonOffset = 0;
+        } else if (app.exteraless.appearance.MainTabsUiHelper.isExpressiveToolbar()) {
+            // Expressive toolbar is centered at the bottom; Profile's centered pill must clear the entire bar.
+            additionFloatingButtonOffset = additionNavigationBarHeight;
+        } else {
+            additionFloatingButtonOffset = dp(app.exteraless.appearance.MainTabsUiHelper.getTabsFabOffsetDp());
+        }
+    }
 
+    private void applyBottomButtonsMargins() {
         ViewGroup.MarginLayoutParams lp;
-
         if (bottomButtonsContainer != null) {
             lp = (ViewGroup.MarginLayoutParams) bottomButtonsContainer.getLayoutParams();
-
             final int bottomMargin = navigationBarHeight + additionFloatingButtonOffset;
             if (lp != null && lp.bottomMargin != bottomMargin) {
                 lp.bottomMargin = bottomMargin;
                 bottomButtonsContainer.setLayoutParams(lp);
             }
         }
+        if (bottomButton2Container != null) {
+            lp = (ViewGroup.MarginLayoutParams) bottomButton2Container.getLayoutParams();
+            final int bottomMargin = navigationBarHeight + additionNavigationBarHeight;
+            if (lp != null && lp.bottomMargin != bottomMargin) {
+                lp.bottomMargin = bottomMargin;
+                bottomButton2Container.setLayoutParams(lp);
+                if (bottomButton2Container.getVisibility() != View.VISIBLE) {
+                    bottomButton2Container.setTranslationY(dp(69) + bottomMargin);
+                }
+            }
+        }
+        if (sharedMediaLayout != null && sharedMediaLayout.giftsContainer != null) {
+            sharedMediaLayout.giftsContainer.setButtonOffset(navigationBarHeight + additionFloatingButtonOffset);
+        }
+    }
+
+    @NonNull
+    private WindowInsetsCompat onApplyWindowInsets(@NonNull View v, @NonNull WindowInsetsCompat insets) {
+        navigationBarHeight = insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom;
+        updateMainTabsOffsets();
+        applyBottomButtonsMargins();
 
         if (sharedMediaLayout != null) {
             applyPagesInsets();
-
-            if (sharedMediaLayout.giftsContainer != null) {
-                sharedMediaLayout.giftsContainer.setButtonOffset(navigationBarHeight + additionFloatingButtonOffset);
-            }
         }
 
         // listView.setPadding(0, 0, 0, navigationBarHeight + additionNavigationBarHeight);

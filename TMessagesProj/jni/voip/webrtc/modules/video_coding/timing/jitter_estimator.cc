@@ -14,7 +14,9 @@
 #include <string.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
+#include <limits>
 
 #include "absl/types/optional.h"
 #include "api/field_trials_view.h"
@@ -331,7 +333,10 @@ JitterEstimator::Config JitterEstimator::GetConfigForTest() const {
 void JitterEstimator::EstimateRandomJitter(double d_dT) {
   Timestamp now = clock_->CurrentTime();
   if (last_update_time_.has_value()) {
-    fps_counter_.AddSample((now - *last_update_time_).us());
+    TimeDelta frame_period = now - *last_update_time_;
+    if (frame_period.IsFinite() && frame_period >= TimeDelta::Zero()) {
+      fps_counter_.AddSample(frame_period.us());
+    }
   }
   last_update_time_ = now;
 
@@ -464,8 +469,13 @@ TimeDelta JitterEstimator::GetJitterEstimate(
 }
 
 Frequency JitterEstimator::GetFrameRate() const {
-  TimeDelta mean_frame_period = TimeDelta::Micros(fps_counter_.ComputeMean());
-  if (mean_frame_period <= TimeDelta::Zero())
+  double mean_us = fps_counter_.ComputeMean();
+  if (!std::isfinite(mean_us) || mean_us <= 0.0 ||
+      mean_us >= static_cast<double>(std::numeric_limits<int64_t>::max())) {
+    return Frequency::Zero();
+  }
+  TimeDelta mean_frame_period = TimeDelta::Micros(mean_us);
+  if (!mean_frame_period.IsFinite() || mean_frame_period <= TimeDelta::Zero())
     return Frequency::Zero();
 
   Frequency fps = 1 / mean_frame_period;

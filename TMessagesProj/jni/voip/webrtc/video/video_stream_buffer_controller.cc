@@ -228,6 +228,9 @@ void VideoStreamBufferController::OnFrameReady(
     jitter_estimator_.Reset();
     timing_->Reset();
     render_time = timing_->RenderTime(first_frame.RtpTimestamp(), now);
+    if (!render_time.IsFinite()) {
+      render_time = now;
+    }
   }
 
   for (std::unique_ptr<EncodedFrame>& frame : frames) {

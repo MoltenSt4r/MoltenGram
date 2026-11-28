@@ -63,7 +63,9 @@ inline constexpr Frequency operator/(int64_t nominator,
                                      const TimeDelta& interval) {
   constexpr int64_t kKiloPerMicro = 1000 * 1000000;
   RTC_DCHECK_LE(nominator, std::numeric_limits<int64_t>::max() / kKiloPerMicro);
-  RTC_CHECK(interval.IsFinite());
+  if (!interval.IsFinite()) {
+    return Frequency::Zero();
+  }
   RTC_CHECK(!interval.IsZero());
   return Frequency::MilliHertz(nominator * kKiloPerMicro / interval.us());
 }

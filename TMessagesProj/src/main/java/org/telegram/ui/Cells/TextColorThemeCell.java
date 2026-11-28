@@ -21,6 +21,8 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.core.graphics.ColorUtils;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.ui.ActionBar.Theme;
@@ -40,12 +42,10 @@ public class TextColorThemeCell extends FrameLayout {
 
     private final Paint colorPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint innerRingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint checkerLightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint checkerDarkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint hexBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint modifiedDotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint modifiedBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint bgDotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint dividerPaint = new Paint();
     private final Path circleClipPath = new Path();
@@ -56,16 +56,13 @@ public class TextColorThemeCell extends FrameLayout {
     private int surfaceColor;
     private int accentColor;
     private boolean darkTheme;
+    private boolean lowSwatchContrast;
 
     public TextColorThemeCell(Context context) {
         super(context);
 
         strokePaint.setStyle(Paint.Style.STROKE);
-        strokePaint.setStrokeWidth(AndroidUtilities.dpf2(1.1f));
-        innerRingPaint.setStyle(Paint.Style.STROKE);
-        innerRingPaint.setStrokeWidth(AndroidUtilities.dpf2(0.95f));
-        modifiedBorderPaint.setStyle(Paint.Style.STROKE);
-        modifiedBorderPaint.setStrokeWidth(AndroidUtilities.dpf2(0.75f));
+        strokePaint.setStrokeWidth(AndroidUtilities.dpf2(1f));
         checkerLightPaint.setColor(0xFFFFFFFF);
         checkerDarkPaint.setColor(0xFFCBD2DA);
 
@@ -97,9 +94,9 @@ public class TextColorThemeCell extends FrameLayout {
                 LayoutHelper.MATCH_PARENT,
                 LayoutHelper.WRAP_CONTENT,
                 (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL,
-                LocaleController.isRTL ? 112 : 62,
+                LocaleController.isRTL ? 108 : 60,
                 0,
-                LocaleController.isRTL ? 62 : 112,
+                LocaleController.isRTL ? 60 : 108,
                 0
         ));
 
@@ -108,15 +105,15 @@ public class TextColorThemeCell extends FrameLayout {
         hexView.setTypeface(AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_MONO));
         hexView.setLines(1);
         hexView.setSingleLine(true);
-        hexView.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(3), AndroidUtilities.dp(8), AndroidUtilities.dp(3));
+        hexView.setPadding(AndroidUtilities.dp(9), AndroidUtilities.dp(3.5f), AndroidUtilities.dp(9), AndroidUtilities.dp(3.5f));
         hexView.setVisibility(GONE);
         addView(hexView, LayoutHelper.createFrame(
                 LayoutHelper.WRAP_CONTENT,
                 LayoutHelper.WRAP_CONTENT,
                 (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL,
-                LocaleController.isRTL ? 16 : 0,
+                LocaleController.isRTL ? 14 : 0,
                 0,
-                LocaleController.isRTL ? 0 : 16,
+                LocaleController.isRTL ? 0 : 14,
                 0
         ));
 
@@ -136,22 +133,26 @@ public class TextColorThemeCell extends FrameLayout {
     }
 
     private void updateSwatchContrastPaints() {
+        int opaqueSurface = 0xFF000000 | surfaceColor;
         int effective = Color.alpha(currentColor) < 255
-                ? Theme.blendOver(surfaceColor, currentColor)
+                ? ColorUtils.compositeColors(currentColor, opaqueSurface)
                 : (0xFF000000 | currentColor);
-        float swatchLum = AndroidUtilities.computePerceivedBrightness(effective);
-        float surfaceLum = AndroidUtilities.computePerceivedBrightness(surfaceColor);
-        boolean lowContrast = hasColor && Math.abs(swatchLum - surfaceLum) < 0.14f;
-        if (darkTheme) {
-            strokePaint.setColor(lowContrast ? 0x62FFFFFF : 0x46FFFFFF);
-            innerRingPaint.setColor(0x3C000000);
-        } else {
-            strokePaint.setColor(lowContrast ? 0x3C000000 : 0x2A000000);
-            innerRingPaint.setColor(0x4CFFFFFF);
+        lowSwatchContrast = hasColor && ColorUtils.calculateContrast(effective, opaqueSurface) < 1.35;
+        if (lowSwatchContrast) {
+            strokePaint.setColor(darkTheme ? 0x3DFFFFFF : 0x2B000000);
         }
     }
 
     public void setThemeColors(int textColor, int subTextColor, int surfaceColor, int accentColor, boolean dark) {
+        int hexPillBg = Theme.blendOver(surfaceColor, dark ? 0x18FFFFFF : 0x0D000000);
+        int hexPillText = dark ? Theme.multAlpha(textColor, 0.86f) : Theme.multAlpha(textColor, 0.78f);
+        int dividerColor = dark ? 0x1AFFFFFF : 0x12000000;
+        setThemeColors(textColor, subTextColor, surfaceColor, hexPillBg, hexPillText, dividerColor, accentColor, dark);
+    }
+
+    public void setThemeColors(int textColor, int subTextColor, int surfaceColor,
+                               int hexPillBg, int hexPillText, int dividerColor,
+                               int accentColor, boolean dark) {
         this.textColor = textColor;
         this.subTextColor = subTextColor;
         this.surfaceColor = surfaceColor;
@@ -160,13 +161,11 @@ public class TextColorThemeCell extends FrameLayout {
 
         titleView.setTextColor(textColor);
         subtitleView.setTextColor(subTextColor);
-        hexView.setTextColor(dark ? Theme.multAlpha(textColor, 0.88f) : Theme.multAlpha(textColor, 0.78f));
-        hexBgPaint.setColor(dark ? 0x16FFFFFF : 0x0E000000);
-        int tonedAccent = Theme.blendOver(surfaceColor, Theme.multAlpha(accentColor, dark ? 0.78f : 0.84f));
-        modifiedDotPaint.setColor(tonedAccent);
-        modifiedBorderPaint.setColor(dark ? 0x42FFFFFF : 0x26000000);
-        bgDotPaint.setColor(surfaceColor);
-        dividerPaint.setColor(dark ? 0x18FFFFFF : 0x12000000);
+        hexView.setTextColor(hexPillText);
+        hexBgPaint.setColor(hexPillBg);
+        modifiedDotPaint.setColor(accentColor);
+        bgDotPaint.setColor(0xFF000000 | surfaceColor);
+        dividerPaint.setColor(dividerColor);
         checkerLightPaint.setColor(dark ? 0xFF3A404A : 0xFFFFFFFF);
         checkerDarkPaint.setColor(dark ? 0xFF282D35 : 0xFFD8DEE6);
         updateSwatchContrastPaints();
@@ -181,10 +180,10 @@ public class TextColorThemeCell extends FrameLayout {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        int minHeight = subtitleView.getVisibility() == VISIBLE ? AndroidUtilities.dp(60) : AndroidUtilities.dp(50);
+        int minHeight = subtitleView.getVisibility() == VISIBLE ? AndroidUtilities.dp(62) : AndroidUtilities.dp(54);
         super.onMeasure(
                 MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(minHeight + (needDivider ? 1 : 0), MeasureSpec.EXACTLY)
+                MeasureSpec.makeMeasureSpec(minHeight + (needDivider ? AndroidUtilities.dp(1) : 0), MeasureSpec.EXACTLY)
         );
     }
 
@@ -221,14 +220,14 @@ public class TextColorThemeCell extends FrameLayout {
 
         if (hexView.getVisibility() == VISIBLE && hexView.getWidth() > 0) {
             hexRect.set(hexView.getLeft(), hexView.getTop(), hexView.getRight(), hexView.getBottom());
-            float rad = AndroidUtilities.dpf2(8);
+            float rad = AndroidUtilities.dpf2(100);
             canvas.drawRoundRect(hexRect, rad, rad, hexBgPaint);
         }
 
         if (hasColor) {
             float cy = getMeasuredHeight() / 2f;
             float cx = LocaleController.isRTL ? getMeasuredWidth() - AndroidUtilities.dp(30) : AndroidUtilities.dp(30);
-            float radius = AndroidUtilities.dpf2(14);
+            float radius = AndroidUtilities.dpf2(15.5f);
 
             if (Color.alpha(currentColor) < 255) {
                 canvas.save();
@@ -256,22 +255,22 @@ public class TextColorThemeCell extends FrameLayout {
 
             colorPaint.setColor(currentColor);
             canvas.drawCircle(cx, cy, radius, colorPaint);
-            canvas.drawCircle(cx, cy, radius - AndroidUtilities.dpf2(1.45f), innerRingPaint);
-            canvas.drawCircle(cx, cy, radius - AndroidUtilities.dpf2(0.5f), strokePaint);
+            if (lowSwatchContrast) {
+                canvas.drawCircle(cx, cy, radius - AndroidUtilities.dpf2(0.5f), strokePaint);
+            }
 
             if (isModified) {
-                float dx = LocaleController.isRTL ? cx - radius * 0.76f : cx + radius * 0.76f;
-                float dy = cy - radius * 0.76f;
-                canvas.drawCircle(dx, dy, AndroidUtilities.dpf2(3.7f), bgDotPaint);
-                canvas.drawCircle(dx, dy, AndroidUtilities.dpf2(2.35f), modifiedDotPaint);
-                canvas.drawCircle(dx, dy, AndroidUtilities.dpf2(2.35f), modifiedBorderPaint);
+                float dx = LocaleController.isRTL ? cx - radius * 0.74f : cx + radius * 0.74f;
+                float dy = cy - radius * 0.74f;
+                canvas.drawCircle(dx, dy, AndroidUtilities.dpf2(4.5f), bgDotPaint);
+                canvas.drawCircle(dx, dy, AndroidUtilities.dpf2(3.0f), modifiedDotPaint);
             }
         }
 
         if (needDivider) {
-            int start = LocaleController.isRTL ? AndroidUtilities.dp(16) : AndroidUtilities.dp(62);
-            int end = LocaleController.isRTL ? getMeasuredWidth() - AndroidUtilities.dp(62) : getMeasuredWidth() - AndroidUtilities.dp(16);
-            canvas.drawLine(start, getMeasuredHeight() - 1, end, getMeasuredHeight() - 1, dividerPaint);
+            int start = LocaleController.isRTL ? AndroidUtilities.dp(16) : AndroidUtilities.dp(60);
+            int end = LocaleController.isRTL ? getMeasuredWidth() - AndroidUtilities.dp(60) : getMeasuredWidth() - AndroidUtilities.dp(16);
+            canvas.drawRect(start, getMeasuredHeight() - AndroidUtilities.dp(1), end, getMeasuredHeight(), dividerPaint);
         }
     }
 }

@@ -1174,13 +1174,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 tx = md3MediaCarouselView.getLeft() + itemView.getLeft() + itemView.getWidth() / 2f;
                 ty = md3MediaCarouselView.getTop() + itemView.getTop() + itemView.getHeight() / 2f;
             }
-            MessageObject oldMsg = currentMessageObject;
-            currentMessageObject = message;
-            try {
-                delegate.didLongPressCarouselItem(this, message, tx, ty);
-            } finally {
-                currentMessageObject = oldMsg;
-            }
+            delegate.didLongPressCarouselItem(this, message, tx, ty);
             return true;
         }
         return false;
