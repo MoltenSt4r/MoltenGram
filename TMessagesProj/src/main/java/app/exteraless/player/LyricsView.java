@@ -78,6 +78,7 @@ public class LyricsView extends FrameLayout {
 
     // Expressive Kinetic Wave constants (adapted from MD3 Expressive Google Sans Flex prototype)
     private static final String FLEX_FONT_ASSET = "fonts/google_sans_flex.ttf";
+    private static final String ROBOTO_FLEX_FONT_ASSET = "fonts/roboto_flex.ttf";
     private static final int QUANT_STEPS = 21;
     private static final float BASE_WGHT = 440f;
     private static final float PEAK_WGHT = 780f;
@@ -86,6 +87,7 @@ public class LyricsView extends FrameLayout {
     private static final float BASE_ROND = 15f;
     private static final float PEAK_ROND = 100f;
     private static final float PEAK_GRAD = 75f;
+    private static final float ROBOTO_PEAK_GRAD = 85f;
     private static final float OPTICAL_SIZE = 48f;
     private static final float ATTACK_LENGTH = 2.2f;
     private static final float TRAIL_LENGTH = 9.0f;
@@ -99,9 +101,12 @@ public class LyricsView extends FrameLayout {
     private static final Object CACHE_LOCK = new Object();
     private static volatile boolean flexLoaded;
     private static volatile boolean flexVariableAxesSupported;
+    private static volatile boolean robotoFlexVariableAxesSupported;
     private static final Typeface[] flexSteps = new Typeface[QUANT_STEPS];
+    private static final Typeface[] robotoFlexSteps = new Typeface[QUANT_STEPS];
     private static final Typeface[] fallbackSteps = new Typeface[QUANT_STEPS];
     private static Typeface flexBaseTypeface;
+    private static Typeface robotoFlexBaseTypeface;
     private static float cachedBlurDensity = -1f;
     private static final BlurMaskFilter[] cachedBlurFilters = new BlurMaskFilter[EXPRESSIVE_BLUR_BUCKETS];
 
@@ -144,7 +149,6 @@ public class LyricsView extends FrameLayout {
     private long positionMs;
     private long positionAt;
     private boolean playingState = true;
-    private boolean lyricsAreLatin = true;
     private boolean lastAppliedExpressive;
     private int lastAppliedTextSize = -1;
     private int lastAppliedAlignment = -1;
@@ -342,7 +346,7 @@ public class LyricsView extends FrameLayout {
     }
 
     private boolean isExpressiveActive() {
-        return PlayerStyle.isExpressiveLyrics() && lyricsAreLatin;
+        return PlayerStyle.isExpressiveLyrics();
     }
 
     private void snapshotStyleConfig() {
@@ -396,7 +400,6 @@ public class LyricsView extends FrameLayout {
     }
 
     public void refreshStyle() {
-        lyricsAreLatin = lyrics == null || PlayerStyle.isLatinLyrics(lyrics);
         boolean exp = isExpressiveActive();
         int sz = AppearanceConfig.playerLyricsTextSize();
         int align = AppearanceConfig.playerLyricsAlignment();
@@ -496,7 +499,6 @@ public class LyricsView extends FrameLayout {
             return;
         }
         lyrics = value;
-        lyricsAreLatin = value == null || PlayerStyle.isLatinLyrics(value);
         snapshotStyleConfig();
         if (isExpressiveActive()) {
             ensureFlexCache(getContext());
@@ -768,16 +770,6 @@ public class LyricsView extends FrameLayout {
                 return;
             }
             AssetManager assets = context.getApplicationContext().getAssets();
-            Typeface base = null;
-            try {
-                base = Typeface.createFromAsset(assets, FLEX_FONT_ASSET);
-            } catch (Throwable e) {
-                FileLog.e(e);
-            }
-            if (base == null) {
-                base = TypefaceHelper.lyricsTypeface();
-            }
-            flexBaseTypeface = base;
             Typeface fallbackBase = TypefaceHelper.lyricsTypeface();
             if (fallbackBase == null) {
                 fallbackBase = Typeface.DEFAULT;
@@ -791,58 +783,85 @@ public class LyricsView extends FrameLayout {
                     fallbackSteps[i] = wght >= 600f ? Typeface.create(fallbackBase, Typeface.BOLD) : fallbackBase;
                 }
             }
-            boolean varSupported = false;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                int axesTier = 0; // 0 = all 5 axes, 1 = wght+wdth+opsz, 2 = wght only
-                for (int i = 0; i < QUANT_STEPS; i++) {
-                    float intensity = i / (float) (QUANT_STEPS - 1);
-                    float wght = BASE_WGHT + (PEAK_WGHT - BASE_WGHT) * intensity;
-                    float wdth = BASE_WDTH + (PEAK_WDTH - BASE_WDTH) * intensity;
-                    float rond = BASE_ROND + (PEAK_ROND - BASE_ROND) * intensity;
-                    float grad = PEAK_GRAD * intensity;
-                    Typeface built = null;
-                    while (axesTier <= 2 && built == null) {
-                        try {
-                            Typeface.Builder builder = new Typeface.Builder(assets, FLEX_FONT_ASSET);
-                            builder.setWeight(Math.round(wght));
-                            builder.setItalic(false);
-                            String settings;
-                            if (axesTier == 0) {
-                                settings = String.format(Locale.US,
-                                        "'wght' %.1f, 'wdth' %.2f, 'ROND' %.1f, 'GRAD' %.1f, 'opsz' %.0f",
-                                        wght, wdth, rond, grad, OPTICAL_SIZE);
-                            } else if (axesTier == 1) {
-                                settings = String.format(Locale.US,
-                                        "'wght' %.1f, 'wdth' %.2f, 'opsz' %.0f",
-                                        wght, wdth, OPTICAL_SIZE);
-                            } else {
-                                settings = String.format(Locale.US, "'wght' %.1f", wght);
-                            }
-                            builder.setFontVariationSettings(settings);
-                            built = builder.build();
-                        } catch (Throwable ignored) {
-                            axesTier++;
-                        }
-                    }
-                    if (built != null) {
-                        flexSteps[i] = built;
-                        if (axesTier <= 1) {
-                            varSupported = true;
-                        }
-                    } else {
-                        flexSteps[i] = wght >= 600f ? Typeface.create(base, Typeface.BOLD) : base;
-                    }
-                }
-            } else {
-                for (int i = 0; i < QUANT_STEPS; i++) {
-                    float intensity = i / (float) (QUANT_STEPS - 1);
-                    float wght = BASE_WGHT + (PEAK_WGHT - BASE_WGHT) * intensity;
-                    flexSteps[i] = wght >= 600f ? Typeface.create(base, Typeface.BOLD) : base;
-                }
-            }
-            flexVariableAxesSupported = varSupported;
+            flexBaseTypeface = loadBaseAssetTypeface(assets, FLEX_FONT_ASSET, fallbackBase);
+            flexVariableAxesSupported = loadVariableFontSteps(assets, FLEX_FONT_ASSET, flexBaseTypeface, true, PEAK_GRAD, flexSteps);
+            robotoFlexBaseTypeface = loadBaseAssetTypeface(assets, ROBOTO_FLEX_FONT_ASSET, fallbackBase);
+            robotoFlexVariableAxesSupported = loadVariableFontSteps(assets, ROBOTO_FLEX_FONT_ASSET, robotoFlexBaseTypeface, false, ROBOTO_PEAK_GRAD, robotoFlexSteps);
             flexLoaded = true;
         }
+    }
+
+    private static Typeface loadBaseAssetTypeface(AssetManager assets, String assetPath, Typeface fallbackBase) {
+        try {
+            Typeface base = Typeface.createFromAsset(assets, assetPath);
+            if (base != null) {
+                return base;
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+        return fallbackBase;
+    }
+
+    /**
+     * Populates quantized variable-font steps for either Google Sans Flex (with ROND) or Roboto Flex.
+     */
+    private static boolean loadVariableFontSteps(AssetManager assets, String assetPath, Typeface base,
+                                                 boolean includeRond, float peakGrad, Typeface[] outSteps) {
+        boolean varSupported = false;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            int axesTier = 0; // 0 = all axes, 1 = wght+wdth+opsz, 2 = wght only
+            for (int i = 0; i < QUANT_STEPS; i++) {
+                float intensity = i / (float) (QUANT_STEPS - 1);
+                float wght = BASE_WGHT + (PEAK_WGHT - BASE_WGHT) * intensity;
+                float wdth = BASE_WDTH + (PEAK_WDTH - BASE_WDTH) * intensity;
+                float rond = BASE_ROND + (PEAK_ROND - BASE_ROND) * intensity;
+                float grad = peakGrad * intensity;
+                Typeface built = null;
+                while (axesTier <= 2 && built == null) {
+                    try {
+                        Typeface.Builder builder = new Typeface.Builder(assets, assetPath);
+                        builder.setWeight(Math.round(wght));
+                        builder.setItalic(false);
+                        String settings;
+                        if (axesTier == 0) {
+                            settings = includeRond
+                                    ? String.format(Locale.US,
+                                            "'wght' %.1f, 'wdth' %.2f, 'ROND' %.1f, 'GRAD' %.1f, 'opsz' %.0f",
+                                            wght, wdth, rond, grad, OPTICAL_SIZE)
+                                    : String.format(Locale.US,
+                                            "'wght' %.1f, 'wdth' %.2f, 'GRAD' %.1f, 'opsz' %.0f",
+                                            wght, wdth, grad, OPTICAL_SIZE);
+                        } else if (axesTier == 1) {
+                            settings = String.format(Locale.US,
+                                    "'wght' %.1f, 'wdth' %.2f, 'opsz' %.0f",
+                                    wght, wdth, OPTICAL_SIZE);
+                        } else {
+                            settings = String.format(Locale.US, "'wght' %.1f", wght);
+                        }
+                        builder.setFontVariationSettings(settings);
+                        built = builder.build();
+                    } catch (Throwable ignored) {
+                        axesTier++;
+                    }
+                }
+                if (built != null) {
+                    outSteps[i] = built;
+                    if (axesTier <= 1) {
+                        varSupported = true;
+                    }
+                } else {
+                    outSteps[i] = wght >= 600f ? Typeface.create(base, Typeface.BOLD) : base;
+                }
+            }
+        } else {
+            for (int i = 0; i < QUANT_STEPS; i++) {
+                float intensity = i / (float) (QUANT_STEPS - 1);
+                float wght = BASE_WGHT + (PEAK_WGHT - BASE_WGHT) * intensity;
+                outSteps[i] = wght >= 600f ? Typeface.create(base, Typeface.BOLD) : base;
+            }
+        }
+        return varSupported;
     }
 
     private static void ensureBlurFilters(float density) {
@@ -1035,6 +1054,8 @@ public class LyricsView extends FrameLayout {
         private int lastAlignment = -1;
         private boolean lastExpressive;
         private boolean lastSplitRoles;
+        private boolean useRobotoFlex;
+        private Typeface cachedTranslationTypeface;
 
         void resetLayout() {
             layout = null;
@@ -1077,6 +1098,8 @@ public class LyricsView extends FrameLayout {
                 lastSplitRoles = splitRoles;
                 text = displayText;
                 translationText = displayTranslation;
+                useRobotoFlex = !TextUtils.isEmpty(displayText) && !PlayerStyle.isLatinText(displayText);
+                cachedTranslationTypeface = null;
                 plain = isPlain;
                 isBacking = backing;
                 layout = null;
@@ -1148,7 +1171,48 @@ public class LyricsView extends FrameLayout {
         }
 
         private boolean useExpressiveForLine() {
-            return isExpressiveActive() && (TextUtils.isEmpty(text) || PlayerStyle.isLatinText(text));
+            return isExpressiveActive();
+        }
+
+        private Typeface[] primarySteps() {
+            return useRobotoFlex ? robotoFlexSteps : flexSteps;
+        }
+
+        private Typeface primaryBaseTypeface() {
+            return useRobotoFlex
+                    ? (robotoFlexBaseTypeface != null ? robotoFlexBaseTypeface : robotoFlexSteps[0])
+                    : (flexBaseTypeface != null ? flexBaseTypeface : flexSteps[0]);
+        }
+
+        private boolean primaryAxesSupported() {
+            return useRobotoFlex ? robotoFlexVariableAxesSupported : flexVariableAxesSupported;
+        }
+
+        private Typeface translationTypeface() {
+            if (cachedTranslationTypeface != null) {
+                return cachedTranslationTypeface;
+            }
+            Typeface tf = TypefaceHelper.lyricsTypeface();
+            if (!TextUtils.isEmpty(translationText)) {
+                if (PlayerStyle.isLatinText(translationText)) {
+                    tf = flexSteps[0];
+                } else if (robotoFlexBaseTypeface != null) {
+                    glyphCheckPaint.setTypeface(robotoFlexBaseTypeface);
+                    for (int i = 0, len = translationText.length(); i < len; ) {
+                        int cp = Character.codePointAt(translationText, i);
+                        int next = i + Character.charCount(cp);
+                        if (Character.isLetter(cp)) {
+                            tf = glyphCheckPaint.hasGlyph(translationText.substring(i, next))
+                                    ? robotoFlexSteps[0]
+                                    : TypefaceHelper.lyricsTypeface();
+                            break;
+                        }
+                        i = next;
+                    }
+                }
+            }
+            cachedTranslationTypeface = tf;
+            return tf;
         }
 
         private boolean isInterlude() {
@@ -1188,7 +1252,7 @@ public class LyricsView extends FrameLayout {
                 int contentWidth = Math.max(1, width - glowPad * 2);
                 buildExpressiveRows(contentWidth, sz);
                 if (!TextUtils.isEmpty(translationText)) {
-                    paint.setTypeface(PlayerStyle.isLatinText(translationText) ? flexSteps[0] : TypefaceHelper.lyricsTypeface());
+                    paint.setTypeface(translationTypeface());
                     paint.setFontFeatureSettings(null);
                     paint.setTextSize(sz * 0.68f);
                     translationLayout = StaticLayout.Builder.obtain(translationText, 0, translationText.length(), paint, contentWidth)
@@ -1242,14 +1306,14 @@ public class LyricsView extends FrameLayout {
             expressiveBaseRtl = !paraBidi.baseIsLeftToRight();
 
             measurePaint.setTextSize(sz);
-            measurePaint.setTypeface(flexSteps[QUANT_STEPS - 1]);
+            measurePaint.setTypeface(primarySteps()[QUANT_STEPS - 1]);
             measurePaint.setFontFeatureSettings("'kern' 0, 'liga' 0");
             Paint.FontMetrics fm = measurePaint.getFontMetrics();
             float rowHeight = Math.max(sz * 1.32f, (fm.descent - fm.ascent) * 1.16f);
             float baselineOffset = (rowHeight - (fm.ascent + fm.descent)) * 0.5f;
 
             glyphCheckPaint.setTextSize(sz);
-            glyphCheckPaint.setTypeface(flexBaseTypeface != null ? flexBaseTypeface : flexSteps[0]);
+            glyphCheckPaint.setTypeface(primaryBaseTypeface());
 
             float spacePeakWidth = measurePaint.measureText(" ") * 1.04f;
             int[] logicalCounter = {0};
@@ -1296,7 +1360,7 @@ public class LyricsView extends FrameLayout {
             bi.setText(token);
             int prev = bi.first();
             for (int next = bi.next(); next != BreakIterator.DONE; prev = next, next = bi.next()) {
-                boolean primary = flexVariableAxesSupported && isPrimaryCluster(token, prev, next);
+                boolean primary = primaryAxesSupported() && isPrimaryCluster(token, prev, next);
                 float w = measurePaint.measureText(token, prev, next);
                 sum += w * 1.04f * (primary ? 1f : (1f + FALLBACK_PEAK_SCALE_BONUS));
             }
@@ -1327,7 +1391,7 @@ public class LyricsView extends FrameLayout {
                 float chunkW = 0f;
                 int prev = chunkStart;
                 for (int next = bi.next(); next != BreakIterator.DONE; prev = next, next = bi.next()) {
-                    boolean primary = flexVariableAxesSupported && isPrimaryCluster(token, prev, next);
+                    boolean primary = primaryAxesSupported() && isPrimaryCluster(token, prev, next);
                     float cw = measurePaint.measureText(token, prev, next) * 1.04f * (primary ? 1f : (1f + FALLBACK_PEAK_SCALE_BONUS));
                     if (prev > chunkStart && chunkW + cw > contentWidth) {
                         result.add(token.substring(chunkStart, prev));
@@ -1424,7 +1488,7 @@ public class LyricsView extends FrameLayout {
                         ch.ctxStart = ws;
                         ch.ctxEnd = we;
                         ch.isSpace = false;
-                        ch.isPrimaryGlyph = flexVariableAxesSupported && isPrimaryCluster(row.text, ch.start, ch.end);
+                        ch.isPrimaryGlyph = primaryAxesSupported() && isPrimaryCluster(row.text, ch.start, ch.end);
                         ch.logicalIndex = logicalCounter[0]++;
                         logicalUnits.add(ch);
                     }
@@ -1477,7 +1541,7 @@ public class LyricsView extends FrameLayout {
                 if (!u.isSpace && !u.isPrimaryGlyph) {
                     hasNonPrimary = true;
                 }
-                measurePaint.setTypeface((u.isSpace || u.isPrimaryGlyph) ? flexSteps[0] : fallbackSteps[0]);
+                measurePaint.setTypeface((u.isSpace || u.isPrimaryGlyph) ? primarySteps()[0] : fallbackSteps[0]);
                 u.restingWidth = measurePaint.measureText(row.text, u.start, u.end);
                 sumResting += u.restingWidth;
             }
@@ -1485,7 +1549,7 @@ public class LyricsView extends FrameLayout {
             if (hasNonPrimary) {
                 row.restingWholeWidth = sumResting;
             } else {
-                measurePaint.setTypeface(flexSteps[0]);
+                measurePaint.setTypeface(primarySteps()[0]);
                 row.restingWholeWidth = measurePaint.measureText(row.text);
             }
             return row;
@@ -1512,7 +1576,7 @@ public class LyricsView extends FrameLayout {
                     measurePaint.setFontFeatureSettings(row.hasComplexJoining ? null : "'kern' 0, 'liga' 0");
                     for (int ui = 0; ui < row.units.size(); ui++) {
                         VisualUnit u = row.units.get(ui);
-                        measurePaint.setTypeface((u.isSpace || u.isPrimaryGlyph) ? flexSteps[s] : fallbackSteps[s]);
+                        measurePaint.setTypeface((u.isSpace || u.isPrimaryGlyph) ? primarySteps()[s] : fallbackSteps[s]);
                         float w = measurePaint.measureText(row.text, u.start, u.end);
                         if (!u.isSpace && !u.isPrimaryGlyph) {
                             w *= fallbackScale;
@@ -1646,9 +1710,9 @@ public class LyricsView extends FrameLayout {
                 } else {
                     paint.setMaskFilter(null);
                 }
-                if (trackExpressive && PlayerStyle.isLatinText(translationText)) {
+                if (trackExpressive) {
                     ensureFlexCache(getContext());
-                    paint.setTypeface(flexSteps[0]);
+                    paint.setTypeface(translationTypeface());
                 } else {
                     paint.setTypeface(TypefaceHelper.lyricsTypeface());
                 }
@@ -1730,7 +1794,7 @@ public class LyricsView extends FrameLayout {
                                 blended = ColorUtils.setAlphaComponent(blended, Math.round(Color.alpha(blended) * alpha));
                             }
                             paint.setColor(blended);
-                            paint.setTypeface(u.isPrimaryGlyph ? flexSteps[u.frameStep] : fallbackSteps[u.frameStep]);
+                            paint.setTypeface(u.isPrimaryGlyph ? primarySteps()[u.frameStep] : fallbackSteps[u.frameStep]);
                             float drawY = baseLineY - liftDpPx * u.frameIntensity;
                             if (!u.isPrimaryGlyph && u.frameIntensity > 0.005f) {
                                 float s = 1f + FALLBACK_PEAK_SCALE_BONUS * u.frameIntensity;
@@ -1777,7 +1841,7 @@ public class LyricsView extends FrameLayout {
                 }
                 float baseLineY = rowY + row.baselineOffset;
                 if (!row.hasNonPrimaryGlyph) {
-                    paint.setTypeface(flexSteps[0]);
+                    paint.setTypeface(primarySteps()[0]);
                     canvas.drawText(row.text, startX, baseLineY, paint);
                 } else {
                     float x = startX;
@@ -1785,7 +1849,7 @@ public class LyricsView extends FrameLayout {
                     for (int ui = 0; ui < unitCount; ui++) {
                         VisualUnit u = row.units.get(ui);
                         if (!u.isSpace) {
-                            paint.setTypeface(u.isPrimaryGlyph ? flexSteps[0] : fallbackSteps[0]);
+                            paint.setTypeface(u.isPrimaryGlyph ? primarySteps()[0] : fallbackSteps[0]);
                             drawUnitText(canvas, row.text, u, x, baseLineY, paint);
                         }
                         x += u.restingWidth;

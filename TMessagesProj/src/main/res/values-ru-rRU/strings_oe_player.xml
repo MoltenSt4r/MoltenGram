@@ -90,9 +90,9 @@
 <string name="OEAppearancePlayerResumeOnBluetoothDesc">Автоматически возобновлять воспроизведение при подключении Bluetooth-наушников</string>
 <string name="OEAppearancePlayerLyricsHeader">Текст песни и караоке</string>
 <string name="OEAppearancePlayerLyricsStyle">Стиль текста песни</string>
-<string name="OEAppearancePlayerLyricsStyleDesc">Выразительная волна работает для английского и латиницы; для других языков автоматически включается стиль по умолчанию</string>
+<string name="OEAppearancePlayerLyricsStyleDesc">Выразительная волна анимирует латиницу шрифтом Google Sans Flex, кириллицу и греческий — Roboto Flex, а остальные языки — плавным системным переходом</string>
 <string name="OEAppearancePlayerLyricsStyleStandard">По умолчанию (Стандартный)</string>
-<string name="OEAppearancePlayerLyricsStyleExpressive">Выразительная волна (Google Sans Flex)</string>
+<string name="OEAppearancePlayerLyricsStyleExpressive">Выразительная волна (Google Sans / Roboto Flex)</string>
 <string name="OEPlayerLyricsRecenter">Вернуться к текущей строке</string>
 <string name="OEAppearancePlayerLyricsTextSize">Размер шрифта текста</string>
 <string name="OEAppearancePlayerLyricsTextSizeNormal">Стандартный</string>

@@ -90,9 +90,9 @@
 <string name="OEAppearancePlayerResumeOnBluetoothDesc">Automatically resume playback when Bluetooth headset connects</string>
 <string name="OEAppearancePlayerLyricsHeader">Lyrics &amp; Karaoke</string>
 <string name="OEAppearancePlayerLyricsStyle">Lyrics text style</string>
-<string name="OEAppearancePlayerLyricsStyleDesc">Expressive Wave works on English/Latin lyrics and automatically falls back to Default for other scripts</string>
+<string name="OEAppearancePlayerLyricsStyleDesc">Expressive Wave animates Latin lyrics with Google Sans Flex, Cyrillic and Greek with Roboto Flex, and other scripts with smooth weight fallback</string>
 <string name="OEAppearancePlayerLyricsStyleStandard">Default (Standard)</string>
-<string name="OEAppearancePlayerLyricsStyleExpressive">Expressive Wave (Google Sans Flex)</string>
+<string name="OEAppearancePlayerLyricsStyleExpressive">Expressive Wave (Google Sans / Roboto Flex)</string>
 <string name="OEPlayerLyricsRecenter">Return to active line</string>
 <string name="OEAppearancePlayerLyricsTextSize">Lyrics text size</string>
 <string name="OEAppearancePlayerLyricsTextSizeNormal">Normal</string>
