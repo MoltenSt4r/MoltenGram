@@ -1033,14 +1033,18 @@ public class FilterTabsView extends FrameLayout {
             if (animationTime > 1.0f) {
                 animationTime = 1.0f;
             }
-            setAnimationIdicatorProgress(md3 ? Md3ChipTabHelper.getStandardProgress(animationTime) : interpolator.getInterpolation(animationTime));
-            if (animationTime < 1.0f) {
-                AndroidUtilities.runOnUIThread(animationRunnable);
-            } else {
+            final float progress = md3 ? Md3ChipTabHelper.getStandardProgress(animationTime) : interpolator.getInterpolation(animationTime);
+            if (animationTime >= 1.0f || progress >= 1.0f) {
+                animationTime = 1.0f;
                 animatingIndicator = false;
                 setEnabled(true);
-                if (delegate != null) {
-                    delegate.onPageScrolled(1.0f);
+                setAnimationIdicatorProgress(1.0f);
+            } else {
+                setAnimationIdicatorProgress(progress);
+                if (animatingIndicator) {
+                    AndroidUtilities.runOnUIThread(animationRunnable);
+                } else {
+                    setEnabled(true);
                 }
             }
         }
@@ -1329,7 +1333,9 @@ public class FilterTabsView extends FrameLayout {
     }
 
     public void stopAnimatingIndicator() {
+        AndroidUtilities.cancelRunOnUIThread(animationRunnable);
         animatingIndicator = false;
+        setEnabled(true);
     }
 
     BlurredBackgroundDrawable blurredBackgroundDrawable;

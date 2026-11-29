@@ -3458,6 +3458,7 @@ def _serialize_setting_data(item, record: PluginRecord, ident: str) -> Optional[
             "multiline": bool(item.multiline),
         }
         _put(data, "max_length", item.max_length)
+        _put(data, "mask", item.mask)
         _attach_callbacks(data, item, record, ident)
         return data
 

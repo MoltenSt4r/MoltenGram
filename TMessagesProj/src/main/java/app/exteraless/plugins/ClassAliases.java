@@ -79,12 +79,15 @@ public final class ClassAliases {
     }
 
     public static String resolve(String name) {
-        if (name == null || !underRoot(name)) {
-            return name;
+        if (name == null) {
+            return null;
         }
         String exact = lookup(name);
         if (exact != null) {
             return exact;
+        }
+        if (!underRoot(name)) {
+            return name;
         }
         int dollar = name.indexOf('$');
         String outer = dollar < 0 ? name : name.substring(0, dollar);

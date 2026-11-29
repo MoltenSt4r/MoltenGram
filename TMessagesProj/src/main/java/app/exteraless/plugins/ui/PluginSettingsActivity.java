@@ -978,8 +978,29 @@ public class PluginSettingsActivity extends BasePreferencesActivity {
         input.setBackground(null);
         input.setPadding(0, AndroidUtilities.dp(6), 0, AndroidUtilities.dp(6));
         int maxLength = item.optInt("max_length", 0);
+        String mask = optNonEmpty(item, "mask");
+        ArrayList<InputFilter> filters = new ArrayList<>();
         if (maxLength > 0) {
-            input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(maxLength)});
+            filters.add(new InputFilter.LengthFilter(maxLength));
+        }
+        if (mask != null) {
+            try {
+                final java.util.regex.Pattern pattern = java.util.regex.Pattern.compile(mask);
+                filters.add((source, start, end, dest, dstart, dend) -> {
+                    String replacement = source.subSequence(start, end).toString();
+                    String newVal = dest.subSequence(0, dstart).toString()
+                            + replacement
+                            + dest.subSequence(dend, dest.length()).toString();
+                    if (newVal.isEmpty() || pattern.matcher(newVal).matches()) {
+                        return null;
+                    }
+                    return "";
+                });
+            } catch (Exception ignored) {
+            }
+        }
+        if (!filters.isEmpty()) {
+            input.setFilters(filters.toArray(new InputFilter[0]));
         }
         content.addView(input, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT,
                 LayoutHelper.WRAP_CONTENT, 24, 0, 24, 10));

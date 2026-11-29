@@ -14,7 +14,26 @@ public class PluginSettingsActivity extends app.exteraless.plugins.ui.PluginSett
         super(plugin != null ? plugin.id : null);
     }
 
+    public PluginSettingsActivity(app.exteraless.plugins.Plugin plugin, String targetSetting) {
+        super(plugin, targetSetting);
+    }
+
+    public PluginSettingsActivity(com.exteragram.messenger.plugins.Plugin plugin) {
+        super(plugin != null ? plugin.getId() : null);
+    }
+
+    public PluginSettingsActivity(com.exteragram.messenger.plugins.Plugin plugin, String targetSetting) {
+        super(plugin instanceof app.exteraless.plugins.Plugin
+                ? (app.exteraless.plugins.Plugin) plugin
+                : (plugin != null ? app.exteraless.plugins.PluginsController.getInstance().getPlugin(plugin.getId()) : null),
+                targetSetting);
+    }
+
     public PluginSettingsActivity(String pluginId) {
         super(pluginId);
+    }
+
+    public PluginSettingsActivity(String pluginId, String targetSetting) {
+        super(app.exteraless.plugins.PluginsController.getInstance().getPlugin(pluginId), targetSetting);
     }
 }

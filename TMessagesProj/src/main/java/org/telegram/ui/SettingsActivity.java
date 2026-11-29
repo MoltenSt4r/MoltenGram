@@ -1,5 +1,6 @@
 package org.telegram.ui;
 
+import tw.nekomimi.nekogram.helpers.SettingsHelper;
 import tw.nekomimi.nekogram.utils.ShareUtil;
 import app.exteraless.debug.EnergyProfiler;
 import app.exteraless.debug.JankProfiler;
@@ -55,6 +56,7 @@ import android.webkit.WebStorage;
 import android.webkit.WebView;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -192,6 +194,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     private ActionBarMenuItem searchItem, otherItem;
     private String query;
     private ProfileActivity.SearchAdapter search;
+    private HorizontalScrollView searchAlgoBar;
+    private TextView[] searchAlgoChips;
+    private Runnable reRunSearchRunnable;
 
     private ImageUpdater imageUpdater;
     private AnimatorSet avatarAnimation;
@@ -378,12 +383,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         otherItem.setContentDescription(getString(R.string.AccDescrMoreOptions));
         otherItem.addSubItem(2, R.drawable.msg_leave, getString(R.string.LogOut));
 
-        search = new ProfileActivity.SearchAdapter(this, context) {
-            @Override
-            public void notifyDataSetChanged() {
-                listView.adapter.update(true);
-            }
-        };
+        search = createUpgradedSearchAdapter(context);
         search.loadFaqWebPage();
 
         listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, this::onLongClick);
@@ -632,6 +632,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         titleView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
         subtitleView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
         searchItem.updateColor();
+        updateSearchAlgoChips();
 
         final int navigationBarColor = getThemedColor(Theme.key_windowBackgroundWhite);
         if (navigationBar.getBackground() == null || navigationBarColor != lastNavigationBarColor) {
@@ -801,6 +802,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     private void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         if (searchItem.isSearchFieldVisible2()) {
             items.add(UItem.asSpace(ActionBar.getCurrentActionBarHeight()));
+            items.add(UItem.asCustom(getOrCreateSearchAlgoBar(getContext()), LayoutHelper.WRAP_CONTENT));
             search.fillItems(items);
             return;
         }
@@ -2170,5 +2172,260 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             listView.adapter.update(true);
         });
         showDialog(builder.create());
+    }
+
+    private HorizontalScrollView getOrCreateSearchAlgoBar(Context context) {
+        if (searchAlgoBar != null) {
+            updateSearchAlgoChips();
+            return searchAlgoBar;
+        }
+        searchAlgoBar = new HorizontalScrollView(context);
+        searchAlgoBar.setHorizontalScrollBarEnabled(false);
+        searchAlgoBar.setClipToPadding(false);
+        searchAlgoBar.setPadding(dp(16), dp(6), dp(16), dp(6));
+
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        searchAlgoBar.addView(row, new HorizontalScrollView.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        final int[] algos = {
+                SettingsHelper.SEARCH_ALGO_HYBRID,
+                SettingsHelper.SEARCH_ALGO_EXACT,
+                SettingsHelper.SEARCH_ALGO_FUZZY
+        };
+        final int[] labels = {
+                R.string.OESearchAlgoHybrid,
+                R.string.OESearchAlgoExact,
+                R.string.OESearchAlgoFuzzy
+        };
+        searchAlgoChips = new TextView[algos.length];
+        for (int i = 0; i < algos.length; i++) {
+            final int algo = algos[i];
+            TextView chip = new TextView(context);
+            chip.setText(getString(labels[i]));
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+            chip.setTypeface(AndroidUtilities.bold());
+            chip.setPadding(dp(14), dp(7), dp(14), dp(7));
+            chip.setGravity(Gravity.CENTER);
+            chip.setSingleLine(true);
+            chip.setOnClickListener(v -> {
+                if (SettingsHelper.getSearchAlgorithm() != algo) {
+                    SettingsHelper.setSearchAlgorithm(algo);
+                    updateSearchAlgoChips();
+                    if (reRunSearchRunnable != null) {
+                        reRunSearchRunnable.run();
+                    }
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (i > 0) {
+                lp.leftMargin = dp(8);
+            }
+            row.addView(chip, lp);
+            searchAlgoChips[i] = chip;
+        }
+        updateSearchAlgoChips();
+        return searchAlgoBar;
+    }
+
+    private void updateSearchAlgoChips() {
+        if (searchAlgoChips == null) {
+            return;
+        }
+        int activeAlgo = SettingsHelper.getSearchAlgorithm();
+        final int[] algos = {
+                SettingsHelper.SEARCH_ALGO_HYBRID,
+                SettingsHelper.SEARCH_ALGO_EXACT,
+                SettingsHelper.SEARCH_ALGO_FUZZY
+        };
+        int activeBg = getThemedColor(Theme.key_featuredStickers_addButton);
+        int activeText = getThemedColor(Theme.key_featuredStickers_buttonText);
+        int inactiveBg = Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundWhiteBlackText), 0.08f);
+        int inactiveText = getThemedColor(Theme.key_windowBackgroundWhiteBlackText);
+        for (int i = 0; i < searchAlgoChips.length; i++) {
+            TextView chip = searchAlgoChips[i];
+            if (chip == null) continue;
+            boolean selected = (algos[i] == activeAlgo);
+            chip.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(16), selected ? activeBg : inactiveBg, Theme.multAlpha(selected ? activeBg : activeBg, 0.2f)));
+            chip.setTextColor(selected ? activeText : inactiveText);
+        }
+    }
+
+    private ProfileActivity.SearchAdapter createUpgradedSearchAdapter(Context context) {
+        return new ProfileActivity.SearchAdapter(this, context) {
+            private SearchResult[] reflectedSearchArray;
+            private ArrayList<SearchResult> customResults = new ArrayList<>();
+            private ArrayList<MessagesController.FaqSearchResult> customFaqResults = new ArrayList<>();
+            private ArrayList<CharSequence> customResultNames = new ArrayList<>();
+            private boolean customSearchWas;
+            private Runnable customSearchRunnable;
+            private String customLastQuery;
+
+            {
+                try {
+                    for (java.lang.reflect.Field f : ProfileActivity.SearchAdapter.class.getDeclaredFields()) {
+                        if (f.getType() == SearchResult[].class) {
+                            f.setAccessible(true);
+                            reflectedSearchArray = (SearchResult[]) f.get(this);
+                            break;
+                        }
+                    }
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
+                if (reflectedSearchArray == null) {
+                    ArrayList<tw.nekomimi.nekogram.helpers.SettingsSearchResult> fallbackList = SettingsHelper.onCreateSearchArray(
+                            fragment -> AndroidUtilities.runOnUIThread(() -> presentFragment(fragment, false, false))
+                    );
+                    reflectedSearchArray = new SearchResult[fallbackList.size()];
+                    for (int i = 0; i < fallbackList.size(); i++) {
+                        tw.nekomimi.nekogram.helpers.SettingsSearchResult r = fallbackList.get(i);
+                        reflectedSearchArray[i] = new SearchResult(r.guid, r.searchTitle, null, r.path1, r.path2, r.iconResId, r.openRunnable);
+                    }
+                }
+                reRunSearchRunnable = () -> runSearch(customLastQuery != null ? customLastQuery : "", 0);
+            }
+
+            @Override
+            public void notifyDataSetChanged() {
+                if (listView != null && listView.adapter != null) {
+                    listView.adapter.update(true);
+                }
+            }
+
+            @Override
+            public void search(String text) {
+                runSearch(text, 150);
+            }
+
+            private void runSearch(String text, long delayMs) {
+                customLastQuery = text;
+                if (customSearchRunnable != null) {
+                    org.telegram.messenger.Utilities.searchQueue.cancelRunnable(customSearchRunnable);
+                    customSearchRunnable = null;
+                }
+                if (TextUtils.isEmpty(text) || text.trim().isEmpty()) {
+                    customSearchWas = false;
+                    customResults.clear();
+                    customFaqResults.clear();
+                    customResultNames.clear();
+                    notifyDataSetChanged();
+                    return;
+                }
+                final int algo = SettingsHelper.getSearchAlgorithm();
+                final int highlightColor = getThemedColor(Theme.key_windowBackgroundWhiteBlueText4);
+                final SearchResult[] arrSnapshot = reflectedSearchArray;
+                final ArrayList<MessagesController.FaqSearchResult> mcFaq = MessagesController.getInstance(currentAccount).faqSearchArray;
+                final ArrayList<MessagesController.FaqSearchResult> faqSnapshot = (faqWebPage != null && mcFaq != null) ? new ArrayList<>(mcFaq) : null;
+
+                org.telegram.messenger.Utilities.searchQueue.postRunnable(customSearchRunnable = () -> {
+                    final class ScoredItem {
+                        final Object item;
+                        final double score;
+                        final CharSequence title;
+                        final int index;
+
+                        ScoredItem(Object item, double score, CharSequence title, int index) {
+                            this.item = item;
+                            this.score = score;
+                            this.title = title;
+                            this.index = index;
+                        }
+                    }
+
+                    ArrayList<ScoredItem> scoredResults = new ArrayList<>();
+                    for (int a = 0; a < arrSnapshot.length; a++) {
+                        SearchResult result = arrSnapshot[a];
+                        if (result == null) continue;
+                        if (result.guid == 502) {
+                            int freeAccount = -1;
+                            for (int b = 0; b < UserConfig.MAX_ACCOUNT_COUNT; b++) {
+                                if (!UserConfig.getInstance(b).isClientActivated()) {
+                                    freeAccount = b;
+                                    break;
+                                }
+                            }
+                            if (freeAccount < 0) continue;
+                        }
+                        SettingsHelper.SearchMatchResult match = SettingsHelper.matchSearchItem(result.searchTitle, result.path, text, algo, highlightColor);
+                        if (match != null) {
+                            scoredResults.add(new ScoredItem(result, match.score, match.highlightedTitle, a));
+                        }
+                    }
+                    Collections.sort(scoredResults, (o1, o2) -> {
+                        int cmp = Double.compare(o2.score, o1.score);
+                        return cmp != 0 ? cmp : Integer.compare(o1.index, o2.index);
+                    });
+
+                    ArrayList<ScoredItem> scoredFaq = new ArrayList<>();
+                    if (faqSnapshot != null) {
+                        for (int a = 0; a < faqSnapshot.size(); a++) {
+                            MessagesController.FaqSearchResult result = faqSnapshot.get(a);
+                            if (result == null) continue;
+                            SettingsHelper.SearchMatchResult match = SettingsHelper.matchSearchItem(result.title, result.path, text, algo, highlightColor);
+                            if (match != null) {
+                                scoredFaq.add(new ScoredItem(result, match.score, match.highlightedTitle, a));
+                            }
+                        }
+                        Collections.sort(scoredFaq, (o1, o2) -> {
+                            int cmp = Double.compare(o2.score, o1.score);
+                            return cmp != 0 ? cmp : Integer.compare(o1.index, o2.index);
+                        });
+                    }
+
+                    ArrayList<SearchResult> results = new ArrayList<>(scoredResults.size());
+                    ArrayList<MessagesController.FaqSearchResult> faqResults = new ArrayList<>(scoredFaq.size());
+                    ArrayList<CharSequence> names = new ArrayList<>(scoredResults.size() + scoredFaq.size());
+                    for (ScoredItem s : scoredResults) {
+                        results.add((SearchResult) s.item);
+                        names.add(s.title);
+                    }
+                    for (ScoredItem s : scoredFaq) {
+                        faqResults.add((MessagesController.FaqSearchResult) s.item);
+                        names.add(s.title);
+                    }
+
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (!TextUtils.equals(text, customLastQuery)) {
+                            return;
+                        }
+                        customSearchWas = true;
+                        customResults = results;
+                        customFaqResults = faqResults;
+                        customResultNames = names;
+                        notifyDataSetChanged();
+                    });
+                }, delayMs);
+            }
+
+            @Override
+            public void fillItems(ArrayList<UItem> items) {
+                int position = 0;
+                if (customSearchWas) {
+                    for (SearchResult r : customResults) {
+                        items.add(SettingsSearchCell.Factory.of(customResultNames.get(position++), r));
+                    }
+                    if (!customFaqResults.isEmpty()) {
+                        items.add(UItem.asGraySection(getString(R.string.SettingsFaqSearchTitle)));
+                        for (MessagesController.FaqSearchResult r : customFaqResults) {
+                            items.add(SettingsSearchCell.Factory.of(customResultNames.get(position++), r));
+                        }
+                    }
+                } else {
+                    super.fillItems(items);
+                }
+            }
+
+            @Override
+            public boolean isSearchWas() {
+                return customSearchWas;
+            }
+
+            @Override
+            public boolean hasRecentSearches() {
+                return super.hasRecentSearches();
+            }
+        };
     }
 }

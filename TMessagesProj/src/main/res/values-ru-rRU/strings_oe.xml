@@ -230,5 +230,8 @@
 <string name="OEVoiceChangerOff">Выкл</string>
 <string name="OpenExteraWhatsNew">Что нового</string>
 <string name="OpenExteraWhatsNewGotIt">Понятно</string>
+<string name="OESearchAlgoHybrid">Умный гибрид</string>
+<string name="OESearchAlgoExact">Точный</string>
+<string name="OESearchAlgoFuzzy">Нечёткий</string>
 </resources>
 

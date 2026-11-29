@@ -461,7 +461,8 @@ def _new_text_params(peer_id, text, parse_mode=None):
     return params
 
 
-def send_text(peer_id, text, replyToMsg=None, parse_mode=None, account=None):
+def send_text(peer_id, text, replyToMsg=None, parse_mode=None, account=None,
+              reply_to_msg=None):
     """Send a text message to *peer_id*.
 
     replyToMsg must be a MessageObject; raw integer message ids cannot be
@@ -469,6 +470,8 @@ def send_text(peer_id, text, replyToMsg=None, parse_mode=None, account=None):
     warning. parse_mode is 'HTML' or 'Markdown'.
     """
     _require("messages.send", "send_text")
+    if replyToMsg is None:
+        replyToMsg = reply_to_msg
     params = _new_text_params(peer_id, text, parse_mode)
     if replyToMsg is not None:
         if hasattr(replyToMsg, "getId") or hasattr(replyToMsg, "messageOwner"):
@@ -549,7 +552,7 @@ def _send_on_ui_thread(fn):
 
 
 def send_photo(peer_id, path, caption=None, high_quality=False, parse_mode=None,
-               replyToMsg=None, account=None):
+               replyToMsg=None, account=None, reply_to_msg=None):
     """Send a photo file to *peer_id* (high_quality=True sends it as a document).
 
     Uses SendMessagesHelper.prepareSendingPhoto (24-arg overload:
@@ -560,6 +563,8 @@ def send_photo(peer_id, path, caption=None, high_quality=False, parse_mode=None,
     quickReplyShortcutId, effectId, payStars).
     """
     _require("messages.send", "send_photo")
+    if replyToMsg is None:
+        replyToMsg = reply_to_msg
     resolved = _resolve_account(account, "send_photo")
     caption_str, entities = _parse_caption(caption, parse_mode)
 
@@ -573,7 +578,7 @@ def send_photo(peer_id, path, caption=None, high_quality=False, parse_mode=None,
 
 
 def send_video(peer_id, path, caption=None, parse_mode=None,
-               replyToMsg=None, account=None):
+               replyToMsg=None, account=None, reply_to_msg=None):
     """Send a video file to *peer_id*.
 
     Uses SendMessagesHelper.prepareSendingVideo (23-arg overload:
@@ -584,6 +589,8 @@ def send_video(peer_id, path, caption=None, parse_mode=None,
     quickReplyShortcutId, effectId, stars).
     """
     _require("messages.send", "send_video")
+    if replyToMsg is None:
+        replyToMsg = reply_to_msg
     resolved = _resolve_account(account, "send_video")
     caption_str, entities = _parse_caption(caption, parse_mode)
 
@@ -623,15 +630,20 @@ def _send_document_like(peer_id, path, caption, parse_mode, replyToMsg, resolved
 
 
 def send_document(peer_id, path, caption=None, parse_mode=None,
-                  replyToMsg=None, account=None, replyToTopMsg=None):
+                  replyToMsg=None, account=None, replyToTopMsg=None,
+                  reply_to_msg=None, reply_to_top_msg=None):
     """Send an arbitrary file as a document to *peer_id*."""
+    if replyToMsg is None:
+        replyToMsg = reply_to_msg
+    if replyToTopMsg is None:
+        replyToTopMsg = reply_to_top_msg
     _send_document_like(peer_id, path, caption, parse_mode, replyToMsg,
                         _resolve_account(account, "send_document"), None,
                         "send_document", replyToTopMsg)
 
 
 def send_audio(peer_id, path, caption=None, parse_mode=None,
-               replyToMsg=None, account=None):
+               replyToMsg=None, account=None, reply_to_msg=None):
     """Send an audio file to *peer_id*.
 
     There is no path-based audio sender in this tree
@@ -642,6 +654,8 @@ def send_audio(peer_id, path, caption=None, parse_mode=None,
     """
     import mimetypes
 
+    if replyToMsg is None:
+        replyToMsg = reply_to_msg
     mime, _ = mimetypes.guess_type(str(path))
     if mime is None or not mime.startswith("audio/"):
         mime = "audio/mpeg"
@@ -888,8 +902,10 @@ class AccountClient:
     def send_document(self, peer_id, path, caption=None, parse_mode=None, replyToMsg=None, **kwargs):
         if replyToMsg is None and "reply_to_msg" in kwargs:
             replyToMsg = kwargs.pop("reply_to_msg")
+        replyToTopMsg = kwargs.pop("replyToTopMsg", kwargs.pop("reply_to_top_msg", None))
         return send_document(peer_id, path, caption=caption, parse_mode=parse_mode,
-                             replyToMsg=replyToMsg, account=self.account)
+                             replyToMsg=replyToMsg, account=self.account,
+                             replyToTopMsg=replyToTopMsg)
 
     def send_audio(self, peer_id, path, caption=None, parse_mode=None, replyToMsg=None, **kwargs):
         if replyToMsg is None and "reply_to_msg" in kwargs:
@@ -948,6 +964,7 @@ class NotificationCenterDelegate:
 
     def _create_proxy(self):
         from java import dynamic_proxy
+        from android_utils import safe_call
 
         interface = _jclass(
             "org.telegram.messenger.NotificationCenter$NotificationCenterDelegate")
@@ -955,7 +972,7 @@ class NotificationCenterDelegate:
 
         class _Proxy(dynamic_proxy(interface)):
             def didReceivedNotification(self, notification_id, account, args):
-                outer.didReceivedNotification(notification_id, account, args)
+                safe_call(outer.didReceivedNotification, notification_id, account, args)
 
         return _Proxy()
 

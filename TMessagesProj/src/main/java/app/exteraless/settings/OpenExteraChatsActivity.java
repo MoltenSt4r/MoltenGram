@@ -195,6 +195,10 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
     private int chatsMoreRow;
     private int chatsDividerRow;
 
+    // Commands & Plugins
+    private int commandsHeaderRow;
+    private int commandsDividerRow;
+
     private int messagesMoreRow;
     private boolean chatsMoreExpanded;
     private boolean messagesMoreExpanded;
@@ -359,6 +363,19 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
     }
 
     @Override
+    public void onResume() {
+        super.onResume();
+        if (listAdapter != null && (listView == null || !listView.isComputingLayout())) {
+            if (customCommandsRow != -1) listAdapter.notifyItemChanged(customCommandsRow);
+            if (cloudflareCredentialsRow != -1) listAdapter.notifyItemChanged(cloudflareCredentialsRow);
+            if (geminiApiKeyRow != -1) listAdapter.notifyItemChanged(geminiApiKeyRow);
+            if (openAiCredentialsRow != -1) listAdapter.notifyItemChanged(openAiCredentialsRow);
+            if (voskModelsRow != -1) listAdapter.notifyItemChanged(voskModelsRow);
+            if (groqApiKeyRow != -1) listAdapter.notifyItemChanged(groqApiKeyRow);
+        }
+    }
+
+    @Override
     protected void updateRows() {
         super.updateRows();
 
@@ -442,9 +459,6 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
             disableGlobalSearchRow = addRow("disableGlobalSearch");
             addCommaRow = addRow("addCommaAfterMention");
             disableMarkdownRow = addRow("disableMarkdown");
-            pluginCommandSuggestionsRow = addRow("pluginCommandSuggestions");
-            pluginCommandPrefixesRow = OpenExteraConfig.pluginCommandSuggestions.Bool() ? addRow("pluginCommandPrefixes") : -1;
-            customCommandsRow = OpenExteraConfig.pluginCommandSuggestions.Bool() ? addRow("customCommands") : -1;
             inlineMathRow = addRow("inlineMathResult");
             inlineMathCurrencyRow = ChatsConfig.inlineMathResult.Bool() ? addRow("inlineMathCurrency") : -1;
             hideSendAsPeerRow = addRow("hideSendAsPeer");
@@ -454,11 +468,16 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         } else {
             disableGreetingRow = deleteChatForBothSidesRow = hideKeyboardOnScrollRow = -1;
             disableGlobalSearchRow = addCommaRow = disableMarkdownRow = -1;
-            pluginCommandSuggestionsRow = pluginCommandPrefixesRow = customCommandsRow = -1;
             inlineMathRow = inlineMathCurrencyRow = hideSendAsPeerRow = -1;
             tapToSwitchRecordRow = keepAttachButtonRow = autoRunWidgetsRow = -1;
         }
         chatsDividerRow = addRow();
+
+        commandsHeaderRow = addRow("commandsHeader");
+        pluginCommandSuggestionsRow = addRow("pluginCommandSuggestions");
+        pluginCommandPrefixesRow = OpenExteraConfig.pluginCommandSuggestions.Bool() ? addRow("pluginCommandPrefixes") : -1;
+        customCommandsRow = OpenExteraConfig.pluginCommandSuggestions.Bool() ? addRow("customCommands") : -1;
+        commandsDividerRow = addRow();
 
         messagesHeaderRow = addRow("messagesHeader");
         removeMessageTailRow = addRow("removeMessageTail");
@@ -1846,6 +1865,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
                 } else if (wasPrefixesRow == -1 && pluginCommandPrefixesRow != -1) {
                     listAdapter.notifyItemRangeInserted(pluginCommandPrefixesRow, 2);
                 }
+                listAdapter.notifyItemChanged(pluginCommandSuggestionsRow);
             }
         } else if (position == customEmojiStatusRow || position == freeProfileAppearanceRow || position == coloredTextRow) {
             for (int i = 0; i < UserConfig.MAX_ACCOUNT_COUNT; i++) {
@@ -2395,6 +2415,8 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
                 cell.setText(getString(R.string.OEChatsDoubleTap));
             } else if (position == chatsHeaderRow) {
                 cell.setText(getString(R.string.OpenExteraChats));
+            } else if (position == commandsHeaderRow) {
+                cell.setText(getString(R.string.OEBackupSectionPlugins));
             } else if (position == messagesHeaderRow) {
                 cell.setText(getString(R.string.OEChatsMessages));
             } else if (position == channelPostsHeaderRow) {
@@ -2702,7 +2724,8 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
             } else if (position == pluginCommandSuggestionsRow) {
                 cell.setTextAndValueAndCheck(getString(R.string.OEPluginCommandSuggestions),
                         getString(R.string.OEPluginCommandSuggestionsInfo),
-                        OpenExteraConfig.pluginCommandSuggestions.Bool(), true, true);
+                        OpenExteraConfig.pluginCommandSuggestions.Bool(), true,
+                        OpenExteraConfig.pluginCommandSuggestions.Bool());
             } else if (position == customEmojiStatusRow) {
                 boolean botReady = OpenExteraConfig.botProfileSync.Bool();
                 cell.setTextAndCheck(getString(R.string.OECustomEmojiStatus),
@@ -2735,7 +2758,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
             } else if (position == keepAttachButtonRow) {
                 cell.setTextAndCheck(getString(R.string.OEChatsKeepAttachButton), ChatsConfig.keepAttachButton.Bool(), true);
             } else if (position == autoRunWidgetsRow) {
-                cell.setTextAndCheck(getString(R.string.AutoRunWidgets), ChatsConfig.autoRunWidgets.Bool(), true);
+                cell.setTextAndCheck(getString(R.string.AutoRunWidgets), ChatsConfig.autoRunWidgets.Bool(), false);
             } else if (position == removeMessageTailRow) {
                 cell.setTextAndCheck(getString(R.string.OEChatsRemoveMessageTail), ChatsConfig.removeMessageTail.Bool(), true);
             } else if (position == md3ChatInputRow && md3ChatInputRow != -1) {
@@ -2838,6 +2861,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
                 cell.setSubtitle(getString(R.string.FeedChannelsInfo));
             } else if (position == swipeActionsRow) {
                 cell.setTextAndIcon(TextCell.applyNewSpan(getString(R.string.SwipeActions)), R.drawable.msg_forward, false);
+                cell.setSubtitle(getString(R.string.SwipeActionsInfo));
             }
             // Обе строки двухстрочные: подпись под заголовком, высота 64,
             // отступ текста от иконки 60. Ставится после setTextAndIcon —
@@ -2889,14 +2913,32 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
                 cell.setTextAndValue(getString(R.string.TranscribeProviderShort),
                         options[clampIndex(NaConfig.INSTANCE.getTranscribeProvider().Int(), options.length)], true);
             } else if (position == cloudflareCredentialsRow) {
-                cell.setText(getString(R.string.CloudflareCredentials), true);
+                boolean set = !android.text.TextUtils.isEmpty(NaConfig.INSTANCE.getTranscribeProviderCfAccountID().String())
+                        && !android.text.TextUtils.isEmpty(NaConfig.INSTANCE.getTranscribeProviderCfApiToken().String());
+                cell.setTextAndValue(getString(R.string.CloudflareCredentials),
+                        getString(set ? R.string.OEAppearanceCustomBubbleBgSet : R.string.CustomPillSecretNotSet), true);
             } else if (position == geminiApiKeyRow) {
-                cell.setText(getString(R.string.LlmProviderGeminiKey),
-                        openAiCredentialsRow != -1 || voskModelsRow != -1);
+                boolean set = !android.text.TextUtils.isEmpty(NaConfig.INSTANCE.getTranscribeProviderGeminiApiKey().String())
+                        || !android.text.TextUtils.isEmpty(NaConfig.INSTANCE.getLlmProviderGeminiKey().String());
+                cell.setTextAndValue(getString(R.string.LlmProviderGeminiKey),
+                        getString(set ? R.string.OEAppearanceCustomBubbleBgSet : R.string.CustomPillSecretNotSet),
+                        openAiCredentialsRow != -1 || voskModelsRow != -1 || groqApiKeyRow != -1);
             } else if (position == openAiCredentialsRow) {
-                cell.setText(getString(R.string.TranscribeProviderOpenAI), false);
+                boolean set = !android.text.TextUtils.isEmpty(NaConfig.INSTANCE.getTranscribeProviderOpenAiApiBase().String())
+                        && !android.text.TextUtils.isEmpty(NaConfig.INSTANCE.getTranscribeProviderOpenAiModel().String())
+                        && !android.text.TextUtils.isEmpty(NaConfig.INSTANCE.getTranscribeProviderOpenAiApiKey().String());
+                cell.setTextAndValue(getString(R.string.TranscribeProviderOpenAI),
+                        getString(set ? R.string.OEAppearanceCustomBubbleBgSet : R.string.CustomPillSecretNotSet), false);
             } else if (position == voskModelsRow) {
-                cell.setText(getString(R.string.VoskModelsShort), false);
+                String val = app.exteraless.speech.VoskManager.hasAnyModel()
+                        ? app.exteraless.speech.VoskManager.getLanguage().toUpperCase(java.util.Locale.US)
+                        : getString(R.string.CustomPillSecretNotSet);
+                cell.setTextAndValue(getString(R.string.VoskModelsShort), val, false);
+            } else if (position == groqApiKeyRow) {
+                boolean set = !android.text.TextUtils.isEmpty(NaConfig.INSTANCE.getTranscribeProviderGroqApiKey().String())
+                        || !android.text.TextUtils.isEmpty(NaConfig.INSTANCE.getLlmProviderGroqKey().String());
+                cell.setTextAndValue(getString(R.string.LlmProviderGroqKey),
+                        getString(set ? R.string.OEAppearanceCustomBubbleBgSet : R.string.CustomPillSecretNotSet), false);
             } else if (position == textAnimationRow) {
                 cell.setTextAndValue(getString(R.string.OEChatsTextAnimation),
                         ChatsConfig.textAnimationEnabled.Bool() ? getString(R.string.NotificationsOn) : getString(R.string.NotificationsOff), false);
@@ -2908,7 +2950,9 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
                 cell.setTextAndValue(getString(R.string.OEPluginCommandPrefixes),
                         OpenExteraConfig.pluginCommandPrefixes(), true);
             } else if (position == customCommandsRow) {
-                cell.setText(getString(R.string.CustomCommandsTitle), false);
+                int count = app.exteraless.plugins.PluginsController.getInstance().getCustomCommands().size();
+                cell.setTextAndValue(getString(R.string.CustomCommandsTitle),
+                        count > 0 ? String.valueOf(count) : getString(R.string.CustomCommandsEmpty), false);
             } else if (position == incomingMessageAnimationRow) {
                 CharSequence[] options = messageAnimationOptions();
                 cell.setTextAndValue(getString(R.string.OEChatsIncomingMessageAnimation),
@@ -2930,6 +2974,8 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
                 cell.setText(getString(R.string.OEChatsDoubleTapInfo));
             } else if (position == chatsDividerRow) {
                 cell.setText(getString(R.string.OEChatsHideSendAsPeerInfo));
+            } else if (position == commandsDividerRow) {
+                cell.setText(getString(R.string.OEPluginCommandPrefixesInfo));
             } else if (position == stickersDividerRow) {
                 cell.setText(getString(R.string.OEChatsHideReactionsInfo));
             } else if (position == messagesDividerRow) {
@@ -2974,7 +3020,8 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
             return position == stickerShapeHeaderRow
                     || position == linksHeaderRow
                     || position == stickersHeaderRow || position == doubleTapHeaderRow
-                    || position == chatsHeaderRow || position == messagesHeaderRow
+                    || position == chatsHeaderRow || position == commandsHeaderRow
+                    || position == messagesHeaderRow
                     || position == channelPostsHeaderRow
                     || position == cameraHeaderRow
                     || position == photoHeaderRow || position == videosHeaderRow
@@ -2985,6 +3032,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
             return position == stickerSizeDividerRow || position == stickerShapeDividerRow
                     || position == linksDividerRow || position == stickersDividerRow
                     || position == doubleTapDividerRow || position == chatsDividerRow
+                    || position == commandsDividerRow
                     || position == messagesDividerRow
                     || position == channelPostsDividerRow
                     || position == cameraDividerRow || position == photoDividerRow
@@ -3011,6 +3059,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
                     || position == openLinkConfirmationRow || position == transcribeProviderRow
                     || position == cloudflareCredentialsRow || position == geminiApiKeyRow
                     || position == openAiCredentialsRow || position == voskModelsRow
+                    || position == groqApiKeyRow
                     || position == textAnimationRow || position == trackingFilterRow
                     || position == pluginCommandPrefixesRow || position == customCommandsRow
                     || position == voiceChangerRow

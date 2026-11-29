@@ -410,7 +410,7 @@ public class OpenExteraGlyphActivity extends BaseNekoSettingsActivity {
                     TextCheckCell cell = (TextCheckCell) holder.itemView;
                     if (position == glyphEnableRow) {
                         cell.setTextAndCheck(getString(R.string.OEGlyphEnable),
-                                GlyphConfig.enabled(), true);
+                                GlyphConfig.enabled(), GlyphConfig.enabled());
                     } else if (position == glyphNewMessageRow) {
                         cell.setTextAndCheck(getString(R.string.OEGlyphNewMessage),
                                 GlyphConfig.onNewMessage(), true);
@@ -441,7 +441,7 @@ public class OpenExteraGlyphActivity extends BaseNekoSettingsActivity {
                         cell.setColors(Theme.key_windowBackgroundWhiteGrayIcon,
                                 Theme.key_windowBackgroundWhiteBlackText);
                         cell.setTextAndIcon(getString(R.string.OEGlyphPreview),
-                                R.drawable.deproko_baseline_lamp_filled_24, true);
+                                R.drawable.deproko_baseline_lamp_filled_24, false);
                     } else if (position == glyphNewMessageAnimRow) {
                         CharSequence[] options = messageAnimationOptions();
                         int idx = GlyphConfig.messageAnimationStyle();

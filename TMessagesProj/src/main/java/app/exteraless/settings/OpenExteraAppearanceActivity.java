@@ -1890,9 +1890,8 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                 }
                 case TYPE_INFO_PRIVACY: {
                     TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
-                    // Скруглённый «хвост» списка положен последней тени, а она у нас после блока
-                    // Blur, а не после строк-переходов.
-                    boolean bottom = position == blurDividerRow;
+                    // Скруглённый «хвост» списка положен последней тени.
+                    boolean bottom = position == hidingDividerRow;
                     if (position == appearanceDividerRow) {
                         cell.setText(getString(R.string.OEAppearanceCustomThemesInfo));
                     } else if (position == blurDividerRow) {

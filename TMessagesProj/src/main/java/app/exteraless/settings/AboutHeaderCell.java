@@ -1,7 +1,6 @@
 package app.exteraless.settings;
 
 import android.content.Context;
-import android.content.pm.PackageInfo;
 import android.text.TextUtils;
 import android.graphics.Canvas;
 import android.graphics.Path;
@@ -16,7 +15,6 @@ import app.exteraless.icons.IconPacksConfig;
 import app.exteraless.icons.IconShapeHelper;
 
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
@@ -102,24 +100,11 @@ public class AboutHeaderCell extends LinearLayout {
         logo.setOnClickListener(listener);
     }
 
-    /** "12.9.2 (1258)" — версия плюс versionCode из PackageInfo, как в оригинале. */
+    /** "Affogato · 13.2.2" — кодовое имя релиза и строка версии. */
     public static String buildVersionString() {
-        StringBuilder sb = new StringBuilder();
         if (!TextUtils.isEmpty(BuildVars.BUILD_CODENAME)) {
-            sb.append(BuildVars.BUILD_CODENAME).append(" · ");
+            return BuildVars.BUILD_CODENAME + " · " + BuildVars.BUILD_VERSION_STRING;
         }
-        sb.append(BuildVars.BUILD_VERSION_STRING);
-        try {
-            PackageInfo info = ApplicationLoader.applicationContext.getPackageManager()
-                    .getPackageInfo(ApplicationLoader.applicationContext.getPackageName(), 0);
-            if (info != null) {
-                sb.append(" (").append(info.versionCode).append(")");
-            }
-        } catch (Exception ignore) {
-        }
-        if (!TextUtils.isEmpty(BuildVars.BUILD_COMMIT_ID)) {
-            sb.append(" · ").append(BuildVars.BUILD_COMMIT_ID);
-        }
-        return sb.toString();
+        return BuildVars.BUILD_VERSION_STRING;
     }
 }

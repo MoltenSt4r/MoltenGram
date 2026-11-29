@@ -13,22 +13,33 @@ import com.google.gson.JsonPrimitive;
 
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.Utilities;
 
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileReader;
+import java.io.FileInputStream;
+import java.io.InputStreamReader;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 
 import app.exteraless.OpenExteraConfig;
 import app.exteraless.appearance.AppearanceConfig;
 import app.exteraless.chats.ChatsConfig;
 import app.exteraless.drawer.MainMenuLayout;
 import app.exteraless.general.GeneralConfig;
+import app.exteraless.glyph.GlyphConfig;
 import app.exteraless.icons.IconPacksConfig;
 import app.exteraless.pillstack.PillStackConfig;
 import app.exteraless.plugins.PluginsConstants;
@@ -66,7 +77,61 @@ public final class EtgBackup {
     private static final int RECENT_STICKERS_DEFAULT = 20;
     private static final int RECENT_STICKERS_MAX = 200;
 
-    private static final long MAX_BACKUP_BYTES = 32L * 1024 * 1024;
+    private static final long MAX_BACKUP_BYTES = 8L * 1024 * 1024;
+    private static final int MAX_DECODED_CHARS = 4 * 1024 * 1024;
+    private static final int MAX_TOTAL_KEYS = 2000;
+    private static final int MAX_STRING_LEN = 16384;
+
+    private static final Pattern SENSITIVE_KEY_PATTERN = Pattern.compile(
+            "(user_?id|account|phone|username|nick|lastfm|dialog_?id|chat_?id|channel_?id|peer_?id|owner_?id|"
+                    + "token|api_?key|apikey|secret|password|passwd|auth|credential|private_?key|public_?key|"
+                    + "push_?service|proxy_?user|proxy_?pass|openai|gemini|claude|deepl|translate_?key|"
+                    + "history|search_?history|settings_?helper|save_?path|download_?path|file_?path|dir_?path|"
+                    + "device_?id|android_?id|imei|mac_?address|serial|uuid|fcm|ip_?address|"
+                    + "custom_emoji_status_user_|bot_sync_|profile_invisible_meta_self_)",
+            Pattern.CASE_INSENSITIVE);
+
+    private static final Pattern PATH_VALUE_PATTERN = Pattern.compile(
+            "(/storage/|/sdcard/|/data/|/mnt/|file://|content://|[A-Za-z]:\\\\)",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern PHONE_VALUE_PATTERN = Pattern.compile("^\\+?[0-9]{7,15}$");
+    private static final Pattern HANDLE_OR_LINK_PATTERN = Pattern.compile(
+            "(^|\\s)@[A-Za-z0-9_]{3,}|https?://t\\.me/|t\\.me/",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern SECRET_VALUE_PATTERN = Pattern.compile(
+            "(sk-[A-Za-z0-9]{16,}|AIza[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|"
+                    + "\\b\\d{6,12}:[A-Za-z0-9_-]{20,}\\b|Bearer\\s+[A-Za-z0-9._-]+|eyJ[A-Za-z0-9_-]{10,}\\.)",
+            Pattern.CASE_INSENSITIVE);
+
+    public enum Category {
+        GENERAL("general", R.string.OEGeneralTitle, "General"),
+        CHATS("chats", R.string.Chats, "Chats"),
+        APPEARANCE("appearance", R.string.OEAppearanceTitle, "Appearance"),
+        PLAYER("player", R.string.OEPlayerStyleTitle, "Player"),
+        GLYPH("glyph", R.string.OEGlyphTitle, "Nothing Glyph"),
+        PLUGINS("plugins", R.string.PluginsEngineTitle, "Plugins");
+
+        public final String id;
+        private final int titleRes;
+        private final String fallbackTitle;
+
+        Category(String id, int titleRes, String fallbackTitle) {
+            this.id = id;
+            this.titleRes = titleRes;
+            this.fallbackTitle = fallbackTitle;
+        }
+
+        public String getTitle() {
+            try {
+                String localized = LocaleController.getString(titleRes);
+                if (!TextUtils.isEmpty(localized)) {
+                    return localized;
+                }
+            } catch (Exception ignored) {
+            }
+            return fallbackTitle;
+        }
+    }
 
     private static List<Entry> entries;
 
@@ -82,6 +147,7 @@ public final class EtgBackup {
     }
 
     private static final class Entry {
+        final Category category;
         final String section;
         final String key;
         final int kind;
@@ -91,8 +157,9 @@ public final class EtgBackup {
         final Reader reader;
         final Applier applier;
 
-        Entry(String section, String key, int kind, double min, double max,
+        Entry(Category category, String section, String key, int kind, double min, double max,
               Predicate<String> stringCheck, Reader reader, Applier applier) {
+            this.category = category;
             this.section = section;
             this.key = key;
             this.kind = kind;
@@ -106,11 +173,22 @@ public final class EtgBackup {
 
     // ---- Публичное API ----
 
-    /** Собирает бэкап в формате exteraGram. */
+    /** Собирает бэкап в формате exteraGram (все категории). */
     public static String buildBackup(boolean encrypt) {
+        return buildBackup(encrypt, EnumSet.allOf(Category.class));
+    }
+
+    /** Собирает бэкап только для выбранных категорий со строгой анонимностью. */
+    public static String buildBackup(boolean encrypt, Set<Category> categories) {
         ensureConfigsLoaded();
+        Set<Category> selected = (categories == null || categories.isEmpty())
+                ? EnumSet.noneOf(Category.class)
+                : categories;
         JsonObject root = new JsonObject();
         for (Entry entry : entries()) {
+            if (!selected.contains(entry.category) || isSensitiveKey(entry.key)) {
+                continue;
+            }
             JsonElement value;
             try {
                 value = entry.reader.read();
@@ -118,7 +196,7 @@ public final class EtgBackup {
                 FileLog.e(e);
                 continue;
             }
-            if (value == null || !isExpected(entry, value)) {
+            if (!isSafeToExport(entry, value)) {
                 continue;
             }
             JsonObject section = root.getAsJsonObject(entry.section);
@@ -138,7 +216,7 @@ public final class EtgBackup {
 
     /** Файл похож на бэкап exteraGram: расширение на месте и внутри есть хоть один знакомый ключ. */
     public static boolean isBackup(File file) {
-        if (file == null || !file.getName().toLowerCase().endsWith(EXTENSION)) {
+        if (file == null || !file.getName().toLowerCase(Locale.ROOT).endsWith(EXTENSION)) {
             return false;
         }
         JsonObject root = readBackup(file);
@@ -152,32 +230,62 @@ public final class EtgBackup {
                 return null;
             }
             JsonElement parsed = GSON.fromJson(content, JsonElement.class);
-            return parsed != null && parsed.isJsonObject() ? parsed.getAsJsonObject() : null;
+            if (parsed == null || !parsed.isJsonObject()) {
+                return null;
+            }
+            JsonObject root = parsed.getAsJsonObject();
+            return validateSchema(root) ? root : null;
         } catch (Exception e) {
             FileLog.e(e);
             return null;
         }
     }
 
+    /** Сводка по категориям и количеству валидных ключей в импортируемом бэкапе. */
+    public static Map<Category, Integer> summarizeBackup(JsonObject root) {
+        Map<Category, Integer> summary = new EnumMap<>(Category.class);
+        if (!validateSchema(root)) {
+            return summary;
+        }
+        for (Entry entry : entries()) {
+            if (isSensitiveKey(entry.key)) {
+                continue;
+            }
+            JsonElement value = valueOf(root, entry);
+            if (isSafeToImport(entry, value)) {
+                summary.put(entry.category, summary.getOrDefault(entry.category, 0) + 1);
+            }
+        }
+        return summary;
+    }
+
     /** Сколько настроек в файле мы понимаем — заодно проверка, что файл вообще наш. */
     public static int countKnownKeys(JsonObject root) {
         int count = 0;
-        for (Entry entry : entries()) {
-            JsonElement value = valueOf(root, entry);
-            if (value != null && isExpected(entry, value)) {
-                count++;
-            }
+        for (Integer value : summarizeBackup(root).values()) {
+            count += value;
         }
         return count;
     }
 
-    /** Применяет всё, что прошло проверку. Возвращает число применённых настроек. */
+    /** Применяет все категории, прошедшие проверку. Возвращает число применённых настроек. */
     public static int applyBackup(JsonObject root) {
+        return applyBackup(root, EnumSet.allOf(Category.class));
+    }
+
+    /** Применяет только выбранные категории, прошедшие проверку. */
+    public static int applyBackup(JsonObject root, Set<Category> categories) {
+        if (!validateSchema(root) || categories == null || categories.isEmpty()) {
+            return 0;
+        }
         ensureConfigsLoaded();
         int applied = 0;
         for (Entry entry : entries()) {
+            if (!categories.contains(entry.category) || isSensitiveKey(entry.key)) {
+                continue;
+            }
             JsonElement value = valueOf(root, entry);
-            if (value == null || !isExpected(entry, value)) {
+            if (!isSafeToImport(entry, value)) {
                 continue;
             }
             try {
@@ -190,21 +298,58 @@ public final class EtgBackup {
         return applied;
     }
 
-    // ---- Чтение файла ----
+    // ---- Чтение и валидация схемы ----
 
     private static String readAndDecrypt(File file) throws Exception {
-        if (file.length() > MAX_BACKUP_BYTES) {
+        if (file == null || !file.isFile() || !file.canRead()) {
             return null;
         }
-        StringBuilder builder = new StringBuilder();
-        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                builder.append(line);
+        long length = file.length();
+        if (length <= 0 || length > MAX_BACKUP_BYTES) {
+            return null;
+        }
+        StringBuilder builder = new StringBuilder((int) Math.min(length, 65536));
+        try (BufferedReader reader = new BufferedReader(
+                new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
+            char[] buf = new char[4096];
+            int total = 0;
+            int read;
+            while ((read = reader.read(buf)) != -1) {
+                total += read;
+                if (total > MAX_DECODED_CHARS) {
+                    return null;
+                }
+                builder.append(buf, 0, read);
             }
         }
         String content = builder.toString();
-        return InvisibleEncryptor.isEncrypted(content) ? InvisibleEncryptor.decode(content) : content;
+        if (InvisibleEncryptor.isEncrypted(content)) {
+            String decoded = InvisibleEncryptor.decode(content);
+            if (TextUtils.isEmpty(decoded) || decoded.equals(content) || decoded.length() > MAX_DECODED_CHARS) {
+                return null;
+            }
+            return decoded;
+        }
+        return content;
+    }
+
+    private static boolean validateSchema(JsonObject root) {
+        if (root == null || root.size() == 0 || root.size() > 32) {
+            return false;
+        }
+        int totalKeys = 0;
+        for (Map.Entry<String, JsonElement> sectionEntry : root.entrySet()) {
+            JsonElement sectionValue = sectionEntry.getValue();
+            if (sectionValue == null || !sectionValue.isJsonObject()) {
+                return false;
+            }
+            JsonObject sectionObj = sectionValue.getAsJsonObject();
+            totalKeys += sectionObj.size();
+            if (totalKeys > MAX_TOTAL_KEYS) {
+                return false;
+            }
+        }
+        return totalKeys > 0;
     }
 
     private static JsonElement valueOf(JsonObject root, Entry entry) {
@@ -234,7 +379,40 @@ public final class EtgBackup {
         return null;
     }
 
-    // ---- Проверка значений ----
+    // ---- Проверка значений и защита от утечки персональных данных ----
+
+    private static boolean isSensitiveKey(String key) {
+        return TextUtils.isEmpty(key) || SENSITIVE_KEY_PATTERN.matcher(key).find();
+    }
+
+    private static boolean isSensitiveValue(String value) {
+        if (TextUtils.isEmpty(value)) {
+            return false;
+        }
+        return PATH_VALUE_PATTERN.matcher(value).find()
+                || PHONE_VALUE_PATTERN.matcher(value.trim()).matches()
+                || HANDLE_OR_LINK_PATTERN.matcher(value).find()
+                || SECRET_VALUE_PATTERN.matcher(value).find();
+    }
+
+    private static boolean isSafeToExport(Entry entry, JsonElement element) {
+        return isSafeValue(entry, element);
+    }
+
+    private static boolean isSafeToImport(Entry entry, JsonElement element) {
+        return isSafeValue(entry, element);
+    }
+
+    private static boolean isSafeValue(Entry entry, JsonElement element) {
+        if (entry == null || element == null || !isExpected(entry, element)) {
+            return false;
+        }
+        if (entry.kind == KIND_STRING) {
+            String str = element.getAsString();
+            return !isSensitiveValue(str);
+        }
+        return true;
+    }
 
     private static boolean isExpected(Entry entry, JsonElement element) {
         if (element == null || !element.isJsonPrimitive()) {
@@ -261,7 +439,7 @@ public final class EtgBackup {
                     return false;
                 }
                 String value = primitive.getAsString();
-                if (value.length() > 1048576) {
+                if (value.length() > MAX_STRING_LEN) {
                     return false;
                 }
                 return entry.stringCheck == null ? !TextUtils.isEmpty(value) : entry.stringCheck.test(value);
@@ -290,6 +468,7 @@ public final class EtgBackup {
             AppearanceConfig.init();
             ChatsConfig.init();
             GeneralConfig.init();
+            GlyphConfig.init();
             IconPacksConfig.init();
             UtilsConfig.init();
             PillStackConfig.init();
@@ -315,146 +494,144 @@ public final class EtgBackup {
         }
         ArrayList<Entry> list = new ArrayList<>();
 
-        bool(list, "disableNumberRounding", NekoConfig.disableNumberRounding);
-        bool(list, "formatTimeWithSeconds", NekoConfig.showSeconds);
-        bool(list, "relativeLastSeen", OpenExteraConfig.relativeLastSeen);
-        bool(list, "filterZalgo", NaConfig.INSTANCE.getZalgoFilter());
-        bool(list, "uploadSpeedBoost", NekoConfig.uploadBoost);
-        bool(list, "hidePhoneNumber", NekoConfig.hidePhone);
-        bool(list, "hideArchiveFolder", NaConfig.INSTANCE.getHideArchive());
-        bool(list, "archiveOnPull", NekoConfig.openArchiveOnPull);
-        bool(list, "disableUnarchiveSwipe", NaConfig.INSTANCE.getDoNotUnarchiveBySwipe());
-        integer(list, "doNotUseProxy", OpenExteraConfig.proxyDisableConditions, 0, 7);
-        bool(list, "singleCornerRadius", AppearanceConfig.singleCornerRadius);
-        bool(list, "hideActionBarStatus", AppearanceConfig.hideActionBarStatus);
-        bool(list, "centerTitle", NaConfig.INSTANCE.getCenterActionBarTitle());
-        bool(list, "hideStories", NaConfig.INSTANCE.getHideStoriesFromHeader());
-        bool(list, "hideFloatingButton", NaConfig.INSTANCE.getDisableDialogsFloatingButton());
-        bool(list, "hideDialogsSearchBar", NaConfig.INSTANCE.getHideDialogsSearchField());
-        bool(list, "senderMiniAvatars", AppearanceConfig.senderMiniAvatars);
-        bool(list, "hideAllChats", NekoConfig.hideAllTab);
-        bool(list, "squareFab", AppearanceConfig.squareFab);
-        bool(list, "sectionsSeparatedHeaders", AppearanceConfig.separateHeaders);
-        bool(list, "newLoadingStyle", AppearanceConfig.newLoadingStyle);
-        bool(list, "newChatHeaderStyle", AppearanceConfig.newChatHeaderStyle);
-        bool(list, "newNavigationBarStyle", AppearanceConfig.newNavigationBarStyle);
-        bool(list, "iosNavigationBarStyle", AppearanceConfig.iosNavigationBarStyle);
-        bool(list, "iosFirstFolderOnTabTap", AppearanceConfig.iosFirstFolderOnTabTap);
-        bool(list, "useSystemFonts", NekoConfig.typeface);
-        bool(list, "ndotFontHeaders", AppearanceConfig.ndotFontHeaders);
-        bool(list, "gooeyAvatarAnimation", AppearanceConfig.gooeyAvatarAnimation);
-        bool(list, "customThemes", AppearanceConfig.customThemes);
-        bool(list, "glassMessageMenu", AppearanceConfig.glassMessageMenu);
-        bool(list, "navigationDrawer", AppearanceConfig.navigationDrawer);
-        bool(list, "immersiveDrawerAnimation", AppearanceConfig.immersiveDrawerAnimation);
-        bool(list, "showFeedTab", AppearanceConfig.showFeedTab);
-        bool(list, "hideStickerTime", NekoConfig.hideTimeForSticker);
-        bool(list, "replyColors", ChatsConfig.replyColors);
-        bool(list, "replyEmoji", ChatsConfig.replyEmoji);
-        bool(list, "replyBackground", ChatsConfig.replyBackground);
-        bool(list, "hideReactionsInPrivateChats", ChatsConfig.hideReactionsInPrivate);
-        bool(list, "hideReactionsInChannels", ChatsConfig.hideReactionsInChannels);
-        bool(list, "hideReactionsInGroups", ChatsConfig.hideReactionsInGroups);
-        bool(list, "disableGreetingSticker", NekoConfig.dontSendGreetingSticker);
-        bool(list, "hideKeyboardOnScroll", NekoConfig.hideKeyboardOnChatScroll);
-        bool(list, "addCommaAfterMention", OpenExteraConfig.addCommaAfterMention);
-        bool(list, "inlineMathResult", ChatsConfig.inlineMathResult);
-        bool(list, "hideSendAsPeer", NekoConfig.hideSendAsChannel);
-        bool(list, "removeMessageTail", ChatsConfig.removeMessageTail);
-        bool(list, "replaceEditedWithIcon", NaConfig.INSTANCE.getUseEditedIcon());
-        bool(list, "showOnlineStatus", NaConfig.INSTANCE.getShowOnlineStatus());
-        bool(list, "hideShareButton", NaConfig.INSTANCE.getHideShareButtonInChannel());
-        bool(list, "wideChannelPosts", ChatsConfig.wideChannelPosts);
-        bool(list, "wideFeedPosts", ChatsConfig.wideFeedPosts);
-        bool(list, "showResultsBeforeVoting", ChatsConfig.showResultsBeforeVoting);
-        bool(list, "showCopyPhotoButton", NaConfig.INSTANCE.getShowCopyPhoto());
-        bool(list, "showSaveMessageButton", NekoConfig.showAddToSavedMessages);
-        bool(list, "showRepeatMessageButton", NekoConfig.showRepeat);
-        bool(list, "showClearButton", NekoConfig.showDeleteDownloadedFile);
-        bool(list, "showHistoryButton", NekoConfig.showViewHistory);
-        bool(list, "showReportButton", NekoConfig.showReport);
-        bool(list, "showDetailsButton", NekoConfig.showMessageDetails);
-        bool(list, "groupMessageMenu", NaConfig.INSTANCE.getGroupedMessageMenu());
-        bool(list, "extendedFramesPerSecond", ChatsConfig.extendedFramesPerSecond);
-        bool(list, "cameraStabilization", ChatsConfig.cameraStabilization);
-        bool(list, "cameraMirrorMode", ChatsConfig.cameraMirrorMode);
-        bool(list, "rememberLastUsedCamera", ChatsConfig.rememberLastUsedCamera);
-        bool(list, "startWithWideAngleCamera", ChatsConfig.startWithWideAngleCamera);
-        bool(list, "staticZoom", ChatsConfig.staticZoom);
-        bool(list, "alwaysSendInHD", ChatsConfig.alwaysSendInHD);
-        bool(list, "hideCameraTile", ChatsConfig.hideCameraTile);
-        bool(list, "preferOriginalQuality", ChatsConfig.preferOriginalQuality);
-        bool(list, "swipeToPip", ChatsConfig.swipeToPip);
-        bool(list, "unmuteWithVolumeButtons", ChatsConfig.unmuteWithVolumeButtons);
-        bool(list, "pauseOnMinimizeVideo", NekoConfig.autoPauseVideo);
-        bool(list, "pauseOnMinimizeVoice", ChatsConfig.pauseOnMinimizeVoice);
-        bool(list, "pauseOnMinimizeRound", ChatsConfig.pauseOnMinimizeRound);
-        bool(list, "useSystemIconShape", IconPacksConfig.useSystemIconShape);
-        bool(list, "infiniteScrolling", PillStackConfig.infiniteScrolling);
+        bool(list, Category.GENERAL, "disableNumberRounding", NekoConfig.disableNumberRounding);
+        bool(list, Category.GENERAL, "formatTimeWithSeconds", NekoConfig.showSeconds);
+        bool(list, Category.GENERAL, "relativeLastSeen", OpenExteraConfig.relativeLastSeen);
+        bool(list, Category.GENERAL, "filterZalgo", NaConfig.INSTANCE.getZalgoFilter());
+        bool(list, Category.GENERAL, "uploadSpeedBoost", NekoConfig.uploadBoost);
+        bool(list, Category.GENERAL, "hidePhoneNumber", NekoConfig.hidePhone);
+        bool(list, Category.GENERAL, "hideArchiveFolder", NaConfig.INSTANCE.getHideArchive());
+        bool(list, Category.GENERAL, "archiveOnPull", NekoConfig.openArchiveOnPull);
+        bool(list, Category.GENERAL, "disableUnarchiveSwipe", NaConfig.INSTANCE.getDoNotUnarchiveBySwipe());
+        integer(list, Category.GENERAL, "doNotUseProxy", OpenExteraConfig.proxyDisableConditions, 0, 7);
+        bool(list, Category.APPEARANCE, "singleCornerRadius", AppearanceConfig.singleCornerRadius);
+        bool(list, Category.APPEARANCE, "hideActionBarStatus", AppearanceConfig.hideActionBarStatus);
+        bool(list, Category.APPEARANCE, "centerTitle", NaConfig.INSTANCE.getCenterActionBarTitle());
+        bool(list, Category.APPEARANCE, "hideStories", NaConfig.INSTANCE.getHideStoriesFromHeader());
+        bool(list, Category.APPEARANCE, "hideFloatingButton", NaConfig.INSTANCE.getDisableDialogsFloatingButton());
+        bool(list, Category.APPEARANCE, "hideDialogsSearchBar", NaConfig.INSTANCE.getHideDialogsSearchField());
+        bool(list, Category.APPEARANCE, "senderMiniAvatars", AppearanceConfig.senderMiniAvatars);
+        bool(list, Category.APPEARANCE, "hideAllChats", NekoConfig.hideAllTab);
+        bool(list, Category.APPEARANCE, "squareFab", AppearanceConfig.squareFab);
+        bool(list, Category.APPEARANCE, "sectionsSeparatedHeaders", AppearanceConfig.separateHeaders);
+        bool(list, Category.APPEARANCE, "newLoadingStyle", AppearanceConfig.newLoadingStyle);
+        bool(list, Category.APPEARANCE, "newChatHeaderStyle", AppearanceConfig.newChatHeaderStyle);
+        bool(list, Category.APPEARANCE, "newNavigationBarStyle", AppearanceConfig.newNavigationBarStyle);
+        bool(list, Category.APPEARANCE, "iosNavigationBarStyle", AppearanceConfig.iosNavigationBarStyle);
+        bool(list, Category.APPEARANCE, "iosFirstFolderOnTabTap", AppearanceConfig.iosFirstFolderOnTabTap);
+        bool(list, Category.APPEARANCE, "useSystemFonts", NekoConfig.typeface);
+        bool(list, Category.APPEARANCE, "ndotFontHeaders", AppearanceConfig.ndotFontHeaders);
+        bool(list, Category.APPEARANCE, "gooeyAvatarAnimation", AppearanceConfig.gooeyAvatarAnimation);
+        bool(list, Category.APPEARANCE, "customThemes", AppearanceConfig.customThemes);
+        bool(list, Category.APPEARANCE, "glassMessageMenu", AppearanceConfig.glassMessageMenu);
+        bool(list, Category.APPEARANCE, "navigationDrawer", AppearanceConfig.navigationDrawer);
+        bool(list, Category.APPEARANCE, "immersiveDrawerAnimation", AppearanceConfig.immersiveDrawerAnimation);
+        bool(list, Category.APPEARANCE, "showFeedTab", AppearanceConfig.showFeedTab);
+        bool(list, Category.CHATS, "hideStickerTime", NekoConfig.hideTimeForSticker);
+        bool(list, Category.CHATS, "replyColors", ChatsConfig.replyColors);
+        bool(list, Category.CHATS, "replyEmoji", ChatsConfig.replyEmoji);
+        bool(list, Category.CHATS, "replyBackground", ChatsConfig.replyBackground);
+        bool(list, Category.CHATS, "hideReactionsInPrivateChats", ChatsConfig.hideReactionsInPrivate);
+        bool(list, Category.CHATS, "hideReactionsInChannels", ChatsConfig.hideReactionsInChannels);
+        bool(list, Category.CHATS, "hideReactionsInGroups", ChatsConfig.hideReactionsInGroups);
+        bool(list, Category.CHATS, "disableGreetingSticker", NekoConfig.dontSendGreetingSticker);
+        bool(list, Category.CHATS, "hideKeyboardOnScroll", NekoConfig.hideKeyboardOnChatScroll);
+        bool(list, Category.CHATS, "addCommaAfterMention", OpenExteraConfig.addCommaAfterMention);
+        bool(list, Category.CHATS, "inlineMathResult", ChatsConfig.inlineMathResult);
+        bool(list, Category.CHATS, "hideSendAsPeer", NekoConfig.hideSendAsChannel);
+        bool(list, Category.CHATS, "removeMessageTail", ChatsConfig.removeMessageTail);
+        bool(list, Category.CHATS, "replaceEditedWithIcon", NaConfig.INSTANCE.getUseEditedIcon());
+        bool(list, Category.CHATS, "showOnlineStatus", NaConfig.INSTANCE.getShowOnlineStatus());
+        bool(list, Category.CHATS, "hideShareButton", NaConfig.INSTANCE.getHideShareButtonInChannel());
+        bool(list, Category.CHATS, "wideChannelPosts", ChatsConfig.wideChannelPosts);
+        bool(list, Category.CHATS, "wideFeedPosts", ChatsConfig.wideFeedPosts);
+        bool(list, Category.CHATS, "showResultsBeforeVoting", ChatsConfig.showResultsBeforeVoting);
+        bool(list, Category.CHATS, "showCopyPhotoButton", NaConfig.INSTANCE.getShowCopyPhoto());
+        bool(list, Category.CHATS, "showSaveMessageButton", NekoConfig.showAddToSavedMessages);
+        bool(list, Category.CHATS, "showRepeatMessageButton", NekoConfig.showRepeat);
+        bool(list, Category.CHATS, "showClearButton", NekoConfig.showDeleteDownloadedFile);
+        bool(list, Category.CHATS, "showHistoryButton", NekoConfig.showViewHistory);
+        bool(list, Category.CHATS, "showReportButton", NekoConfig.showReport);
+        bool(list, Category.CHATS, "showDetailsButton", NekoConfig.showMessageDetails);
+        bool(list, Category.CHATS, "groupMessageMenu", NaConfig.INSTANCE.getGroupedMessageMenu());
+        bool(list, Category.CHATS, "extendedFramesPerSecond", ChatsConfig.extendedFramesPerSecond);
+        bool(list, Category.CHATS, "cameraStabilization", ChatsConfig.cameraStabilization);
+        bool(list, Category.CHATS, "cameraMirrorMode", ChatsConfig.cameraMirrorMode);
+        bool(list, Category.CHATS, "rememberLastUsedCamera", ChatsConfig.rememberLastUsedCamera);
+        bool(list, Category.CHATS, "startWithWideAngleCamera", ChatsConfig.startWithWideAngleCamera);
+        bool(list, Category.CHATS, "staticZoom", ChatsConfig.staticZoom);
+        bool(list, Category.CHATS, "alwaysSendInHD", ChatsConfig.alwaysSendInHD);
+        bool(list, Category.CHATS, "hideCameraTile", ChatsConfig.hideCameraTile);
+        bool(list, Category.CHATS, "preferOriginalQuality", ChatsConfig.preferOriginalQuality);
+        bool(list, Category.CHATS, "swipeToPip", ChatsConfig.swipeToPip);
+        bool(list, Category.CHATS, "unmuteWithVolumeButtons", ChatsConfig.unmuteWithVolumeButtons);
+        bool(list, Category.CHATS, "pauseOnMinimizeVideo", NekoConfig.autoPauseVideo);
+        bool(list, Category.CHATS, "pauseOnMinimizeVoice", ChatsConfig.pauseOnMinimizeVoice);
+        bool(list, Category.CHATS, "pauseOnMinimizeRound", ChatsConfig.pauseOnMinimizeRound);
+        bool(list, Category.APPEARANCE, "useSystemIconShape", IconPacksConfig.useSystemIconShape);
+        bool(list, Category.GENERAL, "infiniteScrolling", PillStackConfig.infiniteScrolling);
 
-        bool(list, "useGoogleCrashlytics", GeneralConfig.crashReports);
+        bool(list, Category.GENERAL, "useGoogleCrashlytics", GeneralConfig.crashReports);
 
         // Инверсия: у exteraGram тумблер «включено», у NagramX — «выключено».
-        boolInverted(list, "inAppVibration", NekoConfig.disableVibration);
+        boolInverted(list, Category.GENERAL, "inAppVibration", NekoConfig.disableVibration);
 
-        list.add(new Entry(SECTION_EXTERA, "tabCounter", KIND_BOOL, 0, 0, null,
+        list.add(new Entry(Category.APPEARANCE, SECTION_EXTERA, "tabCounter", KIND_BOOL, 0, 0, null,
                 () -> new JsonPrimitive(NaConfig.INSTANCE.getIgnoreUnreadCount().Int()
                         != NekoConfig.DIALOG_FILTER_EXCLUDE_ALL),
                 value -> NaConfig.INSTANCE.getIgnoreUnreadCount().setConfigInt(value.getAsBoolean()
                         ? NekoConfig.DIALOG_FILTER_EXCLUDE_NONE
                         : NekoConfig.DIALOG_FILTER_EXCLUDE_ALL)));
 
-        integer(list, "titleText", AppearanceConfig.titleText, 0, 3);
-        integer(list, "downloadSpeedBoost", GeneralConfig.downloadSpeedBoost, 0, 2);
-        integer(list, "tabletMode", NekoConfig.tabletMode, 0, 2);
-        integer(list, "glassOutlineStyle", AppearanceConfig.glassOutlineStyle, 0, 2);
-        bool(list, "glassMessages", AppearanceConfig.glassMessages);
-        integer(list, "glassMessagesOpacity", AppearanceConfig.glassMessagesOpacity, AppearanceConfig.GLASS_MESSAGES_OPACITY_MIN, AppearanceConfig.GLASS_MESSAGES_OPACITY_MAX);
-        integer(list, "glassMessagesRefraction", AppearanceConfig.glassMessagesRefraction, AppearanceConfig.GLASS_MESSAGES_REFRACTION_MIN, AppearanceConfig.GLASS_MESSAGES_REFRACTION_MAX);
-        bool(list, "chat3dScroll", AppearanceConfig.chat3dScroll);
-        integer(list, "chat3dScrollAngle", AppearanceConfig.chat3dScrollAngle, AppearanceConfig.CHAT_3D_SCROLL_ANGLE_MIN, AppearanceConfig.CHAT_3D_SCROLL_ANGLE_MAX);
-        integer(list, "chat3dScrollSize", AppearanceConfig.chat3dScrollSize, AppearanceConfig.CHAT_3D_SCROLL_SIZE_MIN, AppearanceConfig.CHAT_3D_SCROLL_SIZE_MAX);
-        integer(list, "chat3dScrollIntensity", AppearanceConfig.chat3dScrollIntensity, 0, 2);
-        integer(list, "stickerShape", ChatsConfig.stickerShape, 0, 2);
-        integer(list, "doubleTapSeekDuration", ChatsConfig.doubleTapSeekDuration, 0, 3);
-        integer(list, "cameraType", ChatsConfig.cameraType, 0, 2);
-        integer(list, "videoMessagesCamera", NaConfig.INSTANCE.getCameraInVideoMessages(), 0, 2);
+        integer(list, Category.APPEARANCE, "titleText", AppearanceConfig.titleText, 0, 3);
+        integer(list, Category.GENERAL, "downloadSpeedBoost", GeneralConfig.downloadSpeedBoost, 0, 2);
+        integer(list, Category.GENERAL, "tabletMode", NekoConfig.tabletMode, 0, 2);
+        integer(list, Category.APPEARANCE, "glassOutlineStyle", AppearanceConfig.glassOutlineStyle, 0, 2);
+        bool(list, Category.APPEARANCE, "glassMessages", AppearanceConfig.glassMessages);
+        integer(list, Category.APPEARANCE, "glassMessagesOpacity", AppearanceConfig.glassMessagesOpacity, AppearanceConfig.GLASS_MESSAGES_OPACITY_MIN, AppearanceConfig.GLASS_MESSAGES_OPACITY_MAX);
+        integer(list, Category.APPEARANCE, "glassMessagesRefraction", AppearanceConfig.glassMessagesRefraction, AppearanceConfig.GLASS_MESSAGES_REFRACTION_MIN, AppearanceConfig.GLASS_MESSAGES_REFRACTION_MAX);
+        bool(list, Category.APPEARANCE, "chat3dScroll", AppearanceConfig.chat3dScroll);
+        integer(list, Category.APPEARANCE, "chat3dScrollAngle", AppearanceConfig.chat3dScrollAngle, AppearanceConfig.CHAT_3D_SCROLL_ANGLE_MIN, AppearanceConfig.CHAT_3D_SCROLL_ANGLE_MAX);
+        integer(list, Category.APPEARANCE, "chat3dScrollSize", AppearanceConfig.chat3dScrollSize, AppearanceConfig.CHAT_3D_SCROLL_SIZE_MIN, AppearanceConfig.CHAT_3D_SCROLL_SIZE_MAX);
+        integer(list, Category.APPEARANCE, "chat3dScrollIntensity", AppearanceConfig.chat3dScrollIntensity, 0, 2);
+        integer(list, Category.CHATS, "stickerShape", ChatsConfig.stickerShape, 0, 2);
+        integer(list, Category.CHATS, "doubleTapSeekDuration", ChatsConfig.doubleTapSeekDuration, 0, 3);
+        integer(list, Category.CHATS, "cameraType", ChatsConfig.cameraType, 0, 2);
+        integer(list, Category.CHATS, "videoMessagesCamera", NaConfig.INSTANCE.getCameraInVideoMessages(), 0, 2);
 
         // Провайдеры перевода нумерованы по-разному: 0/1/2/3 у exteraGram против 8/1/3/7 у NagramX.
-        remap(list, "translationProvider", NekoConfig.translationProvider, 0, 3,
+        remap(list, Category.GENERAL, "translationProvider", NekoConfig.translationProvider, 0, 3,
                 new int[]{8, 1, 3, 7}, new int[][]{{8, 0}, {1, 1}, {3, 2}, {7, 3}});
         // Вкладки: exteraGram 0 иконки+текст, 1 текст, 2 иконки; NagramX 0 текст, 1 иконки, 2 микс.
-        remap(list, "tabIcons", NekoConfig.tabsTitleType, 0, 2,
+        remap(list, Category.APPEARANCE, "tabIcons", NekoConfig.tabsTitleType, 0, 2,
                 new int[]{2, 0, 1}, new int[][]{{0, 1}, {1, 2}, {2, 0}});
         // Действия по двойному тапу: наборы не совпадают, переносим только общие.
-        remap(list, "doubleTapAction", NaConfig.INSTANCE.getDoubleTapAction(), 0, 8,
+        remap(list, Category.CHATS, "doubleTapAction", NaConfig.INSTANCE.getDoubleTapAction(), 0, 8,
                 new int[]{0, 2, 4, -1, -1, 5, 6, 10, 3},
                 new int[][]{{0, 0}, {1, 1}, {2, 1}, {3, 8}, {4, 2}, {5, 5}, {6, 6}, {10, 7}});
-        remap(list, "doubleTapActionOutOwner", NaConfig.INSTANCE.getDoubleTapActionOut(), 0, 9,
+        remap(list, Category.CHATS, "doubleTapActionOutOwner", NaConfig.INSTANCE.getDoubleTapActionOut(), 0, 9,
                 new int[]{0, 2, 4, -1, -1, 8, 5, 6, 10, 3},
                 new int[][]{{0, 0}, {1, 1}, {2, 1}, {3, 9}, {4, 2}, {5, 6}, {6, 7}, {8, 5}, {10, 8}});
 
-        floatToInt(list, "avatarCorners", AppearanceConfig.avatarCorners, 0, 28, 1f);
-        floatToInt(list, "sectionRadius", AppearanceConfig.sectionRadius, 0, 28, 1f);
-        floatToInt(list, "predictiveBackIntensity", UtilsConfig.predictiveBackIntensity, 0, 5, 100f);
-        floatToInt(list, "flashWarmth", ChatsConfig.flashWarmth, 0, 1, 100f);
-        floatToInt(list, "flashIntensity", ChatsConfig.flashIntensity, 0, 1, 100f);
+        floatToInt(list, Category.APPEARANCE, "avatarCorners", AppearanceConfig.avatarCorners, 0, 28, 1f);
+        floatToInt(list, Category.APPEARANCE, "sectionRadius", AppearanceConfig.sectionRadius, 0, 28, 1f);
+        floatToInt(list, Category.APPEARANCE, "predictiveBackIntensity", UtilsConfig.predictiveBackIntensity, 0, 5, 100f);
+        floatToInt(list, Category.CHATS, "flashWarmth", ChatsConfig.flashWarmth, 0, 1, 100f);
+        floatToInt(list, Category.CHATS, "flashIntensity", ChatsConfig.flashIntensity, 0, 1, 100f);
 
-        decimal(list, "stickerSize", NekoConfig.stickerSize, 4, 20);
+        decimal(list, Category.CHATS, "stickerSize", NekoConfig.stickerSize, 4, 20);
 
-        text(list, SECTION_EXTERA, "customSavePath", NekoConfig.customSavePath,
-                value -> value.matches("^(?!\\.{1,2}$)[A-Za-z0-9._ -]{1,255}$"));
-        text(list, SECTION_EXTERA, "gramTargetCurrency", PillStackConfig.gramTargetCurrency, EtgBackup::isCurrency);
-        text(list, SECTION_EXTERA, "btcTargetCurrency", PillStackConfig.btcTargetCurrency, EtgBackup::isCurrency);
-        text(list, SECTION_EXTERA, "usdTargetCurrency", PillStackConfig.usdTargetCurrency, EtgBackup::isCurrency);
-        text(list, SECTION_EXTERA, "ethTargetCurrency", PillStackConfig.ethTargetCurrency, EtgBackup::isCurrency);
-        text(list, SECTION_EXTERA, "eurTargetCurrency", PillStackConfig.eurTargetCurrency, EtgBackup::isCurrency);
-        text(list, SECTION_EXTERA, "goldTargetCurrency", PillStackConfig.goldTargetCurrency, EtgBackup::isCurrency);
-        text(list, SECTION_PILLS, "activePills", PillStackConfig.activePillsRaw, EtgBackup::isPillsLayout);
-        text(list, SECTION_PILLS, "hiddenPills", PillStackConfig.hiddenPillsRaw, EtgBackup::isPillsLayout);
+        text(list, Category.GENERAL, SECTION_EXTERA, "gramTargetCurrency", PillStackConfig.gramTargetCurrency, EtgBackup::isCurrency);
+        text(list, Category.GENERAL, SECTION_EXTERA, "btcTargetCurrency", PillStackConfig.btcTargetCurrency, EtgBackup::isCurrency);
+        text(list, Category.GENERAL, SECTION_EXTERA, "usdTargetCurrency", PillStackConfig.usdTargetCurrency, EtgBackup::isCurrency);
+        text(list, Category.GENERAL, SECTION_EXTERA, "ethTargetCurrency", PillStackConfig.ethTargetCurrency, EtgBackup::isCurrency);
+        text(list, Category.GENERAL, SECTION_EXTERA, "eurTargetCurrency", PillStackConfig.eurTargetCurrency, EtgBackup::isCurrency);
+        text(list, Category.GENERAL, SECTION_EXTERA, "goldTargetCurrency", PillStackConfig.goldTargetCurrency, EtgBackup::isCurrency);
+        text(list, Category.GENERAL, SECTION_PILLS, "activePills", PillStackConfig.activePillsRaw, EtgBackup::isPillsLayout);
+        text(list, Category.GENERAL, SECTION_PILLS, "hiddenPills", PillStackConfig.hiddenPillsRaw, EtgBackup::isPillsLayout);
 
         // «app» у exteraGram и «» у NagramX означают одно и то же — язык приложения.
-        list.add(new Entry(SECTION_EXTERA, "targetLang", KIND_STRING, 0, 0,
+        list.add(new Entry(Category.GENERAL, SECTION_EXTERA, "targetLang", KIND_STRING, 0, 0,
                 value -> value.equalsIgnoreCase("app") || value.matches("^[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*$"),
                 () -> {
                     String value = NekoConfig.translateToLang.String();
@@ -467,6 +644,8 @@ public final class EtgBackup {
 
         addMainMenuEntries(list);
         addCompositeEntries(list);
+        addPlayerEntries(list);
+        addGlyphEntries(list);
         addPluginEntries(list);
         addMainConfigEntries(list);
 
@@ -476,25 +655,25 @@ public final class EtgBackup {
 
     private static void addCompositeEntries(List<Entry> list) {
         // showIdAndDc: 0 скрыть, 1 Telegram API, 2 Bot API. У нас только тумблер.
-        list.add(new Entry(SECTION_EXTERA, "showIdAndDc", KIND_INT, 0, 2, null,
+        list.add(new Entry(Category.APPEARANCE, SECTION_EXTERA, "showIdAndDc", KIND_INT, 0, 2, null,
                 () -> new JsonPrimitive(NaConfig.INSTANCE.getIdDcType().Int()),
                 value -> NaConfig.INSTANCE.getIdDcType().setConfigInt(value.getAsInt())));
 
         // springAnimations у нас стало стилем анимации «назад»: 1 — пружина.
-        list.add(new Entry(SECTION_EXTERA, "springAnimations", KIND_BOOL, 0, 0, null,
+        list.add(new Entry(Category.APPEARANCE, SECTION_EXTERA, "springAnimations", KIND_BOOL, 0, 0, null,
                 () -> new JsonPrimitive(NaConfig.INSTANCE.getBackAnimationStyle().Int() == 1),
                 value -> NaConfig.INSTANCE.getBackAnimationStyle().setConfigInt(value.getAsBoolean() ? 1 : 0)));
 
         // Стили MD3 у NagramX трёхпозиционные: 0 стандарт, 1 modern, 2 MD3.
-        list.add(new Entry(SECTION_EXTERA, "newSliderStyle", KIND_BOOL, 0, 0, null,
+        list.add(new Entry(Category.APPEARANCE, SECTION_EXTERA, "newSliderStyle", KIND_BOOL, 0, 0, null,
                 () -> new JsonPrimitive(NaConfig.INSTANCE.getSliderStyle().Int() == 2),
                 value -> NaConfig.INSTANCE.getSliderStyle().setConfigInt(value.getAsBoolean() ? 2 : 0)));
-        list.add(new Entry(SECTION_EXTERA, "newSwitchStyle", KIND_BOOL, 0, 0, null,
+        list.add(new Entry(Category.APPEARANCE, SECTION_EXTERA, "newSwitchStyle", KIND_BOOL, 0, 0, null,
                 () -> new JsonPrimitive(NaConfig.INSTANCE.getSwitchStyle().Int() >= 2),
                 value -> NaConfig.INSTANCE.getSwitchStyle().setConfigInt(value.getAsBoolean() ? 3 : 0)));
 
         // Разделители: 0 скрыт, 1 линия, 2 сегменты. Ноль дублируется в рабочий ключ NagramX.
-        list.add(new Entry(SECTION_EXTERA, "dividerStyle", KIND_INT, 0, 2, null,
+        list.add(new Entry(Category.APPEARANCE, SECTION_EXTERA, "dividerStyle", KIND_INT, 0, 2, null,
                 () -> new JsonPrimitive(AppearanceConfig.dividerStyle.Int()),
                 value -> {
                     int style = value.getAsInt();
@@ -503,7 +682,7 @@ public final class EtgBackup {
                 }));
 
         // Кнопка внизу канала: 0 скрыть, 1 «Без звука», 2 «Обсудить».
-        list.add(new Entry(SECTION_EXTERA, "bottomButton", KIND_INT, 0, 2, null,
+        list.add(new Entry(Category.CHATS, SECTION_EXTERA, "bottomButton", KIND_INT, 0, 2, null,
                 () -> new JsonPrimitive(ChatsConfig.bottomButton.Int()),
                 value -> {
                     int index = value.getAsInt();
@@ -513,19 +692,19 @@ public final class EtgBackup {
                 }));
 
         // Нижняя панель: 0 обычная, 1 скрыта, 2 плавающая. Плавающей у нас нет — она обычная.
-        list.add(new Entry(SECTION_EXTERA, "bottomNavigationBarMode", KIND_INT, 0, 2, null,
+        list.add(new Entry(Category.APPEARANCE, SECTION_EXTERA, "bottomNavigationBarMode", KIND_INT, 0, 2, null,
                 () -> new JsonPrimitive(NaConfig.INSTANCE.getHideBottomNavigationBar().Bool() ? 1 : 0),
                 value -> NaConfig.INSTANCE.getHideBottomNavigationBar()
                         .setConfigBool(value.getAsInt() == 1)));
 
         // Безлимит недавних стикеров — один тумблер поверх двух ключей NagramX.
-        list.add(new Entry(SECTION_EXTERA, "unlimitedRecentStickers", KIND_BOOL, 0, 0, null,
+        list.add(new Entry(Category.CHATS, SECTION_EXTERA, "unlimitedRecentStickers", KIND_BOOL, 0, 0, null,
                 () -> new JsonPrimitive(NekoConfig.maxRecentStickerCount.Int() > RECENT_STICKERS_DEFAULT),
                 value -> NekoConfig.maxRecentStickerCount.setConfigInt(
                         value.getAsBoolean() ? RECENT_STICKERS_MAX : RECENT_STICKERS_DEFAULT)));
 
         // Быстрые действия администратора — поверх пяти пунктов меню чата и пункта меню сообщения.
-        list.add(new Entry(SECTION_EXTERA, "quickAdminShortcuts", KIND_BOOL, 0, 0, null,
+        list.add(new Entry(Category.CHATS, SECTION_EXTERA, "quickAdminShortcuts", KIND_BOOL, 0, 0, null,
                 () -> {
                     for (ConfigItem item : adminShortcutItems()) {
                         if (item.Bool()) {
@@ -558,21 +737,86 @@ public final class EtgBackup {
      * поэтому обе половины пишутся и читаются согласованно.
      */
     private static void addMainMenuEntries(List<Entry> list) {
-        list.add(new Entry(SECTION_EXTERA, "mainMenuLayout", KIND_STRING, 0, 0,
+        list.add(new Entry(Category.APPEARANCE, SECTION_EXTERA, "mainMenuLayout", KIND_STRING, 0, 0,
                 value -> isIdArray(value, true),
                 () -> new JsonPrimitive(GSON.toJson(MainMenuLayout.getLayout())),
                 value -> MainMenuLayout.save(parseIds(value.getAsString()), MainMenuLayout.getHiddenItems())));
-        list.add(new Entry(SECTION_EXTERA, "mainMenuHiddenItems", KIND_STRING, 0, 0,
+        list.add(new Entry(Category.APPEARANCE, SECTION_EXTERA, "mainMenuHiddenItems", KIND_STRING, 0, 0,
                 value -> isIdArray(value, false),
                 () -> new JsonPrimitive(GSON.toJson(MainMenuLayout.getHiddenItems())),
                 value -> MainMenuLayout.save(MainMenuLayout.getLayout(), parseIds(value.getAsString()))));
     }
 
+    private static void addPlayerEntries(List<Entry> list) {
+        bool(list, Category.PLAYER, "OEAppearanceMd3Player", AppearanceConfig.md3Player);
+        bool(list, Category.PLAYER, "OEAppearanceMd3MiniPlayer", AppearanceConfig.md3MiniPlayer);
+        bool(list, Category.PLAYER, "OEPlayerLrclibAllowed", AppearanceConfig.lrclibAllowed);
+        integer(list, Category.PLAYER, "OEPlayerCoverStyle", AppearanceConfig.playerCoverStyle, 0, 3);
+        integer(list, Category.PLAYER, "OEPlayerCoverSize", AppearanceConfig.playerCoverSize, 60, 100);
+        integer(list, Category.PLAYER, "OEPlayerCoverRadius", AppearanceConfig.playerCoverRadius, 0, 48);
+        bool(list, Category.PLAYER, "OEPlayerDiscSpin", AppearanceConfig.playerDiscSpin);
+        bool(list, Category.PLAYER, "OEPlayerCoverSwipe", AppearanceConfig.playerCoverSwipe);
+        bool(list, Category.PLAYER, "OEPlayerCoverExtend", AppearanceConfig.playerCoverExtend);
+        integer(list, Category.PLAYER, "OEPlayerTitleAlign", AppearanceConfig.playerTitleAlign, 0, 1);
+        integer(list, Category.PLAYER, "OEPlayerTitleSize", AppearanceConfig.playerTitleSize, 0, 2);
+        bool(list, Category.PLAYER, "OEPlayerTitleAbove", AppearanceConfig.playerTitleAbove);
+        text(list, Category.PLAYER, SECTION_EXTERA, "OEPlayerOrder", AppearanceConfig.playerOrder,
+                value -> value.matches("^$|^[0-2](,[0-2]){0,2}$"));
+        bool(list, Category.PLAYER, "OEPlayerShowActions", AppearanceConfig.playerShowActions);
+        bool(list, Category.PLAYER, "OEPlayerShowModes", AppearanceConfig.playerShowModes);
+        bool(list, Category.PLAYER, "OEPlayerShowLike", AppearanceConfig.playerShowLike);
+        bool(list, Category.PLAYER, "OEPlayerShowSource", AppearanceConfig.playerShowSource);
+        bool(list, Category.PLAYER, "OEPlayerWavy", AppearanceConfig.playerWavy);
+        integer(list, Category.PLAYER, "OEPlayerControlsSize", AppearanceConfig.playerControlsSize, 0, 2);
+        integer(list, Category.PLAYER, "OEPlayerActionsStyle", AppearanceConfig.playerActionsStyle, 0, 1);
+        integer(list, Category.PLAYER, "OEPlayerColors", AppearanceConfig.playerColors, 0, 1);
+        integer(list, Category.PLAYER, "OEPlayerBackground", AppearanceConfig.playerBackground, 0, 2);
+        integer(list, Category.PLAYER, "OEAppearancePlayerBackgroundStyle", AppearanceConfig.playerBackgroundStyle, 0, 2);
+        integer(list, Category.PLAYER, "OEAppearancePlayerSeekbarStyle", AppearanceConfig.playerSeekbarStyle, 0, 1);
+        integer(list, Category.PLAYER, "OEPlayerSeekbarIndicator", AppearanceConfig.playerSeekbarIndicator, 0, 2);
+        integer(list, Category.PLAYER, "OEPlayerSeekbarThickness", AppearanceConfig.playerSeekbarThickness, 2, 16);
+        integer(list, Category.PLAYER, "OEPlayerWaveAmplitude", AppearanceConfig.playerWaveAmplitude, 1, 16);
+        integer(list, Category.PLAYER, "OEPlayerWaveSpeed", AppearanceConfig.playerWaveSpeed, 1, 20);
+        integer(list, Category.PLAYER, "OEPlayerMiniCover", AppearanceConfig.playerMiniCover, 0, 2);
+        integer(list, Category.PLAYER, "OEPlayerMiniShape", AppearanceConfig.playerMiniShape, 0, 2);
+        integer(list, Category.PLAYER, "OEPlayerMiniProgress", AppearanceConfig.playerMiniProgress, 0, 3);
+        integer(list, Category.PLAYER, "OEPlayerMiniColors", AppearanceConfig.playerMiniColors, 0, 1);
+        bool(list, Category.PLAYER, "OEPlayerMiniCompact", AppearanceConfig.playerMiniCompact);
+        bool(list, Category.PLAYER, "OEPlayerMiniArtist", AppearanceConfig.playerMiniArtist);
+        bool(list, Category.PLAYER, "OEPlayerMiniPrevious", AppearanceConfig.playerMiniPrevious);
+        bool(list, Category.PLAYER, "OEPlayerMiniNext", AppearanceConfig.playerMiniNext);
+        bool(list, Category.PLAYER, "OEPlayerMiniClose", AppearanceConfig.playerMiniClose);
+        bool(list, Category.PLAYER, "OEPlayerMiniWavy", AppearanceConfig.playerMiniWavy);
+        bool(list, Category.PLAYER, "OEPlayerMiniTop", AppearanceConfig.playerMiniTop);
+        text(list, Category.PLAYER, SECTION_EXTERA, "OEPlayerActionButtons", AppearanceConfig.playerActionButtons,
+                value -> value.matches("^[a-z_,]{1,128}$"));
+        bool(list, Category.PLAYER, "OEAppearanceChatMediaSeekbarEnabled", AppearanceConfig.chatMediaSeekbarEnabled);
+        bool(list, Category.PLAYER, "OEAppearanceClassicPlayerSeekbarEnabled", AppearanceConfig.classicPlayerSeekbarEnabled);
+    }
+
+    private static void addGlyphEntries(List<Entry> list) {
+        bool(list, Category.GLYPH, "OEGlyphEnabled", GlyphConfig.enabled);
+        bool(list, Category.GLYPH, "OEGlyphNewMessage", GlyphConfig.onNewMessage);
+        bool(list, Category.GLYPH, "OEGlyphRecording", GlyphConfig.onRecording);
+        bool(list, Category.GLYPH, "OEGlyphCalls", GlyphConfig.onCall);
+        bool(list, Category.GLYPH, "OEGlyphScreenOff", GlyphConfig.screenOffOnly);
+        bool(list, Category.GLYPH, "OEGlyphMatrixShowIcon", GlyphConfig.matrixShowIcon);
+        bool(list, Category.GLYPH, "OEGlyphVideoRecording", GlyphConfig.onVideoRecording);
+        bool(list, Category.GLYPH, "OEGlyphRedIndicator", GlyphConfig.redRecordingIndicator);
+        integer(list, Category.GLYPH, "OEGlyphCallAnim", GlyphConfig.callAnimationStyle, 0, 2);
+        integer(list, Category.GLYPH, "OEGlyphRecordAnim", GlyphConfig.recordingAnimationStyle, 0, 2);
+        integer(list, Category.GLYPH, "OEGlyphMessageAnim", GlyphConfig.messageAnimationStyle, 0, 3);
+    }
+
     private static void addPluginEntries(List<Entry> list) {
-        pluginFlag(list, "pluginsSafeMode", PluginsConstants.KEY_SAFE_MODE);
-        pluginFlag(list, "pluginsDevMode", PluginsConstants.KEY_DEVELOPER_MODE);
-        pluginFlag(list, "pluginsCompactView", PluginsConstants.KEY_COMPACT_VIEW);
-        pluginFlag(list, "pluginsDisableArtOpts", PluginsConstants.KEY_COMPATIBILITY_MODE);
+        pluginFlag(list, Category.PLUGINS, "pluginsSafeMode", PluginsConstants.KEY_SAFE_MODE);
+        pluginFlag(list, Category.PLUGINS, "pluginsDevMode", PluginsConstants.KEY_DEVELOPER_MODE);
+        pluginFlag(list, Category.PLUGINS, "pluginsCompactView", PluginsConstants.KEY_COMPACT_VIEW);
+        pluginFlag(list, Category.PLUGINS, "pluginsDisableArtOpts", PluginsConstants.KEY_COMPATIBILITY_MODE);
+        bool(list, Category.PLUGINS, "OEPluginCommandSuggestions", OpenExteraConfig.pluginCommandSuggestions);
+        text(list, Category.PLUGINS, SECTION_EXTERA, "OEPluginCommandPrefixes", OpenExteraConfig.pluginCommandPrefixes,
+                value -> !TextUtils.isEmpty(value) && value.length() <= 32
+                        && value.matches("^[^\\s/@\\\\]{1,32}$"));
     }
 
     /**
@@ -580,22 +824,22 @@ public final class EtgBackup {
      * и обновляем поля в памяти: перечитывания у SharedConfig нет.
      */
     private static void addMainConfigEntries(List<Entry> list) {
-        list.add(new Entry(SECTION_MAIN, "ChatSwipeAction", KIND_INT, 0, 5, null,
+        list.add(new Entry(Category.GENERAL, SECTION_MAIN, "ChatSwipeAction", KIND_INT, 0, 5, null,
                 () -> {
                     int value = mainPreferences().getInt("ChatSwipeAction", -1);
                     return value < 0 ? null : new JsonPrimitive(value);
                 },
                 value -> SharedConfig.updateChatListSwipeSetting(value.getAsInt())));
-        list.add(new Entry(SECTION_MAIN, "mediaColumnsCount", KIND_INT, 2, 9, null,
+        list.add(new Entry(Category.APPEARANCE, SECTION_MAIN, "mediaColumnsCount", KIND_INT, 2, 9, null,
                 () -> new JsonPrimitive(SharedConfig.mediaColumnsCount),
                 value -> SharedConfig.setMediaColumnsCount(value.getAsInt())));
-        list.add(new Entry(SECTION_MAIN, "bubbleRadius", KIND_INT, 0, 17, null,
+        list.add(new Entry(Category.APPEARANCE, SECTION_MAIN, "bubbleRadius", KIND_INT, 0, 17, null,
                 () -> new JsonPrimitive(SharedConfig.bubbleRadius),
                 value -> {
                     SharedConfig.bubbleRadius = value.getAsInt();
                     mainPreferences().edit().putInt("bubbleRadius", SharedConfig.bubbleRadius).apply();
                 }));
-        list.add(new Entry(SECTION_MAIN, "fons_size", KIND_INT, 12, 30, null,
+        list.add(new Entry(Category.APPEARANCE, SECTION_MAIN, "fons_size", KIND_INT, 12, 30, null,
                 () -> new JsonPrimitive(SharedConfig.fontSize),
                 value -> {
                     SharedConfig.fontSize = value.getAsInt();
@@ -606,20 +850,20 @@ public final class EtgBackup {
 
     // ---- Строители записей ----
 
-    private static void bool(List<Entry> list, String key, ConfigItem item) {
-        list.add(new Entry(SECTION_EXTERA, key, KIND_BOOL, 0, 0, null,
+    private static void bool(List<Entry> list, Category category, String key, ConfigItem item) {
+        list.add(new Entry(category, SECTION_EXTERA, key, KIND_BOOL, 0, 0, null,
                 () -> new JsonPrimitive(item.Bool()),
                 value -> item.setConfigBool(value.getAsBoolean())));
     }
 
-    private static void boolInverted(List<Entry> list, String key, ConfigItem item) {
-        list.add(new Entry(SECTION_EXTERA, key, KIND_BOOL, 0, 0, null,
+    private static void boolInverted(List<Entry> list, Category category, String key, ConfigItem item) {
+        list.add(new Entry(category, SECTION_EXTERA, key, KIND_BOOL, 0, 0, null,
                 () -> new JsonPrimitive(!item.Bool()),
                 value -> item.setConfigBool(!value.getAsBoolean())));
     }
 
-    private static void integer(List<Entry> list, String key, ConfigItem item, int min, int max) {
-        list.add(new Entry(SECTION_EXTERA, key, KIND_INT, min, max, null,
+    private static void integer(List<Entry> list, Category category, String key, ConfigItem item, int min, int max) {
+        list.add(new Entry(category, SECTION_EXTERA, key, KIND_INT, min, max, null,
                 () -> new JsonPrimitive(item.Int()),
                 value -> item.setConfigInt(value.getAsInt())));
     }
@@ -628,9 +872,9 @@ public final class EtgBackup {
      * Значение с разной нумерацией. {@code toOurs} — таблица «значение exteraGram → наше»
      * ({@code -1} = переносить нечего), {@code toEtg} — пары «наше значение, значение exteraGram».
      */
-    private static void remap(List<Entry> list, String key, ConfigItem item, int min, int max,
+    private static void remap(List<Entry> list, Category category, String key, ConfigItem item, int min, int max,
                               int[] toOurs, int[][] toEtg) {
-        list.add(new Entry(SECTION_EXTERA, key, KIND_INT, min, max, null,
+        list.add(new Entry(category, SECTION_EXTERA, key, KIND_INT, min, max, null,
                 () -> {
                     int current = item.Int();
                     for (int[] pair : toEtg) {
@@ -649,28 +893,28 @@ public final class EtgBackup {
     }
 
     /** Дробное значение exteraGram против целого у нас: {@code наше = etg * scale}. */
-    private static void floatToInt(List<Entry> list, String key, ConfigItem item,
+    private static void floatToInt(List<Entry> list, Category category, String key, ConfigItem item,
                                    float min, float max, float scale) {
-        list.add(new Entry(SECTION_EXTERA, key, KIND_FLOAT, min, max, null,
+        list.add(new Entry(category, SECTION_EXTERA, key, KIND_FLOAT, min, max, null,
                 () -> new JsonPrimitive(item.Int() / scale),
                 value -> item.setConfigInt(Math.round(value.getAsFloat() * scale))));
     }
 
-    private static void decimal(List<Entry> list, String key, ConfigItem item, float min, float max) {
-        list.add(new Entry(SECTION_EXTERA, key, KIND_FLOAT, min, max, null,
+    private static void decimal(List<Entry> list, Category category, String key, ConfigItem item, float min, float max) {
+        list.add(new Entry(category, SECTION_EXTERA, key, KIND_FLOAT, min, max, null,
                 () -> new JsonPrimitive(item.Float()),
                 value -> item.setConfigFloat(value.getAsFloat())));
     }
 
-    private static void text(List<Entry> list, String section, String key, ConfigItem item,
+    private static void text(List<Entry> list, Category category, String section, String key, ConfigItem item,
                              Predicate<String> check) {
-        list.add(new Entry(section, key, KIND_STRING, 0, 0, check,
+        list.add(new Entry(category, section, key, KIND_STRING, 0, 0, check,
                 () -> new JsonPrimitive(item.String()),
                 value -> item.setConfigString(value.getAsString())));
     }
 
-    private static void pluginFlag(List<Entry> list, String key, String prefsKey) {
-        list.add(new Entry(SECTION_EXTERA, key, KIND_BOOL, 0, 0, null,
+    private static void pluginFlag(List<Entry> list, Category category, String key, String prefsKey) {
+        list.add(new Entry(category, SECTION_EXTERA, key, KIND_BOOL, 0, 0, null,
                 () -> new JsonPrimitive(pluginPreferences().getBoolean(prefsKey, false)),
                 value -> pluginPreferences().edit().putBoolean(prefsKey, value.getAsBoolean()).apply()));
     }

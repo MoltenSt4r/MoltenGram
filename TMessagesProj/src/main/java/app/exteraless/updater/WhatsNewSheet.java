@@ -499,7 +499,7 @@ public class WhatsNewSheet extends BottomSheet {
                 ? LocaleController.getInstance().getCurrentLocaleInfo().pluralLangCode : "en";
         boolean ru = "ru".equals(lang) || "uk".equals(lang) || "be".equals(lang);
         if (ru) {
-            return "## 🍋 MoltenGram 13.2.2 Lemonade\n"
+            return "## 🍋 MoltenGram 13.2.2 Affogato\n"
                     + "- Обновлённая база **13.2.2**: улучшена стабильность, экспорт сообщений, AdBlock во встроенном браузере и настройка уведомлений по аккаунтам\n"
                     + "- Новый пайплайн видеосообщений с реальными физическими линзами, исправленным выбором основной камеры и плавным слайдером зума — [Слайдер зума](tg://moltengram/chats?r=zoomSlider)\n"
                     + "- Широкие посты в каналах и ленте: симметричные отступы без обрезки опросов и MD3-карусели — [Широкие посты](tg://moltengram/chats?r=wideChannelPosts)\n"
@@ -509,7 +509,7 @@ public class WhatsNewSheet extends BottomSheet {
                     + "- Кастомные пиллы (PillStack), импорт `.pill` по нажатию и виджеты в сообщениях — [Пиллы](tg://moltengram/appearance?r=pillStack)\n"
                     + "- Сворачиваемые подсекции для слайдеров и стекла в «Оформлении» и выбор вкладки профиля по умолчанию — [Размеры тумблеров](tg://moltengram/appearance?r=controlsTuning) и [Вкладка профиля](tg://moltengram/general?r=defaultProfileTab)";
         }
-        return "## 🍋 MoltenGram 13.2.2 Lemonade\n"
+        return "## 🍋 MoltenGram 13.2.2 Affogato\n"
                 + "- Updated **13.2.2** core: stability fixes, message export, built-in browser AdBlock, and per-account notification filters\n"
                 + "- Real-lens round video pipeline with fixed rear camera selection and unified zoom slider — [Zoom slider](tg://moltengram/chats?r=zoomSlider)\n"
                 + "- Wide posts in channels & feed with symmetric margins for polls and MD3 media carousel — [Wide posts](tg://moltengram/chats?r=wideChannelPosts)\n"

@@ -108,6 +108,7 @@ class AlertDialogBuilder:
         self._dialog = None
         self._cancelable = None
         self._canceled_on_touch_outside = None
+        self._red_buttons = []
         self._proxies = []  # keep dynamic proxies alive for the dialog lifetime
 
         Builder = _jclass("org.telegram.ui.ActionBar.AlertDialog$Builder")
@@ -128,12 +129,22 @@ class AlertDialogBuilder:
 
     # ---- content ----
 
+    @staticmethod
+    def _coerce_text(text):
+        if text is None:
+            return ""
+        if isinstance(text, (str, int, float, bool)):
+            return str(text)
+        return text
+
     def set_title(self, text):
-        _post(lambda: self._builder.setTitle(str(text)))
+        coerced = self._coerce_text(text)
+        _post(lambda: self._builder.setTitle(coerced))
         return self
 
     def set_message(self, text):
-        _post(lambda: self._builder.setMessage(str(text)))
+        coerced = self._coerce_text(text)
+        _post(lambda: self._builder.setMessage(coerced))
         return self
 
     def set_view(self, view, height=-2):
@@ -185,39 +196,43 @@ class AlertDialogBuilder:
         _post(lambda: getattr(self._builder, method_name)(str(text), proxy))
         return self
 
-    def set_positive_button(self, text, listener):
+    def set_positive_button(self, text, listener=None):
         return self._set_button("setPositiveButton", text, listener)
 
-    def set_negative_button(self, text, listener):
+    def set_negative_button(self, text, listener=None):
         return self._set_button("setNegativeButton", text, listener)
 
-    def set_neutral_button(self, text, listener):
+    def set_neutral_button(self, text, listener=None):
         return self._set_button("setNeutralButton", text, listener)
 
-    def make_button_red(self, which):
-        """Recolor a dialog button (call after show())."""
-        def _apply():
+    def _apply_red_button(self, which):
+        try:
+            if self._dialog is None:
+                return
+            button = self._dialog.getButton(int(which))
+            if button is None:
+                return
             try:
-                if self._dialog is None:
-                    return
-                button = self._dialog.getButton(int(which))
-                if button is None:
-                    return
-                try:
-                    Theme = _jclass("org.telegram.ui.ActionBar.Theme")
-                    color = Theme.getColor(Theme.key_dialogTextRed)
-                except Exception:
-                    from java import jint
-                    color = jint(0xFFE53935, truncate=True)  # Material Red 600
-                button.setTextColor(color)
-            except Exception as e:
-                try:
-                    from android_utils import log
-                    log(f"make_button_red failed: {e}")
-                except Exception:
-                    pass
+                Theme = _jclass("org.telegram.ui.ActionBar.Theme")
+                color = Theme.getColor(Theme.key_dialogTextRed)
+            except Exception:
+                from java import jint
+                color = jint(0xFFE53935, truncate=True)  # Material Red 600
+            button.setTextColor(color)
+        except Exception as e:
+            try:
+                from android_utils import log
+                log(f"make_button_red failed: {e}")
+            except Exception:
+                pass
 
-        _post(_apply)
+    def make_button_red(self, which):
+        """Recolor a dialog button (works before or after show())."""
+        which_int = int(which)
+        if which_int not in self._red_buttons:
+            self._red_buttons.append(which_int)
+        if self._dialog is not None:
+            _post(lambda: self._apply_red_button(which_int))
         return self
 
     # ---- behavior / appearance ----
@@ -358,6 +373,8 @@ class AlertDialogBuilder:
             self._dialog.setCancelable(self._cancelable)
         if self._canceled_on_touch_outside is not None:
             self._dialog.setCanceledOnTouchOutside(self._canceled_on_touch_outside)
+        for which in self._red_buttons:
+            self._apply_red_button(which)
 
     def dismiss(self):
         if self._dialog is not None:

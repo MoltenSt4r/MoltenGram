@@ -257,5 +257,8 @@
 <string name="OEVoiceChangerOff">Off</string>
 <string name="OpenExteraWhatsNew">What\'s New</string>
 <string name="OpenExteraWhatsNewGotIt">Got it</string>
+<string name="OESearchAlgoHybrid">Smart Hybrid</string>
+<string name="OESearchAlgoExact">Exact</string>
+<string name="OESearchAlgoFuzzy">Fuzzy</string>
 </resources>
 

@@ -7214,6 +7214,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (filterTabsView == null || inPreviewMode || searchIsShowed || (rightSlidingDialogContainer != null && rightSlidingDialogContainer.hasFragment())) {
             return;
         }
+        if (!filterTabsView.isAnimatingIndicator() && !tabsAnimationInProgress && !startedTracking) {
+            filterTabsView.setEnabled(true);
+        }
         if (filterOptions != null) {
             filterOptions.dismiss();
             filterOptions = null;
@@ -7923,6 +7926,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         searchIsShowed = show;
         glassEngine.invalidate();
         if (!show) {
+            if (filterTabsView != null && !filterTabsView.isAnimatingIndicator() && !tabsAnimationInProgress && !startedTracking) {
+                filterTabsView.setEnabled(true);
+            }
             updateFilterTabs(false, animated);
         }
         if (show) {
@@ -7993,7 +7999,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
             searchAnimator = new AnimatorSet();
             ArrayList<Animator> animators = new ArrayList<>();
-            animators.add(ObjectAnimator.ofFloat(viewPages[0], View.ALPHA, show ? 0.0f : 1.0f));
+            if (show) {
+                animators.add(ObjectAnimator.ofFloat(viewPages[0], View.ALPHA, 0.0f));
+            } else {
+                viewPages[0].setAlpha(1.0f);
+            }
             if (!budget) {
                 animators.add(ObjectAnimator.ofFloat(viewPages[0], View.SCALE_X, show ? 0.95f : 1.0f));
                 animators.add(ObjectAnimator.ofFloat(viewPages[0], View.SCALE_Y, show ? 0.95f : 1.0f));

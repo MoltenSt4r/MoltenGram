@@ -421,6 +421,21 @@ def bind_hook(handler, attr, stat_id=-1):
     return call
 
 
+_DISPATCH_NO_PARAM = object()
+
+
+def dispatch_hook(handler, attr_or_param, param=_DISPATCH_NO_PARAM):
+    """Dispatch an Xposed MethodHookParam to a handler method or callable."""
+    if param is _DISPATCH_NO_PARAM:
+        fn = handler
+        raw_param = attr_or_param
+    else:
+        fn = getattr(handler, attr_or_param)
+        raw_param = param
+    wrapped = raw_param if _direct_params() else HookParam(raw_param)
+    return fn(wrapped)
+
+
 def _filter_value(value):
     """Make a filter value JSON-safe (primitives pass through, rest str()'d)."""
     if isinstance(value, (str, int, float, bool)) or value is None:
@@ -1015,8 +1030,16 @@ class BasePlugin:
 
     def _exteraless_build_filters_json(self, handler_obj, filters, before_filters, after_filters) -> str:
         declared = _handler_declared_filters(handler_obj)
-        before = [*declared["before"], *(filters or ()), *(before_filters or ())]
-        after = [*declared["after"], *(after_filters or ())]
+        before = [*declared["before"]]
+        after = [*declared["after"]]
+        for f in (filters or ()):
+            kind = getattr(f, "kind", None)
+            if isinstance(kind, str) and kind.startswith("result_"):
+                after.append(f)
+            else:
+                before.append(f)
+        before.extend(before_filters or ())
+        after.extend(after_filters or ())
         return _serialize_hook_filters(before, after)
 
     def _exteraless_track_unhook_ids(self, ids) -> None:

@@ -37,10 +37,10 @@
 
 <br>
 
-<!-- What's New in v13.2.2 «Lemonade» Card -->
+<!-- What's New in v13.2.2 «Affogato» Card -->
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/whatsnew-dark.svg?v=1322">
-  <img src="assets/whatsnew-light.svg?v=1322" width="100%" alt="What's New in v13.2.2 Lemonade">
+  <img src="assets/whatsnew-light.svg?v=1322" width="100%" alt="What's New in v13.2.2 Affogato">
 </picture>
 
 <br>

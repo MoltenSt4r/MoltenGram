@@ -80,7 +80,14 @@ def _java_class_name(obj):
     wrappers (proxy-of-proxy: the parent class is generated on demand).
     """
     if isinstance(obj, str):
-        return obj
+        try:
+            return _internal("class_aliases").resolve(obj)
+        except Exception:
+            return obj
+    try:
+        obj = _internal("class_aliases").unwrap(obj)
+    except Exception:
+        pass
     if isinstance(obj, type) and issubclass(obj, Base):
         info = _info_for(obj)
         key = _ensure_java_class(info)

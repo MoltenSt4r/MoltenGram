@@ -5,10 +5,14 @@ import static org.telegram.ui.ProfileActivity.sendLogs;
 
 import android.app.Activity;
 import android.net.Uri;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.LiteModeSettingsActivity;
@@ -18,6 +22,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -1001,6 +1006,10 @@ public class SettingsHelper {
                 uid = 900000 + fragIdx * 1000;
             }
             int drawable = fragment.getSearchIcon();
+            if (drawable == R.drawable.deproko_baseline_lamp_filled_24 || drawable == R.drawable.deproko_baseline_lamp_24) {
+                // deproko_baseline_lamp_* vectors have #ff000000 fillColor, which turns solid black under MULTIPLY tinting
+                drawable = R.drawable.menu_lightbulb;
+            }
             String f_title = fragment.getSearchTitle();
             for (Map.Entry<Integer, String> entry : fragment.getSearchRows().entrySet()) {
                 String key = entry.getValue();
@@ -1111,5 +1120,538 @@ public class SettingsHelper {
             }
         }
         return items;
+    }
+
+    public static final int SEARCH_ALGO_HYBRID = 0;
+    public static final int SEARCH_ALGO_EXACT = 1;
+    public static final int SEARCH_ALGO_FUZZY = 2;
+    private static final String PREF_SEARCH_ALGORITHM = "settings_search_algorithm";
+
+    public static int getSearchAlgorithm() {
+        int algo = MessagesController.getGlobalMainSettings().getInt(PREF_SEARCH_ALGORITHM, SEARCH_ALGO_HYBRID);
+        if (algo < SEARCH_ALGO_HYBRID || algo > SEARCH_ALGO_FUZZY) {
+            return SEARCH_ALGO_HYBRID;
+        }
+        return algo;
+    }
+
+    public static void setSearchAlgorithm(int algo) {
+        int clamped = (algo < SEARCH_ALGO_HYBRID || algo > SEARCH_ALGO_FUZZY) ? SEARCH_ALGO_HYBRID : algo;
+        MessagesController.getGlobalMainSettings().edit().putInt(PREF_SEARCH_ALGORITHM, clamped).apply();
+    }
+
+    public static final class SearchMatchResult {
+        public final double score;
+        public final CharSequence highlightedTitle;
+
+        public SearchMatchResult(double score, CharSequence highlightedTitle) {
+            this.score = score;
+            this.highlightedTitle = highlightedTitle;
+        }
+    }
+
+    private static final String EN_LAYOUT = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`";
+    private static final String RU_LAYOUT = "йцукенгшщзхъфывапролджэячсмитьбюё";
+    private static final Map<Character, Character> EN_TO_RU_MAP = new HashMap<>();
+    private static final Map<Character, Character> RU_TO_EN_MAP = new HashMap<>();
+    private static final String[][] SYNONYM_GROUPS = new String[][]{
+            {"glyph", "matrix", "nothing", "led", "light", "lamp", "bulb", "глиф", "матрица", "подсветка", "лампа", "иконка"},
+            {"ghost", "ayu", "invisible", "offline", "stealth", "призрак", "невидимка", "оффлайн"},
+            {"cache", "storage", "memory", "clear", "кэш", "память", "хранилище", "очистка"},
+            {"theme", "dark", "night", "color", "accent", "appearance", "тема", "темная", "ночная", "цвет", "акцент", "оформление"},
+            {"font", "text", "size", "typeface", "шрифт", "текст", "размер"},
+            {"proxy", "tor", "vpn", "socks", "прокси", "тор", "впн"},
+            {"notif", "notification", "sound", "alert", "ringtone", "уведомление", "уведомления", "звук", "оповещение"},
+            {"fab", "floating", "button", "speed", "кнопка", "плавающая"},
+            {"ai", "llm", "gpt", "openai", "gemini", "ии", "нейросеть"},
+            {"voice", "mic", "audio", "changer", "голос", "микрофон", "аудио"},
+            {"privacy", "security", "passcode", "lock", "приватность", "безопасность", "пароль", "код"},
+            {"folder", "tab", "chip", "папка", "папки", "вкладка", "вкладки"},
+            {"glass", "blur", "liquid", "translucent", "стекло", "размытие", "жидкое"},
+            {"icon", "pack", "launcher", "иконка", "иконки", "пакет"},
+            {"download", "upload", "speed", "загрузка", "скачивание", "скорость"}
+    };
+
+    static {
+        for (int i = 0; i < EN_LAYOUT.length(); i++) {
+            char en = EN_LAYOUT.charAt(i);
+            char ru = RU_LAYOUT.charAt(i);
+            EN_TO_RU_MAP.put(en, ru);
+            RU_TO_EN_MAP.put(ru, en);
+        }
+    }
+
+    public static SearchMatchResult matchSearchItem(String rawTitle, String[] pathParts, String rawQuery, int algorithm, int highlightColor) {
+        if (TextUtils.isEmpty(rawTitle) || TextUtils.isEmpty(rawQuery)) {
+            return null;
+        }
+        String queryTrimmed = rawQuery.trim().toLowerCase(Locale.ROOT);
+        if (queryTrimmed.isEmpty()) {
+            return null;
+        }
+        String[] rawTokens = queryTrimmed.split("\\s+");
+        ArrayList<String> tokens = new ArrayList<>(rawTokens.length);
+        for (String t : rawTokens) {
+            if (!t.isEmpty()) {
+                tokens.add(t);
+            }
+        }
+        if (tokens.isEmpty()) {
+            return null;
+        }
+
+        String titleLower = rawTitle.toLowerCase(Locale.ROOT);
+        String[] titleWords = splitWords(titleLower);
+
+        String pathJoined = "";
+        if (pathParts != null && pathParts.length > 0) {
+            StringBuilder pb = new StringBuilder();
+            for (String p : pathParts) {
+                if (!TextUtils.isEmpty(p)) {
+                    if (pb.length() > 0) pb.append(' ');
+                    pb.append(p.toLowerCase(Locale.ROOT));
+                }
+            }
+            pathJoined = pb.toString();
+        }
+        String[] pathWords = pathJoined.isEmpty() ? new String[0] : splitWords(pathJoined);
+
+        double totalScore = 0;
+        int matchedTokens = 0;
+        ArrayList<int[]> highlightRanges = new ArrayList<>();
+
+        // Full-query exact / prefix bonus
+        if (titleLower.equals(queryTrimmed)) {
+            totalScore += 1000.0;
+        } else if (titleLower.startsWith(queryTrimmed)) {
+            totalScore += 600.0;
+        } else if (titleLower.contains(queryTrimmed)) {
+            totalScore += 240.0;
+        }
+
+        for (String token : tokens) {
+            double tokenBest = 0;
+            int hlStart = -1;
+            int hlEnd = -1;
+
+            // 1. Direct substring / word-prefix match in title
+            int idx = titleLower.indexOf(token);
+            if (idx >= 0) {
+                boolean isWordStart = (idx == 0 || !Character.isLetterOrDigit(titleLower.charAt(idx - 1)));
+                tokenBest = isWordStart ? 250.0 : 140.0;
+                hlStart = idx;
+                hlEnd = idx + token.length();
+            }
+
+            // 2. Exact mode stops at direct title/path substring & word-prefix
+            if (algorithm == SEARCH_ALGO_EXACT) {
+                if (tokenBest == 0 && !pathJoined.isEmpty()) {
+                    int pIdx = pathJoined.indexOf(token);
+                    if (pIdx >= 0) {
+                        boolean isWordStart = (pIdx == 0 || !Character.isLetterOrDigit(pathJoined.charAt(pIdx - 1)));
+                        tokenBest = isWordStart ? 55.0 : 35.0;
+                    }
+                }
+                if (tokenBest == 0) {
+                    return null;
+                }
+                totalScore += tokenBest;
+                matchedTokens++;
+                if (hlStart >= 0) {
+                    highlightRanges.add(new int[]{hlStart, hlEnd});
+                }
+                continue;
+            }
+
+            // 3. Keyboard layout conversion (RU <-> EN)
+            if (tokenBest < 120.0) {
+                String layoutAlt = convertKeyboardLayout(token);
+                if (!layoutAlt.isEmpty() && !layoutAlt.equals(token)) {
+                    int lIdx = titleLower.indexOf(layoutAlt);
+                    if (lIdx >= 0) {
+                        boolean isWordStart = (lIdx == 0 || !Character.isLetterOrDigit(titleLower.charAt(lIdx - 1)));
+                        double s = isWordStart ? 120.0 : 85.0;
+                        if (s > tokenBest) {
+                            tokenBest = s;
+                            hlStart = lIdx;
+                            hlEnd = lIdx + layoutAlt.length();
+                        }
+                    } else if (!pathJoined.isEmpty() && pathJoined.contains(layoutAlt) && tokenBest < 35.0) {
+                        tokenBest = 35.0;
+                    }
+                }
+            }
+
+            // 4. Transliteration (LocaleController + bidirectional RU <-> LAT)
+            if (tokenBest < 105.0) {
+                String[] translits = getTranslitCandidates(token);
+                for (String tr : translits) {
+                    int tIdx = titleLower.indexOf(tr);
+                    if (tIdx >= 0) {
+                        boolean isWordStart = (tIdx == 0 || !Character.isLetterOrDigit(titleLower.charAt(tIdx - 1)));
+                        double s = isWordStart ? 105.0 : 75.0;
+                        if (s > tokenBest) {
+                            tokenBest = s;
+                            hlStart = tIdx;
+                            hlEnd = tIdx + tr.length();
+                        }
+                    } else if (!pathJoined.isEmpty() && pathJoined.contains(tr) && tokenBest < 30.0) {
+                        tokenBest = 30.0;
+                    }
+                }
+            }
+
+            // 5. Fuzzy typo tolerance (Damerau-Levenshtein + Jaro-Winkler)
+            if (tokenBest < 70.0 && token.length() >= 3) {
+                int maxDist = (algorithm == SEARCH_ALGO_FUZZY)
+                        ? (token.length() >= 4 ? 2 : 1)
+                        : (token.length() >= 6 ? 2 : 1);
+                double jwThreshold = (algorithm == SEARCH_ALGO_FUZZY) ? 0.75 : 0.84;
+
+                String[] candidates = buildTokenVariants(token, algorithm == SEARCH_ALGO_FUZZY);
+                for (String cand : candidates) {
+                    for (String word : titleWords) {
+                        if (word.isEmpty()) continue;
+                        int dl = damerauLevenshtein(cand, word);
+                        if (dl <= maxDist) {
+                            int maxLen = Math.max(cand.length(), word.length());
+                            double sim = 1.0 - (double) dl / Math.max(1, maxLen);
+                            double s = 65.0 * sim;
+                            if (s > tokenBest) {
+                                tokenBest = s;
+                            }
+                        }
+                        double jw = jaroWinkler(cand, word);
+                        if (jw >= jwThreshold) {
+                            double s = 60.0 * jw;
+                            if (s > tokenBest) {
+                                tokenBest = s;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 6. Path fallback for Hybrid/Fuzzy
+            if (tokenBest == 0 && !pathJoined.isEmpty()) {
+                int pIdx = pathJoined.indexOf(token);
+                if (pIdx >= 0) {
+                    tokenBest = 35.0;
+                } else if (algorithm == SEARCH_ALGO_FUZZY && token.length() >= 3) {
+                    for (String pw : pathWords) {
+                        if (pw.length() >= 3 && damerauLevenshtein(token, pw) <= 1) {
+                            tokenBest = 24.0;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            // 7. Synonyms & subsequence matching (mainly Fuzzy/Broad; light synonym boost in Hybrid)
+            if (tokenBest < 60.0) {
+                double synScore = matchSynonym(token, titleLower, pathJoined);
+                if (synScore > 0) {
+                    double weighted = (algorithm == SEARCH_ALGO_FUZZY) ? synScore : synScore * 0.65;
+                    if (weighted > tokenBest) {
+                        tokenBest = weighted;
+                    }
+                }
+            }
+            if (algorithm == SEARCH_ALGO_FUZZY && tokenBest == 0 && token.length() >= 3) {
+                for (String word : titleWords) {
+                    if (isSubsequence(token, word)) {
+                        tokenBest = 28.0;
+                        break;
+                    }
+                }
+            }
+
+            if (tokenBest > 0) {
+                matchedTokens++;
+                totalScore += tokenBest;
+                if (hlStart >= 0) {
+                    highlightRanges.add(new int[]{hlStart, hlEnd});
+                }
+            } else if (algorithm == SEARCH_ALGO_HYBRID) {
+                return null;
+            }
+        }
+
+        if (matchedTokens == 0) {
+            return null;
+        }
+        if (algorithm == SEARCH_ALGO_FUZZY && tokens.size() > 1) {
+            double coverage = (double) matchedTokens / tokens.size();
+            if (coverage < 0.5) {
+                return null;
+            }
+            totalScore *= (0.5 + 0.5 * coverage);
+        }
+
+        CharSequence highlighted = applyHighlights(rawTitle, highlightRanges, highlightColor);
+        return new SearchMatchResult(totalScore, highlighted);
+    }
+
+    private static CharSequence applyHighlights(String rawTitle, ArrayList<int[]> ranges, int color) {
+        if (ranges.isEmpty()) {
+            return rawTitle;
+        }
+        SpannableStringBuilder sb = new SpannableStringBuilder(rawTitle);
+        int len = rawTitle.length();
+        for (int[] range : ranges) {
+            int start = Math.max(0, range[0]);
+            int end = Math.min(len, range[1]);
+            if (start < end) {
+                sb.setSpan(new ForegroundColorSpan(color), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+        }
+        return sb;
+    }
+
+    private static String[] splitWords(String text) {
+        return text.split("[\\s\\-_/.,:;()]+");
+    }
+
+    private static String convertKeyboardLayout(String input) {
+        StringBuilder sb = new StringBuilder(input.length());
+        boolean changed = false;
+        for (int i = 0; i < input.length(); i++) {
+            char c = input.charAt(i);
+            Character mapped = EN_TO_RU_MAP.get(c);
+            if (mapped == null) {
+                mapped = RU_TO_EN_MAP.get(c);
+            }
+            if (mapped != null) {
+                sb.append(mapped);
+                changed = true;
+            } else {
+                sb.append(c);
+            }
+        }
+        return changed ? sb.toString() : input;
+    }
+
+    private static String[] getTranslitCandidates(String token) {
+        ArrayList<String> out = new ArrayList<>(3);
+        String lc = LocaleController.getInstance().getTranslitString(token);
+        if (!TextUtils.isEmpty(lc) && !lc.equals(token)) {
+            out.add(lc);
+        }
+        String ruToLat = transliterateRuToLat(token);
+        if (!ruToLat.equals(token) && !out.contains(ruToLat)) {
+            out.add(ruToLat);
+        }
+        String latToRu = transliterateLatToRu(token);
+        if (!latToRu.equals(token) && !out.contains(latToRu)) {
+            out.add(latToRu);
+        }
+        return out.toArray(new String[0]);
+    }
+
+    private static String[] buildTokenVariants(String token, boolean includeTranslit) {
+        ArrayList<String> list = new ArrayList<>(4);
+        list.add(token);
+        String layout = convertKeyboardLayout(token);
+        if (!layout.equals(token)) {
+            list.add(layout);
+        }
+        if (includeTranslit) {
+            for (String tr : getTranslitCandidates(token)) {
+                if (!list.contains(tr)) {
+                    list.add(tr);
+                }
+            }
+        }
+        return list.toArray(new String[0]);
+    }
+
+    private static String transliterateRuToLat(String s) {
+        StringBuilder sb = new StringBuilder(s.length() * 2);
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            switch (c) {
+                case 'а': sb.append('a'); break;
+                case 'б': sb.append('b'); break;
+                case 'в': sb.append('v'); break;
+                case 'г': sb.append('g'); break;
+                case 'д': sb.append('d'); break;
+                case 'е': case 'ё': sb.append('e'); break;
+                case 'ж': sb.append("zh"); break;
+                case 'з': sb.append('z'); break;
+                case 'и': case 'й': sb.append('i'); break;
+                case 'к': sb.append('k'); break;
+                case 'л': sb.append('l'); break;
+                case 'м': sb.append('m'); break;
+                case 'н': sb.append('n'); break;
+                case 'о': sb.append('o'); break;
+                case 'п': sb.append('p'); break;
+                case 'р': sb.append('r'); break;
+                case 'с': sb.append('s'); break;
+                case 'т': sb.append('t'); break;
+                case 'у': sb.append('u'); break;
+                case 'ф': sb.append('f'); break;
+                case 'х': sb.append("kh"); break;
+                case 'ц': sb.append("ts"); break;
+                case 'ч': sb.append("ch"); break;
+                case 'ш': sb.append("sh"); break;
+                case 'щ': sb.append("shch"); break;
+                case 'ы': sb.append('y'); break;
+                case 'э': sb.append('e'); break;
+                case 'ю': sb.append("yu"); break;
+                case 'я': sb.append("ya"); break;
+                case 'ъ': case 'ь': break;
+                default: sb.append(c); break;
+            }
+        }
+        return sb.toString();
+    }
+
+    private static String transliterateLatToRu(String s) {
+        StringBuilder sb = new StringBuilder(s.length());
+        int n = s.length();
+        for (int i = 0; i < n; i++) {
+            if (i + 1 < n) {
+                String pair = s.substring(i, i + 2);
+                switch (pair) {
+                    case "sh": sb.append('ш'); i++; continue;
+                    case "ch": sb.append('ч'); i++; continue;
+                    case "zh": sb.append('ж'); i++; continue;
+                    case "kh": sb.append('х'); i++; continue;
+                    case "ts": sb.append('ц'); i++; continue;
+                    case "yu": sb.append('ю'); i++; continue;
+                    case "ya": sb.append('я'); i++; continue;
+                    case "ph": sb.append('ф'); i++; continue;
+                }
+            }
+            char c = s.charAt(i);
+            switch (c) {
+                case 'a': sb.append('а'); break;
+                case 'b': sb.append('б'); break;
+                case 'c': sb.append('к'); break;
+                case 'd': sb.append('д'); break;
+                case 'e': sb.append('е'); break;
+                case 'f': sb.append('ф'); break;
+                case 'g': sb.append('г'); break;
+                case 'h': sb.append('х'); break;
+                case 'i': sb.append('и'); break;
+                case 'j': sb.append('й'); break;
+                case 'k': sb.append('к'); break;
+                case 'l': sb.append('л'); break;
+                case 'm': sb.append('м'); break;
+                case 'n': sb.append('н'); break;
+                case 'o': sb.append('о'); break;
+                case 'p': sb.append('п'); break;
+                case 'q': sb.append('к'); break;
+                case 'r': sb.append('р'); break;
+                case 's': sb.append('с'); break;
+                case 't': sb.append('т'); break;
+                case 'u': sb.append('у'); break;
+                case 'v': case 'w': sb.append('в'); break;
+                case 'x': sb.append("кс"); break;
+                case 'y': sb.append('и'); break;
+                case 'z': sb.append('з'); break;
+                default: sb.append(c); break;
+            }
+        }
+        return sb.toString();
+    }
+
+    private static double matchSynonym(String token, String titleLower, String pathJoined) {
+        for (String[] group : SYNONYM_GROUPS) {
+            boolean tokenInGroup = false;
+            for (String w : group) {
+                if (w.equals(token) || (token.length() >= 3 && w.startsWith(token))) {
+                    tokenInGroup = true;
+                    break;
+                }
+            }
+            if (!tokenInGroup) continue;
+            for (String syn : group) {
+                if (titleLower.contains(syn)) {
+                    return 65.0;
+                }
+                if (!pathJoined.isEmpty() && pathJoined.contains(syn)) {
+                    return 40.0;
+                }
+            }
+        }
+        return 0;
+    }
+
+    private static boolean isSubsequence(String needle, String haystack) {
+        if (needle.length() > haystack.length()) return false;
+        int ni = 0;
+        for (int hi = 0; hi < haystack.length() && ni < needle.length(); hi++) {
+            if (needle.charAt(ni) == haystack.charAt(hi)) {
+                ni++;
+            }
+        }
+        return ni == needle.length();
+    }
+
+    private static int damerauLevenshtein(String a, String b) {
+        int n = a.length();
+        int m = b.length();
+        if (Math.abs(n - m) > 3) {
+            return Math.max(n, m);
+        }
+        int[][] dp = new int[n + 1][m + 1];
+        for (int i = 0; i <= n; i++) dp[i][0] = i;
+        for (int j = 0; j <= m; j++) dp[0][j] = j;
+        for (int i = 1; i <= n; i++) {
+            char ca = a.charAt(i - 1);
+            for (int j = 1; j <= m; j++) {
+                char cb = b.charAt(j - 1);
+                int cost = (ca == cb) ? 0 : 1;
+                int val = Math.min(Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1), dp[i - 1][j - 1] + cost);
+                if (i > 1 && j > 1 && ca == b.charAt(j - 2) && a.charAt(i - 2) == cb) {
+                    val = Math.min(val, dp[i - 2][j - 2] + 1);
+                }
+                dp[i][j] = val;
+            }
+        }
+        return dp[n][m];
+    }
+
+    private static double jaroWinkler(String s1, String s2) {
+        int len1 = s1.length();
+        int len2 = s2.length();
+        if (len1 == 0 && len2 == 0) return 1.0;
+        if (len1 == 0 || len2 == 0) return 0.0;
+        int matchDistance = Math.max(len1, len2) / 2 - 1;
+        if (matchDistance < 0) matchDistance = 0;
+
+        boolean[] s1Matches = new boolean[len1];
+        boolean[] s2Matches = new boolean[len2];
+        int matches = 0;
+        for (int i = 0; i < len1; i++) {
+            int start = Math.max(0, i - matchDistance);
+            int end = Math.min(i + matchDistance + 1, len2);
+            for (int j = start; j < end; j++) {
+                if (s2Matches[j] || s1.charAt(i) != s2.charAt(j)) continue;
+                s1Matches[i] = true;
+                s2Matches[j] = true;
+                matches++;
+                break;
+            }
+        }
+        if (matches == 0) return 0.0;
+
+        double transpositions = 0;
+        int k = 0;
+        for (int i = 0; i < len1; i++) {
+            if (!s1Matches[i]) continue;
+            while (!s2Matches[k]) k++;
+            if (s1.charAt(i) != s2.charAt(k)) transpositions++;
+            k++;
+        }
+        double jaro = ((double) matches / len1 + (double) matches / len2 + (matches - transpositions / 2.0) / matches) / 3.0;
+        int prefix = 0;
+        int maxPrefix = Math.min(4, Math.min(len1, len2));
+        for (int i = 0; i < maxPrefix; i++) {
+            if (s1.charAt(i) == s2.charAt(i)) prefix++;
+            else break;
+        }
+        return jaro + prefix * 0.1 * (1.0 - jaro);
     }
 }

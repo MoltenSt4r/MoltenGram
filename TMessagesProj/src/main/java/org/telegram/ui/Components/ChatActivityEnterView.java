@@ -3510,7 +3510,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     }
 
                     final float r = dpf2(19);
-                    paint.setColor(getThemedColor(Theme.key_chat_messagePanelSend));
+                    paint.setColor(getThemedColor(getSendButtonBackgroundKey()));
                     final float margin = dpf2(3);
                     final float height = dpf2(38);
                     final float width = dpf2(38);
@@ -9841,7 +9841,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (slowModeTimer == Integer.MAX_VALUE && !isSlowModeIgnored()) {
                 color = getThemedColor(Theme.key_glass_defaultIcon);
             } else {
-                color = getThemedColor(Theme.key_chat_messagePanelSend);
+                color = getThemedColor(getSendButtonBackgroundKey());
             }
             boolean captionNearAttach = isCaptionNearAttach();
             // a recording (paused too) has its own panel in the input: the attach button is neither in it nor over it
@@ -12314,6 +12314,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         colors.add(Theme.key_chat_messagePanelVoicePressed);
         colors.add(Theme.key_chat_emojiPanelNewTrending);
         colors.add(Theme.key_chat_messagePanelSend);
+        colors.add(Theme.key_chat_editMediaButton);
     }
 
     private void updateColorsExtra() {
@@ -12333,7 +12334,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                 stickersArrow.setColor(getThemedColor(Theme.key_glass_defaultIcon));
             }
             if (sendButton != null && sendButtonBackgroundColor != 0 && sendButton.getBackground() != null) {
-                final int color = slowModeTimer == Integer.MAX_VALUE && !isSlowModeIgnored() ? getThemedColor(Theme.key_glass_defaultIcon) : getThemedColor(Theme.key_chat_messagePanelSend);
+                final int color = slowModeTimer == Integer.MAX_VALUE && !isSlowModeIgnored()
+                        ? getThemedColor(Theme.key_glass_defaultIcon)
+                        : getThemedColor(getSendButtonBackgroundKey());
                 if (color != sendButtonBackgroundColor) {
                     sendButtonBackgroundColor = color;
                     Theme.setSelectorDrawableColor(sendButton.getBackground(), Color.argb(24, Color.red(color), Color.green(color), Color.blue(color)), true);
@@ -12344,20 +12347,28 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
     }
 
+    private static int getSendButtonBackgroundKey() {
+        return Theme.isCurrentThemeMonet() && Theme.isCurrentThemeDark()
+                ? Theme.key_chat_editMediaButton
+                : Theme.key_chat_messagePanelSend;
+    }
+
     private void updateAudioVideoSendButtonColor() {
         if (audioVideoSendButton == null || audioVideoButtonContainer == null) {
             return;
         }
         boolean isMenuState = isAudioVideoSendButtonInMenuState();
         boolean md3Input = app.exteraless.chats.ChatsConfig.md3ChatInput();
+        boolean monet = Theme.isCurrentThemeMonet();
         if (md3Input && !isMenuState) {
-            int sendColor = getThemedColor(Theme.key_chat_messagePanelSend);
+            int sendColor = getThemedColor(getSendButtonBackgroundKey());
+            int iconColor = monet ? getThemedColor(Theme.key_chat_messagePanelVoicePressed) : Color.WHITE;
             audioVideoButtonContainer.setBackground(Theme.createInsetRoundRectDrawable(sendColor, dp(19), dp(5), dp(5)));
-            setIconColorFilter(audioVideoSendButton, new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN));
+            setIconColorFilter(audioVideoSendButton, new PorterDuffColorFilter(iconColor, PorterDuff.Mode.SRC_IN));
         } else {
             int color = audioVideoButtonContainerForbidden || isMenuState
                     ? getThemedColor(Theme.key_glass_defaultIcon)
-                    : Color.WHITE;
+                    : (monet ? getThemedColor(Theme.key_chat_messagePanelVoicePressed) : Color.WHITE);
             setIconColorFilter(audioVideoSendButton, new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
             audioVideoButtonContainer.setBackground(isMenuState
                     ? Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector))
@@ -17466,7 +17477,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
 
         public int getFillColor() {
-            return Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider);
+            return Theme.getColor(isNewDesignSendButton ? getSendButtonBackgroundKey() : Theme.key_chat_messagePanelSend, resourcesProvider);
         }
 
         public final AnimatedFloat open = new AnimatedFloat(this, 0, 420, CubicBezierInterpolator.EASE_OUT_QUINT);
@@ -17606,7 +17617,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 }
                 canvas.clipPath(path);
                 if (loadingShown > 0) {
-                    loadingPaint.setColor(0xFFFFFFFF);
+                    loadingPaint.setColor(isNewDesignSendButton && Theme.isCurrentThemeMonet() ? drawableInverseColor : 0xFFFFFFFF);
                     loadingPaint.setAlpha((int) (0xFF * loadingShown));
                     final float R = dp(8.66f);
                     AndroidUtilities.rectTmp.set(right - w / 2.0f - R, cy - R, right - w / 2.0f + R, cy + R);
@@ -17771,9 +17782,12 @@ public class ChatActivityEnterView extends FrameLayout implements
         private int drawableColor, inactiveDrawableColor, drawableInverseColor;
 
         public void updateColors() {
-            int color = isNewDesignSendButton ? Color.WHITE : Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider);
-            int c = Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider);
+            final boolean useMonetSendColors = isNewDesignSendButton && Theme.isCurrentThemeMonet();
             int inverseColor = Theme.getColor(Theme.key_chat_messagePanelVoicePressed, resourcesProvider);
+            int color = isNewDesignSendButton
+                    ? (useMonetSendColors ? inverseColor : Color.WHITE)
+                    : Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider);
+            int c = Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider);
             if (color != drawableColor || c != inactiveDrawableColor || inverseColor != drawableInverseColor) {
                 drawableColor = color;
                 inactiveDrawableColor = c;
@@ -17781,9 +17795,10 @@ public class ChatActivityEnterView extends FrameLayout implements
                 drawable.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
                 inactiveDrawable.setColorFilter(new PorterDuffColorFilter(Color.argb(0xb4, Color.red(c), Color.green(c), Color.blue(c)), PorterDuff.Mode.SRC_IN));
                 drawableInverse.setColorFilter(new PorterDuffColorFilter(inverseColor, PorterDuff.Mode.SRC_IN));
+                priceText.setTextColor(useMonetSendColors ? inverseColor : 0xFFFFFFFF);
             }
             if (isNewDesignSendButton) {
-                backgroundPaint.setColor(Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider));
+                backgroundPaint.setColor(getFillColor());
             } else if (shouldDrawBackground()) {
                 backgroundPaint.setColor(getFillColor());
             } else {

@@ -390,6 +390,15 @@ final class HookFilter {
     }
 
     private static Class<?> tryLoadClass(String name) {
+        String resolved = app.exteraless.plugins.ClassAliases.resolve(name);
+        Class<?> cls = tryLoadExactClass(resolved);
+        if (cls != null || resolved.equals(name)) {
+            return cls;
+        }
+        return tryLoadExactClass(name);
+    }
+
+    private static Class<?> tryLoadExactClass(String name) {
         try {
             return Class.forName(name);
         } catch (Throwable ignored) {
