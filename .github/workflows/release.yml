@@ -139,11 +139,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         if: ${{ success() && !contains(github.event.head_commit.message, '[skip publish]') }}
         with:
-          tag_name: v13.2.2
-          name: MoltenGram v13.2.2 «Lemonade»
+          tag_name: v13.2.2-affogato
+          name: MoltenGram v13.2.2 «Affogato»
           make_latest: true
           body: |
-            ## 🍋 MoltenGram v13.2.2 «Lemonade»
+            ## ☕ MoltenGram v13.2.2 «Affogato»
             - Обновление кодовой базы и нативных библиотек до **Telegram 13.2.2**, исправлены стабильность, экспорт сообщений, AdBlock во встроенном браузере и настройка уведомлений по аккаунтам.
             - Исправлено сравнение `VERSION_CODE` в OTA-обновлениях и тихая установка через Shizuku — [Обновления](tg://moltengram/updates)
             - Встроенный Python SDK для плагинов обновлён до **v1.4.6.5**.
