@@ -43,6 +43,7 @@ public final class XposedHooks {
 
     private static volatile boolean initAttempted;
     private static volatile boolean initOk;
+    private static volatile String lastInitError;
 
     private XposedHooks() {
     }
@@ -61,6 +62,10 @@ public final class XposedHooks {
 
     public static boolean isReady() {
         return initAttempted && initOk;
+    }
+
+    public static String getLastInitError() {
+        return lastInitError;
     }
 
     public static int activeHookCount() {
@@ -85,6 +90,12 @@ public final class XposedHooks {
                     .remove(PluginsConstants.KEY_NATIVE_HOOKS_PENDING)
                     .commit();
         }
+        synchronized (XposedHooks.class) {
+            initAttempted = false;
+            initOk = false;
+            lastInitError = null;
+            UNAVAILABLE_NOTED.clear();
+        }
     }
 
     private static final Set<String> UNAVAILABLE_NOTED = ConcurrentHashMap.newKeySet();
@@ -93,10 +104,11 @@ public final class XposedHooks {
         if (pluginId == null || !UNAVAILABLE_NOTED.add(pluginId)) {
             return;
         }
+        String detail = lastInitError != null ? " (" + lastInitError + ")" : "";
         app.exteraless.plugins.PluginLog.append(pluginId, "E", isNativeHooksBroken()
-                ? "hooks are off: the app crashed twice while starting the hook engine; "
-                + "turn them back on in Plugins > Plugins Engine > Retry hooks and restart the app"
-                : "hooks are unavailable: the hook engine failed to start, see the app log");
+                ? "hooks are off: the app crashed twice while starting the hook engine" + detail
+                + "; turn them back on in Plugins > Plugins Engine > Retry hooks and restart the app"
+                : "hooks are unavailable: the hook engine failed to start" + detail);
     }
 
     private static boolean ensureInitialized() {
@@ -113,6 +125,7 @@ public final class XposedHooks {
                 final long installStamp = installStamp();
                 if (preferences.getBoolean(PluginsConstants.KEY_NATIVE_HOOKS_BROKEN, false)) {
                     if (preferences.getLong(PluginsConstants.KEY_NATIVE_HOOKS_BROKEN_STAMP, 0) == installStamp) {
+                        lastInitError = "disabled by crash-loop guard after previous crashes";
                         FileLog.w("XposedHooks: native hooks disabled after an earlier process death");
                         return false;
                     }
@@ -132,6 +145,7 @@ public final class XposedHooks {
                                 .putBoolean(PluginsConstants.KEY_NATIVE_HOOKS_BROKEN, true)
                                 .putLong(PluginsConstants.KEY_NATIVE_HOOKS_BROKEN_STAMP, installStamp)
                                 .commit();
+                        lastInitError = "process died twice during native hook initialization";
                         FileLog.e("XposedHooks: Aliuhook killed the process twice in a row, hooks are off");
                         return false;
                     }
@@ -145,7 +159,10 @@ public final class XposedHooks {
             try {
                 com.exteragram.hook.ExteraHook.useEmbeddedRuntime();
                 if (!com.exteragram.hook.ExteraHook.initialize()) {
-                    FileLog.e("XposedHooks: ExteraHook.initialize() returned false, method hooks disabled");
+                    String abi = android.os.Build.SUPPORTED_ABIS != null && android.os.Build.SUPPORTED_ABIS.length > 0
+                            ? android.os.Build.SUPPORTED_ABIS[0] : "unknown";
+                    lastInitError = "ExteraHook.initialize() returned false (ABI=" + abi + ", SDK=" + android.os.Build.VERSION.SDK_INT + ")";
+                    FileLog.e("XposedHooks: " + lastInitError + ", method hooks disabled");
                     initOk = false;
                 } else {
                     if (!XposedBridge.disableHiddenApiRestrictions()) {
@@ -159,10 +176,12 @@ public final class XposedHooks {
                     boolean profileSaverOff = XposedBridge.disableProfileSaver();
                     FileLog.d("XposedHooks: disableProfileSaver() -> " + profileSaverOff);
                     initOk = true;
+                    lastInitError = null;
                     HookGate.guardBridge();
                 }
             } catch (Throwable t) {
                 initOk = false;
+                lastInitError = t.getClass().getSimpleName() + ": " + t.getMessage();
                 FileLog.e("XposedHooks: exteraHook init failed, method hooks disabled", t);
             }
             if (preferences != null) {
@@ -209,6 +228,80 @@ public final class XposedHooks {
         return false;
     }
 
+    private static Class<?> resolveClass(Object clazz) {
+        if (clazz == null) {
+            return null;
+        }
+        if (clazz instanceof Class) {
+            return (Class<?>) clazz;
+        }
+        if (clazz instanceof String) {
+            String name = ((String) clazz).trim();
+            if (name.isEmpty()) {
+                return null;
+            }
+            try {
+                ClassLoader cl = ApplicationLoader.applicationContext != null
+                        ? ApplicationLoader.applicationContext.getClassLoader()
+                        : XposedHooks.class.getClassLoader();
+                return Class.forName(name, false, cl);
+            } catch (Throwable t) {
+                try {
+                    return Class.forName(name);
+                } catch (Throwable ignored) {
+                    return null;
+                }
+            }
+        }
+        if (clazz instanceof PyObject) {
+            PyObject py = (PyObject) clazz;
+            try {
+                if (py.containsKey("_exteraless_java")) {
+                    PyObject inner = py.get("_exteraless_java");
+                    if (inner != null) {
+                        Class<?> resolved = resolveClass(inner);
+                        if (resolved != null) {
+                            return resolved;
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+            try {
+                if (py.containsKey("class_")) {
+                    PyObject clsAttr = py.get("class_");
+                    if (clsAttr != null) {
+                        Class<?> resolved = clsAttr.toJava(Class.class);
+                        if (resolved != null) {
+                            return resolved;
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+            try {
+                if (py.containsKey("__wrapped__")) {
+                    PyObject wrapped = py.get("__wrapped__");
+                    if (wrapped != null) {
+                        Class<?> resolved = resolveClass(wrapped);
+                        if (resolved != null) {
+                            return resolved;
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+            try {
+                Class<?> direct = py.toJava(Class.class);
+                if (direct != null) {
+                    return direct;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return null;
+    }
+
     public static String hookMethod(String pluginId, Object member, PyObject handler,
                                     int priority, String filtersJson) {
         if (!ensureInitialized()) {
@@ -218,9 +311,15 @@ public final class XposedHooks {
         if (pluginId == null || handler == null || !(member instanceof Member)) {
             FileLog.e("XposedHooks.hookMethod: bad arguments (pluginId=" + pluginId
                     + ", member=" + member + ", handler=" + handler + ")");
+            if (pluginId != null) {
+                app.exteraless.plugins.PluginLog.append(pluginId, "E",
+                        "hookMethod: invalid argument (member=" + member + ")");
+            }
             return null;
         }
         if (deniedTarget(pluginId, ((Member) member).getDeclaringClass())) {
+            app.exteraless.plugins.PluginLog.append(pluginId, "E",
+                    "hookMethod: target class is restricted (" + ((Member) member).getDeclaringClass().getName() + ")");
             return null;
         }
         try {
@@ -230,6 +329,8 @@ public final class XposedHooks {
             return register(pluginId, unhook);
         } catch (Throwable t) {
             FileLog.e("XposedHooks.hookMethod failed for plugin " + pluginId, t);
+            app.exteraless.plugins.PluginLog.append(pluginId, "E",
+                    "hookMethod failed: " + t.getClass().getSimpleName() + ": " + t.getMessage());
             return null;
         }
     }
@@ -240,24 +341,38 @@ public final class XposedHooks {
             noteUnavailable(pluginId);
             return "[]";
         }
-        if (pluginId == null || handler == null || !(clazz instanceof Class)
+        Class<?> resolvedClass = resolveClass(clazz);
+        if (pluginId == null || handler == null || resolvedClass == null
                 || methodName == null || methodName.isEmpty()) {
             FileLog.e("XposedHooks.hookAllMethods: bad arguments (pluginId=" + pluginId
                     + ", clazz=" + clazz + ", methodName=" + methodName + ")");
+            if (pluginId != null) {
+                app.exteraless.plugins.PluginLog.append(pluginId, "E",
+                        "hookAllMethods: could not resolve class (" + clazz + ") for method " + methodName);
+            }
             return "[]";
         }
-        if (deniedTarget(pluginId, (Class<?>) clazz)) {
+        if (deniedTarget(pluginId, resolvedClass)) {
+            app.exteraless.plugins.PluginLog.append(pluginId, "E",
+                    "hookAllMethods: target class is restricted (" + resolvedClass.getName() + ")");
             return "[]";
         }
         try {
             XC_MethodHook hook = createHook(pluginId, handler, priority, filtersJson);
-            Class<?> target = declaringShimParent((Class<?>) clazz, methodName);
+            Class<?> target = declaringShimParent(resolvedClass, methodName);
             HookGate.prewarmAllMethods(target, methodName);
             Set<XC_MethodHook.Unhook> unhooks =
                     XposedBridge.hookAllMethods(target, methodName, hook);
+            if (unhooks == null || unhooks.isEmpty()) {
+                app.exteraless.plugins.PluginLog.append(pluginId, "W",
+                        "hookAllMethods: no methods matched " + target.getName() + "." + methodName);
+            }
             return registerAll(pluginId, unhooks);
         } catch (Throwable t) {
             FileLog.e("XposedHooks.hookAllMethods failed for plugin " + pluginId, t);
+            app.exteraless.plugins.PluginLog.append(pluginId, "E",
+                    "hookAllMethods(" + resolvedClass.getName() + "." + methodName + ") failed: "
+                            + t.getClass().getSimpleName() + ": " + t.getMessage());
             return "[]";
         }
     }
@@ -289,21 +404,31 @@ public final class XposedHooks {
             noteUnavailable(pluginId);
             return "[]";
         }
-        if (pluginId == null || handler == null || !(clazz instanceof Class)) {
+        Class<?> resolvedClass = resolveClass(clazz);
+        if (pluginId == null || handler == null || resolvedClass == null) {
             FileLog.e("XposedHooks.hookAllConstructors: bad arguments (pluginId=" + pluginId
                     + ", clazz=" + clazz + ")");
+            if (pluginId != null) {
+                app.exteraless.plugins.PluginLog.append(pluginId, "E",
+                        "hookAllConstructors: could not resolve class (" + clazz + ")");
+            }
             return "[]";
         }
-        if (deniedTarget(pluginId, (Class<?>) clazz)) {
+        if (deniedTarget(pluginId, resolvedClass)) {
+            app.exteraless.plugins.PluginLog.append(pluginId, "E",
+                    "hookAllConstructors: target class is restricted (" + resolvedClass.getName() + ")");
             return "[]";
         }
         try {
             XC_MethodHook hook = createHook(pluginId, handler, priority, filtersJson);
-            HookGate.prewarmAllConstructors((Class<?>) clazz);
-            Set<XC_MethodHook.Unhook> unhooks = XposedBridge.hookAllConstructors((Class<?>) clazz, hook);
+            HookGate.prewarmAllConstructors(resolvedClass);
+            Set<XC_MethodHook.Unhook> unhooks = XposedBridge.hookAllConstructors(resolvedClass, hook);
             return registerAll(pluginId, unhooks);
         } catch (Throwable t) {
             FileLog.e("XposedHooks.hookAllConstructors failed for plugin " + pluginId, t);
+            app.exteraless.plugins.PluginLog.append(pluginId, "E",
+                    "hookAllConstructors(" + resolvedClass.getName() + ") failed: "
+                            + t.getClass().getSimpleName() + ": " + t.getMessage());
             return "[]";
         }
     }
@@ -436,10 +561,15 @@ public final class XposedHooks {
         if (!ensureInitialized()) {
             return null;
         }
+        Class<?> resolvedClass = resolveClass(clazz);
+        if (resolvedClass == null) {
+            FileLog.e("XposedHooks.allocateInstance: could not resolve class " + clazz);
+            return null;
+        }
         try {
-            return XposedBridge.allocateInstance((Class<?>) clazz);
+            return XposedBridge.allocateInstance(resolvedClass);
         } catch (Throwable t) {
-            FileLog.e("XposedHooks.allocateInstance failed for " + clazz, t);
+            FileLog.e("XposedHooks.allocateInstance failed for " + resolvedClass, t);
             return null;
         }
     }

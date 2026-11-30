@@ -40,7 +40,13 @@ public final class PluginServices {
         if (!PluginPermissions.check(pluginId, PluginPermissions.HOOKS, "hookMethod")) {
             return null;
         }
-        return XposedHooks.hookMethod(pluginId, member, handler, priority, filtersJson);
+        try {
+            return XposedHooks.hookMethod(pluginId, member, handler, priority, filtersJson);
+        } catch (Throwable t) {
+            FileLog.e("PluginServices.hookMethod failed for " + pluginId, t);
+            PluginLog.append(pluginId, "E", "hookMethod failed: " + t.getClass().getSimpleName() + ": " + t.getMessage());
+            return null;
+        }
     }
 
     /** Хук на все перегрузки метода. @return JSON-массив unhook id. */
@@ -49,7 +55,13 @@ public final class PluginServices {
         if (!PluginPermissions.check(pluginId, PluginPermissions.HOOKS, "hookAllMethods")) {
             return EMPTY_JSON_ARRAY;
         }
-        return XposedHooks.hookAllMethods(pluginId, clazz, methodName, handler, priority, filtersJson);
+        try {
+            return XposedHooks.hookAllMethods(pluginId, clazz, methodName, handler, priority, filtersJson);
+        } catch (Throwable t) {
+            FileLog.e("PluginServices.hookAllMethods failed for " + pluginId, t);
+            PluginLog.append(pluginId, "E", "hookAllMethods(" + methodName + ") failed: " + t.getClass().getSimpleName() + ": " + t.getMessage());
+            return EMPTY_JSON_ARRAY;
+        }
     }
 
     /** Хук на все конструкторы класса. @return JSON-массив unhook id. */
@@ -58,7 +70,13 @@ public final class PluginServices {
         if (!PluginPermissions.check(pluginId, PluginPermissions.HOOKS, "hookAllConstructors")) {
             return EMPTY_JSON_ARRAY;
         }
-        return XposedHooks.hookAllConstructors(pluginId, clazz, handler, priority, filtersJson);
+        try {
+            return XposedHooks.hookAllConstructors(pluginId, clazz, handler, priority, filtersJson);
+        } catch (Throwable t) {
+            FileLog.e("PluginServices.hookAllConstructors failed for " + pluginId, t);
+            PluginLog.append(pluginId, "E", "hookAllConstructors failed: " + t.getClass().getSimpleName() + ": " + t.getMessage());
+            return EMPTY_JSON_ARRAY;
+        }
     }
 
     public static void unhook(String unhookId) {

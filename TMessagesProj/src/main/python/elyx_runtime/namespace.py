@@ -224,6 +224,9 @@ class _WrappingLoader(importlib.abc.Loader):
         module.__dict__["__builtins__"] = {
             **vars(_builtins), "__import__": patched_import,
         }
+        mod_name = getattr(module, "__name__", None)
+        if mod_name and sys.modules.get(mod_name) is not module:
+            sys.modules[mod_name] = module
         self._real.exec_module(module)
 
 

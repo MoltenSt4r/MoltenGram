@@ -114,7 +114,9 @@ android {
             pickFirsts += [
                 '**/libc++_shared.so',
                 '**/libonnxruntime.so',
-                '**/libshadowhook.so'
+                '**/libshadowhook.so',
+                    '**/liblsplant.so',
+                    '**/libexterahook.so'
             ]
         }
     }

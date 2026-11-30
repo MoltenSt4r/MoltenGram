@@ -1077,9 +1077,13 @@ class BasePlugin:
             clazz = resolved
         try:
             unwrap = _internal("class_aliases").unwrap
-            return unwrap(clazz)
+            clazz = unwrap(clazz)
         except Exception:
-            return clazz
+            pass
+        java_cls = getattr(clazz, "class_", None)
+        if java_cls is not None:
+            return java_cls
+        return clazz
 
     def hook_method(self, method, handler=None, priority: int = 50, filters=None,
                     before=None, after=None, before_filters=None, after_filters=None):

@@ -122,9 +122,14 @@ public class PluginsInfoActivity extends BaseFragment {
         boolean engineOn = controller.isEngineEnabled();
         boolean safeMode = controller.isSafeMode();
 
-        if (app.exteraless.plugins.xposed.XposedHooks.isNativeHooksBroken()) {
+        String hookInitError = app.exteraless.plugins.xposed.XposedHooks.getLastInitError();
+        if (app.exteraless.plugins.xposed.XposedHooks.isNativeHooksBroken() || hookInitError != null) {
             items.add(UItem.asButton(ID_RETRY_HOOKS, R.drawable.msg_retry, getString(R.string.PluginsRetryHooks)).red());
-            items.add(UItem.asShadow(getString(R.string.PluginsHooksBrokenInfo)));
+            String info = getString(R.string.PluginsHooksBrokenInfo);
+            if (hookInitError != null && !hookInitError.isEmpty()) {
+                info = info + "\n" + hookInitError;
+            }
+            items.add(UItem.asShadow(info));
         }
         items.add(UItem.asHeader(getString(R.string.Settings)));
         items.add(PluginUiItem.check(ID_DEVELOPER_MODE,

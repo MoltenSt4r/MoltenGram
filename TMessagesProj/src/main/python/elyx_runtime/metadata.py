@@ -57,13 +57,22 @@ def _normalize_keys(raw: Dict[str, Any]) -> Dict[str, Any]:
 
 def _exec_python_mapping(name: str, source: str) -> Dict[str, Any]:
     """Execute a .py metadata/locale file and collect simple public values."""
-    namespace: Dict[str, Any] = {"__name__": "__elyx_data__", "__file__": name}
+    import sys
+    import types
+    import uuid
+
+    mod_name = f"__elyx_data_{uuid.uuid4().hex}__"
+    module = types.ModuleType(mod_name)
+    module.__file__ = name
+    sys.modules[mod_name] = module
     try:
-        exec(compile(source, name, "exec"), namespace)
+        exec(compile(source, name, "exec"), module.__dict__)
     except Exception as e:
         raise MetainfoError(f"cannot execute Python file {name}: {type(e).__name__}: {e}")
+    finally:
+        sys.modules.pop(mod_name, None)
     collected: Dict[str, Any] = {}
-    for key, value in namespace.items():
+    for key, value in module.__dict__.items():
         if key.startswith("_") or callable(value):
             continue
         if isinstance(value, (str, int, float, bool, list, tuple, dict)) or value is None:
