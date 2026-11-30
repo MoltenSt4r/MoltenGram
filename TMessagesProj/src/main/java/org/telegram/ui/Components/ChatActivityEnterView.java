@@ -1232,6 +1232,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         public void updateColors() {
             int dotColor = getThemedColor(Theme.key_chat_recordedVoiceDot);
             int background = getThemedColor(Theme.key_chat_messagePanelBackground);
+            int greyColor = getThemedColor(Theme.key_chat_messagePanelVoiceDelete);
             redDotPaint.setColor(dotColor);
             drawable.beginApplyLayerColors();
             // [DICTATION] no red bin: the red recording dot cross-fades into a grey bin (see onDraw)
@@ -6631,7 +6632,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         MediaDataController.getInstance(currentAccount).pushDraftVoiceMessage(dialog_id, parentFragment != null && parentFragment.isTopic ? parentFragment.getTopicId() : 0, null);
         MediaController.getInstance().stopRecording(0, false, 0, false, 0);
         cancelVoiceTranscription();
-        if (processSendingText(text, notify, scheduleDate, scheduleRepeatPeriod, payStars)) {
+        if (processSendingText(text, notify, scheduleDate, scheduleRepeatPeriod, payStars, null)) {
             if (delegate != null) {
                 delegate.onMessageSend(text, notify, scheduleDate, scheduleRepeatPeriod, payStars);
             }
@@ -10958,7 +10959,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                         // at rest: EXACTLY the stock icon colour, alpha included (the semi-transparent composer grey)
                         if (dictEmojiTint == 0) return;
                         dictEmojiTint = 0;
-                        emojiButton.setColorFilter(new PorterDuffColorFilter(base, PorterDuff.Mode.SRC_IN));
+                        if (emojiButton instanceof ImageView) ((ImageView) emojiButton).setColorFilter(new PorterDuffColorFilter(base, PorterDuff.Mode.SRC_IN));
                         return;
                     }
                     // the tint blends in proportionally to the glow, alpha too (stock alpha → opaque bright colour)
@@ -10972,7 +10973,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                         if (dictEmojiFilters.size() > 512) dictEmojiFilters.clear();
                         dictEmojiFilters.put(q, f);
                     }
-                    emojiButton.setColorFilter(f);
+                    if (emojiButton instanceof ImageView) ((ImageView) emojiButton).setColorFilter(f);
                 }
                 @Override public void setEmojiShown(float t) {
                     dictationEmojiShown = t;
@@ -13464,6 +13465,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                 color = getThemedColor(getSendButtonBackgroundKey());
             }
             boolean captionNearAttach = isCaptionNearAttach();
+            // a recording (paused too) has its own panel in the input: the attach button is neither in it nor over it
+            final boolean recordShown = recordInterfaceState != 0 || audioToSend != null || videoToSendMessageObject != null;
+            final boolean attachInInput = !captionNearAttach && !recordShown;
 
             if (color != sendButtonBackgroundColor) {
                 sendButtonBackgroundColor = color;

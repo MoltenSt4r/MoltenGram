@@ -55,7 +55,7 @@ public class WidgetEngineService extends Service {
             } catch (Throwable ignored) {
             }
         }
-        if (org.telegram.messenger.BuildConfig.DEBUG_PRIVATE_VERSION) Log.i(TAG, "app zygote: library and bundles in " + (SystemClock.uptimeMillis() - start) + " ms");
+        if (org.telegram.messenger.BuildVars.DEBUG_PRIVATE_VERSION) Log.i(TAG, "app zygote: library and bundles in " + (SystemClock.uptimeMillis() - start) + " ms");
     }
 
     private static final String TAG = "WidgetEngine";
@@ -103,7 +103,7 @@ public class WidgetEngineService extends Service {
             long session = WidgetSandboxNative.create(key.getBytes(StandardCharsets.UTF_8), html, theme, width, density,
                     cpuMultiplier, locale, storage, sdk, stoppedLabel, visible, new WidgetEngineBackend(callback, density));
             Memory.sessionStarted();
-            if (org.telegram.messenger.BuildConfig.DEBUG_PRIVATE_VERSION) Log.i(TAG, "session in " + (SystemClock.uptimeMillis() - start) + " ms (bundles " + bundles + " ms)");
+            if (org.telegram.messenger.BuildVars.DEBUG_PRIVATE_VERSION) Log.i(TAG, "session in " + (SystemClock.uptimeMillis() - start) + " ms (bundles " + bundles + " ms)");
             return session;
         }
 
@@ -180,7 +180,7 @@ public class WidgetEngineService extends Service {
                 long fonts = SystemClock.uptimeMillis() - start - bundles;
                 // The validator's bundle, evaluated ahead of the first session: most of what its create waits for.
                 WidgetSandboxNative.prepare(key.getBytes(StandardCharsets.UTF_8));
-                if (org.telegram.messenger.BuildConfig.DEBUG_PRIVATE_VERSION) Log.i(TAG, "warm: bundles in " + bundles + " ms, fonts in " + fonts + " ms, the validator in "
+                if (org.telegram.messenger.BuildVars.DEBUG_PRIVATE_VERSION) Log.i(TAG, "warm: bundles in " + bundles + " ms, fonts in " + fonts + " ms, the validator in "
                         + (SystemClock.uptimeMillis() - start - bundles - fonts) + " ms");
             } catch (RuntimeException error) {
                 Log.e(TAG, "warmup failed", error);  // the first session reports it
@@ -189,7 +189,7 @@ public class WidgetEngineService extends Service {
 
         @Override
         public void debug(boolean conformance, boolean attackScan, byte[] limits) {
-            if (!org.telegram.messenger.BuildConfig.DEBUG_PRIVATE_VERSION) return;
+            if (!org.telegram.messenger.BuildVars.DEBUG_PRIVATE_VERSION) return;
             WidgetSandboxNative.conformance(conformance);
             WidgetSandboxNative.attackScan(attackScan);
             WidgetSandboxNative.limits(limits);
@@ -271,7 +271,7 @@ public class WidgetEngineService extends Service {
         long library = SystemClock.uptimeMillis() - start;
         // Before the first session: everything widget code could reach runs under it.
         // The filter's own line, its self-test and the start-up times are a private build's: a process starts per widget.
-        final boolean verbose = org.telegram.messenger.BuildConfig.DEBUG_PRIVATE_VERSION;
+        final boolean verbose = org.telegram.messenger.BuildVars.DEBUG_PRIVATE_VERSION;
         int seccomp = installSeccomp(SECCOMP_ENFORCE, verbose);
         if (seccomp == 0) {
             if (verbose) seccompSelfTest();
@@ -298,7 +298,7 @@ public class WidgetEngineService extends Service {
     public IBinder onBind(Intent intent) {
         // Debug (WidgetConformanceActivity --ez noFilter true): as on a kernel that has no filter, to see the client
         // take the refusal. The filter itself stays on.
-        if (org.telegram.messenger.BuildConfig.DEBUG_PRIVATE_VERSION && intent.getBooleanExtra("noFilter", false)) unfiltered = true;
+        if (org.telegram.messenger.BuildVars.DEBUG_PRIVATE_VERSION && intent.getBooleanExtra("noFilter", false)) unfiltered = true;
         return engine;
     }
 
