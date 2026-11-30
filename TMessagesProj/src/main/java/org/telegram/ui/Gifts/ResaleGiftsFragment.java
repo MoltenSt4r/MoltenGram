@@ -40,6 +40,7 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.AppGlobalConfig;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
@@ -90,6 +91,7 @@ import org.telegram.ui.Stars.StarGiftSheet;
 import org.telegram.ui.Stars.StarsController;
 import org.telegram.ui.Stars.StarsIntroActivity;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -114,7 +116,7 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
         this.gift_name = gift_name;
         this.gift_id = gift_id;
         this.resourceProvider = resourcesProvider;
-        list = new ResaleGiftsList(currentAccount, gift_id, this::updateList);
+        list = new ResaleGiftsList(currentAccount, gift_id, this::updateList).forRecipient(dialogId);
         list.load();
     }
 
@@ -233,9 +235,20 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
         fragmentView.addView(actionBar);
 
         emptyView = new LargeEmptyView(context, v -> {
+            final boolean nothingToReset = list.notSelectedBackdropAttributes.isEmpty() && list.notSelectedModelAttributes.isEmpty() && list.notSelectedPatternAttributes.isEmpty() && !list.hasListingFilters();
             list.notSelectedBackdropAttributes.clear();
             list.notSelectedModelAttributes.clear();
             list.notSelectedPatternAttributes.clear();
+            if (nothingToReset) {
+                // the sources picked when the catalog opens are what is empty: all the shown ones instead, or a source
+                // that is shown but not picked by default ("For Grams" next to the default Stars) can't be reached
+                list.pickAllListingFilters();
+            } else {
+                list.clearListingFilters();
+            }
+            if (onlyStarsCheckbox != null) {
+                onlyStarsCheckbox.setChecked(list.isStarsOnly(), true);
+            }
             list.reload();
         }, resourceProvider);
         emptyViewVisible = false;
@@ -243,7 +256,11 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
         emptyView.setScaleX(0.95f);
         emptyView.setScaleY(0.95f);
         emptyView.setVisibility(View.GONE);
-        fragmentView.addView(emptyView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL, 0, 0, 0, -45));
+        fragmentView.addView(emptyView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
+        // a catalog with no source to ask is empty before this view is there: the list has filled its items without it
+        if (list.gifts.isEmpty() && !list.loading && list.endReached) {
+            updateEmptyView(true);
+        }
 
         filtersContainer = new LinearLayout(context);
         filtersContainer.setPadding(dp(11), 0, dp(11), 0);
@@ -267,9 +284,10 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
         checkboxLayout.setOrientation(LinearLayout.HORIZONTAL);
 
         final CheckBox2 checkbox = new CheckBox2(context, 24, resourceProvider);
+        onlyStarsCheckbox = checkbox;
         checkbox.setColor(Theme.key_radioBackgroundChecked, Theme.key_checkboxDisabled, Theme.key_checkboxCheck);
         checkbox.setDrawUnchecked(true);
-        checkbox.setChecked(false, false);
+        checkbox.setChecked(list.isStarsOnly(), false);
         checkbox.setDrawBackgroundAsArc(10);
         checkbox.setTranslationX(dp(4));
         checkbox.setScaleX(0.8f);
@@ -293,14 +311,22 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
             .setRadius(dp(18)));
         onlyStarsContainer.setOnClickListener(v -> {
             if (list != null) {
-                list.starsOnly = !list.starsOnly;
-                checkbox.setChecked(list.starsOnly, true);
-                list.reload();
+                if (list.isStarsOnly()) {
+                    // all the shown sources: those picked when the catalog opens may be Stars alone again
+                    list.setListingFilters(true, true, true);
+                } else {
+                    list.setListingFilters(true, false, false);
+                }
+                checkbox.setChecked(list.isStarsOnly(), true);
             }
         });
         onlyStarsContainer.addView(checkboxLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT));
         ScaleStateListAnimator.apply(onlyStarsContainer, 0.04f, 1.5f);
-        fragmentView.addView(onlyStarsContainer, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 36 + 8 + 8, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM, 0, 0, 0, AndroidUtilities.navigationBarHeight / AndroidUtilities.density));
+        fragmentView.addView(onlyStarsContainer, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, FILTER_HEIGHT_DP + 8 + 8, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM));
+        // "Stars only" means something only next to another shown source
+        if (!list.canFilterStars() || !list.canFilterTon() && !list.canFilterFragment()) {
+            onlyStarsContainer.setVisibility(View.GONE);
+        }
 
         StarsController tc = StarsController.getTonInstance(currentAccount);
         if (tc.balanceAvailable() && !tc.getBalanceAmount().isZero()) {
@@ -352,21 +378,39 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
                 .add(R.drawable.menu_sort_number, getString(ResaleGiftsList.Sorting.BY_NUMBER.buttonStringResId), () -> {
                     list.setSorting(ResaleGiftsList.Sorting.BY_NUMBER);
                 })
-                .addGap()
-                .addChecked(!list.starsOnly, getString(R.string.GiftResaleFilterAllListings), () -> {
-                    if (list.starsOnly) {
-                        list.starsOnly = false;
-                        checkbox.setChecked(false, true);
-                        list.reload();
-                    }
-                })
-                .addChecked(list.starsOnly, getString(R.string.GiftResaleFilterForStarsOnly), () -> {
-                    if (!list.starsOnly) {
-                        list.starsOnly = true;
-                        checkbox.setChecked(true, true);
-                        list.reload();
-                    }
-                })
+                .addGap();
+            final ActionBarMenuSubItem[] checks = new ActionBarMenuSubItem[4];
+            // several filters are often picked at once: a filter toggles in place, the menu stays open
+            final Runnable updateChecks = () -> {
+                options.dontDismiss();
+                checkbox.setChecked(list.isStarsOnly(), true);
+                if (checks[1] != null) checks[1].setChecked(list.starsOnly);
+                if (checks[2] != null) checks[2].setChecked(list.tonOnly);
+                if (checks[3] != null) checks[3].setChecked(list.fragmentOnly);
+            };
+            // the sources in this order: For Grams, For Stars, From Fragment, each shown by appConfig; one always stays picked
+            if (list.canFilterTon()) {
+                options.addChecked(list.tonOnly, getString(R.string.GiftResaleFilterForTon), () -> {
+                    list.setListingFilters(list.starsOnly, !list.tonOnly, list.fragmentOnly);
+                    updateChecks.run();
+                });
+                checks[2] = options.getLast();
+            }
+            if (list.canFilterStars()) {
+                options.addChecked(list.starsOnly, getString(R.string.GiftResaleFilterForStars), () -> {
+                    list.setListingFilters(!list.starsOnly, list.tonOnly, list.fragmentOnly);
+                    updateChecks.run();
+                });
+                checks[1] = options.getLast();
+            }
+            if (list.canFilterFragment()) {
+                options.addChecked(list.fragmentOnly, getString(R.string.GiftResaleFilterFromFragment), () -> {
+                    list.setListingFilters(list.starsOnly, list.tonOnly, !list.fragmentOnly);
+                    updateChecks.run();
+                });
+                checks[3] = options.getLast();
+            }
+            options
                 .setDrawScrim(false)
                 .setOnTopOfScrim()
                 .translate(0, dp(-8))
@@ -399,6 +443,8 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
                 if (bCount == null) return -1;
                 return bCount - aCount;
             });
+            // several values are often picked at once: a click toggles in place, the menu stays open
+            final UniversalRecyclerView[] listViewRef = new UniversalRecyclerView[1];
             final UniversalRecyclerView listView = new UniversalRecyclerView(this, (items, adapter) -> {
                 final String q = query[0].toLowerCase(), tq = AndroidUtilities.translitSafe(q);
                 final boolean allSelected = list.notSelectedModelAttributes.isEmpty();
@@ -430,7 +476,7 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
                     list.notSelectedModelAttributes.remove(document_id);
                 }
                 list.reload();
-                ie.dismiss();
+                if (listViewRef[0] != null) listViewRef[0].adapter.update(true);
             }, null) {
                 @Override
                 protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
@@ -441,6 +487,7 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
                 }
             };
             listView.adapter.setApplyBackground(false);
+            listViewRef[0] = listView;
 
             FrameLayout searchLayout = new FrameLayout(context);
             ImageView searchIcon = new ImageView(context);
@@ -480,6 +527,8 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
                     if (list.notSelectedModelAttributes.isEmpty()) return;
                     list.notSelectedModelAttributes.clear();
                     list.reload();
+                    if (listViewRef[0] != null) listViewRef[0].adapter.update(true);
+                    ie.dontDismiss();
                 });
             }
             ie.addView(listView);
@@ -512,6 +561,8 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
                 if (bCount == null) return -1;
                 return bCount - aCount;
             });
+            // several values are often picked at once: a click toggles in place, the menu stays open
+            final UniversalRecyclerView[] listViewRef = new UniversalRecyclerView[1];
             final UniversalRecyclerView listView = new UniversalRecyclerView(this, (items, adapter) -> {
                 final String q = query[0].toLowerCase(), tq = AndroidUtilities.translitSafe(q);
                 final boolean allSelected = list.notSelectedBackdropAttributes.isEmpty();
@@ -543,7 +594,7 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
                     list.notSelectedBackdropAttributes.remove(backdrop_id);
                 }
                 list.reload();
-                ie.dismiss();
+                if (listViewRef[0] != null) listViewRef[0].adapter.update(true);
             }, null) {
                 @Override
                 protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
@@ -554,6 +605,7 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
                 }
             };
             listView.adapter.setApplyBackground(false);
+            listViewRef[0] = listView;
 
             FrameLayout searchLayout = new FrameLayout(context);
             ImageView searchIcon = new ImageView(context);
@@ -593,6 +645,8 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
                     if (list.notSelectedBackdropAttributes.isEmpty()) return;
                     list.notSelectedBackdropAttributes.clear();
                     list.reload();
+                    if (listViewRef[0] != null) listViewRef[0].adapter.update(true);
+                    ie.dontDismiss();
                 });
             }
             ie.addView(listView);
@@ -625,6 +679,8 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
                 if (bCount == null) return -1;
                 return bCount - aCount;
             });
+            // several values are often picked at once: a click toggles in place, the menu stays open
+            final UniversalRecyclerView[] listViewRef = new UniversalRecyclerView[1];
             final UniversalRecyclerView listView = new UniversalRecyclerView(this, (items, adapter) -> {
                 final String q = query[0].toLowerCase(), tq = AndroidUtilities.translitSafe(q);
                 final boolean allSelected = list.notSelectedPatternAttributes.isEmpty();
@@ -656,7 +712,7 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
                     list.notSelectedPatternAttributes.remove(document_id);
                 }
                 list.reload();
-                ie.dismiss();
+                if (listViewRef[0] != null) listViewRef[0].adapter.update(true);
             }, null) {
                 @Override
                 protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
@@ -667,6 +723,7 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
                 }
             };
             listView.adapter.setApplyBackground(false);
+            listViewRef[0] = listView;
 
             FrameLayout searchLayout = new FrameLayout(context);
             ImageView searchIcon = new ImageView(context);
@@ -706,6 +763,8 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
                     if (list.notSelectedPatternAttributes.isEmpty()) return;
                     list.notSelectedPatternAttributes.clear();
                     list.reload();
+                    if (listViewRef[0] != null) listViewRef[0].adapter.update(true);
+                    ie.dontDismiss();
                 });
             }
             ie.addView(listView);
@@ -720,6 +779,141 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
         return fragmentView;
     }
 
+    /** A filter on a pill of glass under the header, like the header's buttons; its menu grows out of the pill. */
+    private void addFilterPill(Filter filter, boolean last) {
+        final int padding = dp(Filter.GLASS_PADDING_DP);
+        final FrameLayout pill = new FrameLayout(getContext());
+        pill.setPadding(padding, padding, padding, padding);
+        pill.setBackground(getBaseSimpleGlass().factory.create(pill)
+            .setColorProvider(filterGlassColors)
+            .setRadius(dp(FILTER_HEIGHT_DP / 2f))
+            .setPadding(padding));
+        pill.addView(filter, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, FILTER_HEIGHT_DP));
+        pill.setOnClickListener(v -> filter.performClick());
+        ScaleStateListAnimator.apply(pill);
+        filtersContainer.addView(pill, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 0, 0, last ? 0 : Filter.GAP_MARGIN_DP, 0));
+    }
+
+    /** Opens the filter's menu in the screen's menu overlay, growing out of its pill; the rows dismissing it pour it back. */
+    private void showFilterMenu(Filter filter, ItemOptions options) {
+        final SimpleActionBarMenuOverlay overlay = getSimpleMenuOverlay();
+        if (overlay == null || !(options.getLayout() instanceof ActionBarPopupWindow.ActionBarPopupWindowLayout) || !(filter.getParent() instanceof FrameLayout)) {
+            options.show();
+            return;
+        }
+        final ActionBarPopupWindow.ActionBarPopupWindowLayout layout = (ActionBarPopupWindow.ActionBarPopupWindowLayout) options.getLayout();
+        filterMenuHost.set((FrameLayout) filter.getParent(), filter, overlay);
+        // without a popup window ItemOptions#dismiss only runs this
+        options.setOnDismiss(() -> overlay.close(true));
+        overlay.setOnClosed(() -> AndroidUtilities.hideKeyboard(layout));
+        overlay.open(filterMenuHost, layout);
+    }
+
+    private BlurredBackgroundColorProvider filterGlassColors;
+    private final FilterMenuHost filterMenuHost = new FilterMenuHost();
+
+    /** The menus of the filters' pills, growing out of the pill's glass as the menus of the header's buttons. */
+    private class FilterMenuHost implements MenuOverlayHost {
+        private FrameLayout pill;
+        private Filter filter;
+        private SimpleActionBarMenuOverlay overlay;
+        private boolean shown;
+
+        void set(FrameLayout pill, Filter filter, SimpleActionBarMenuOverlay overlay) {
+            if (shown && this.pill != null && this.pill != pill) {
+                this.pill.setVisibility(View.VISIBLE);
+            }
+            this.pill = pill;
+            this.filter = filter;
+            this.overlay = overlay;
+        }
+
+        @Nullable
+        @Override
+        public BlurredBackgroundDrawable createMenuGlass(View owner) {
+            return getBaseSimpleGlass().menuFactory.create(owner).setColorProvider(filterGlassColors).setRadius(dp(23)).setPadding(dp(6));
+        }
+
+        @Nullable
+        @Override
+        public BlurredBackgroundColorProvider getMenuGlassColorProvider() {
+            return filterGlassColors;
+        }
+
+        @Override
+        public int getButtonsGlassBackgroundColor() {
+            return filterGlassColors.getBackgroundColor();
+        }
+
+        @Nullable
+        @Override
+        public BlurredBackgroundColorProvider getButtonsGlassColorProvider() {
+            return filterGlassColors;
+        }
+
+        @Override
+        public boolean hasMenuGlassStroke() {
+            return true;
+        }
+
+        @Override
+        public void setMenuGlassFrostedProgress(float progress) {
+            final GlassSourceCrossfade source = getBaseSimpleGlass().menuGlassSource;
+            if (source != null) {
+                source.setProgress(progress);
+            }
+        }
+
+        @Override
+        public boolean getMenuItemGlassRect(@Nullable ActionBarMenuItem item, RectF out) {
+            final int padding = dp(Filter.GLASS_PADDING_DP);
+            out.set(padding, padding, pill.getWidth() - padding, pill.getHeight() - padding);
+            return true;
+        }
+
+        @Override
+        public View getMenuView() {
+            return filter;
+        }
+
+        @Override
+        public void setMenuOverlay(@Nullable SimpleActionBarMenuOverlay overlay, @Nullable ActionBarMenuItem item) {
+            shown = overlay != null;
+            // the overlay draws the pill's glass and its text while the menu is shown
+            pill.setVisibility(shown ? View.INVISIBLE : View.VISIBLE);
+        }
+
+        @Nullable
+        @Override
+        public SimpleActionBarMenuOverlay getOpenMenuOverlay() {
+            return shown ? overlay : null;
+        }
+
+        @Nullable
+        @Override
+        public Theme.ResourcesProvider getMenuResourcesProvider() {
+            return resourceProvider;
+        }
+
+        @NonNull
+        @Override
+        public View getMenuHostView() {
+            return pill;
+        }
+
+        @Override
+        public boolean isMenuCentered() {
+            return true;
+        }
+
+        /** As the chat's header menu: the menu starts a little above the pill. */
+        @Override
+        public int getMenuRise() {
+            return dp(8);
+        }
+    }
+
+    private CheckBox2 onlyStarsCheckbox;
     private boolean filtersShown = true;
     private void setFiltersShown(boolean show, boolean animated) {
         if (filtersShown == show) return;
@@ -760,7 +954,9 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
     }
 
     private void updateList(boolean first) {
-        if (list.getTotalCount() > 12) {
+        // With Fragment listings available the filters stay reachable: those lots are only shown by the "From Fragment" filter.
+        // So do they while a shown source isn't picked when the catalog opens ("visible"): the filters are its only way in
+        if (list.getTotalCount() > 12 || list.canFilterFragment() || list.hasSourceOffByDefault()) {
             setFiltersShown(true, true);
         }
         if (listView != null && listView.adapter != null) {
@@ -788,7 +984,7 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
             final int selectedCount = list.patternAttributes.size() - list.notSelectedPatternAttributes.size();
             patternButton.setValue(selectedCount <= 0 || selectedCount == list.patternAttributes.size() ? getString(R.string.Gift2ResaleFilterSymbol) : formatPluralStringComma("Gift2ResaleFilterSymbols", selectedCount));
         }
-        if (isLoadingVisible()) {
+        if (listView != null && isLoadingVisible()) {
             list.load();
         }
         boolean show = (list.loading || list.getTotalCount() > 0) && (!list.notSelectedModelAttributes.isEmpty() || !list.notSelectedBackdropAttributes.isEmpty() || !list.notSelectedPatternAttributes.isEmpty());
@@ -826,6 +1022,8 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
     }
 
     private void updateEmptyView(boolean visible) {
+        // the list fills its items once before the empty view is created
+        if (emptyView == null) return;
         if (emptyViewVisible == visible) return;
         emptyViewVisible = visible;
         emptyView.setVisibility(View.VISIBLE);
@@ -863,8 +1061,8 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
             sheet.set(gift.slug, gift, list);
             sheet.setOnBoughtGift((boughtGift, dialogId, fragmentsImmediately) -> {
                 if (dialogId == UserConfig.getInstance(currentAccount).getClientUserId()) {
-                    list.gifts.remove(boughtGift);
-                    updateList(false);
+                    // with the total count, for the "N listings" subtitle; it updates the list itself
+                    list.removeGift(boughtGift);
                     if (dialogId == UserConfig.getInstance(currentAccount).getClientUserId()) {
                         BulletinFactory.of(this)
                             .createSimpleBulletin(boughtGift.getDocument(), getString(R.string.BoughtResoldGiftTitle), formatString(R.string.BoughtResoldGiftText, boughtGift.title + " #" + LocaleController.formatNumber(boughtGift.num, ',')))
@@ -936,6 +1134,42 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
         }
     }
 
+    /** The lists that are alive, for {@link #onLotSynced}: held weakly, a list goes with its screen. UI thread only. */
+    private static final ArrayList<WeakReference<ResaleGiftsList>> liveLists = new ArrayList<>();
+
+    /**
+     * The server shows the new state of an on-chain lot that was unlisted or repriced (OnchainGiftSale.syncGiftState).
+     * An open catalog still holds the old object: its cell keeps the old price, and a second Unlist of a lot that is
+     * gone fails. A gift that is no longer a lot leaves the list, a lot is replaced with the fresh gift in place.
+     * UI thread only.
+     */
+    public static void onLotSynced(int account, TL_stars.TL_starGiftUnique fresh) {
+        if (fresh == null || TextUtils.isEmpty(fresh.slug)) return;
+        final boolean lot = OnchainGiftSale.isOnchainLot(fresh);
+        // over a copy: a list's listener is called from here, and a new list registers itself
+        for (final WeakReference<ResaleGiftsList> ref : new ArrayList<>(liveLists)) {
+            final ResaleGiftsList list = ref.get();
+            if (list == null) {
+                liveLists.remove(ref);
+                continue;
+            }
+            if (list.account != account || list.gift_id != fresh.gift_id) continue;
+            for (int i = 0; i < list.gifts.size(); i++) {
+                final TL_stars.TL_starGiftUnique gift = list.gifts.get(i);
+                if (!fresh.slug.equals(gift.slug)) continue;
+                // only an on-chain lot is synced: a listing made off-chain is not touched
+                if (!OnchainGiftSale.isOnchainLot(gift)) break;
+                if (!lot) {
+                    list.removeGift(gift);
+                } else {
+                    list.gifts.set(i, fresh);
+                    if (list.onUpdate != null) list.onUpdate.run(false);
+                }
+                break;
+            }
+        }
+    }
+
     public static class ResaleGiftsList implements StarsController.IGiftsList {
         private final int account;
         public final long gift_id;
@@ -987,12 +1221,32 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
 
         }
 
+        /** A lot that was bought (an on-chain purchase that went through): out of the loaded list, by its slug. */
+        public void removeGift(TL_stars.TL_starGiftUnique gift) {
+            if (gift == null) return;
+            for (int i = 0; i < gifts.size(); i++) {
+                final TL_stars.TL_starGiftUnique g = gifts.get(i);
+                if (g == gift || g.slug != null && g.slug.equals(gift.slug)) {
+                    gifts.remove(i);
+                    if (totalCount > 0) totalCount--;
+                    if (onUpdate != null) onUpdate.run(false);
+                    return;
+                }
+            }
+        }
+
         private String last_offset;
 
         public ResaleGiftsList(int account, long gift_id, Utilities.Callback<Boolean> onUpdate) {
             this.account = account;
             this.gift_id = gift_id;
             this.onUpdate = onUpdate;
+            clearListingFilters();
+            // for onLotSynced; the lists that are gone leave on the way
+            for (int i = liveLists.size() - 1; i >= 0; --i) {
+                if (liveLists.get(i).get() == null) liveLists.remove(i);
+            }
+            liveLists.add(new WeakReference<>(this));
         }
 
         @Override
@@ -1005,7 +1259,127 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
 
         }
 
+        /**
+         * The picked listing sources ("For Stars", "For TON", "From Fragment"): the server returns their union. Stars and
+         * TON are picked when the catalog opens by appConfig (stargifts_stars_resale / stargifts_ton_resale "default"),
+         * From Fragment whenever it is on. At least one shown source stays picked.
+         */
         private boolean starsOnly;
+        private boolean tonOnly;
+        private boolean fragmentOnly;
+
+        public void setListingFilters(boolean starsOnly, boolean tonOnly, boolean fragmentOnly) {
+            starsOnly = starsOnly && canFilterStars();
+            tonOnly = tonOnly && canFilterTon();
+            fragmentOnly = fragmentOnly && canFilterFragment();
+            if (!starsOnly && !tonOnly && !fragmentOnly) return;
+            if (this.starsOnly == starsOnly && this.tonOnly == tonOnly && this.fragmentOnly == fragmentOnly) return;
+            this.starsOnly = starsOnly;
+            this.tonOnly = tonOnly;
+            this.fragmentOnly = fragmentOnly;
+            reload();
+        }
+
+        /** Back to the sources picked when the catalog opens, without reloading. */
+        public void clearListingFilters() {
+            final AppGlobalConfig config = MessagesController.getInstance(account).config;
+            starsOnly = AppGlobalConfig.RESALE_FILTER_DEFAULT.equals(AppGlobalConfig.resaleFilterMode(config.stargiftsStarsResale));
+            tonOnly = AppGlobalConfig.RESALE_FILTER_DEFAULT.equals(AppGlobalConfig.resaleFilterMode(config.stargiftsTonResale));
+            fragmentOnly = canFilterFragment();
+            if (!starsOnly && !tonOnly && !fragmentOnly) {
+                // nothing picked by default: the shown sources, so that the catalog isn't empty
+                starsOnly = canFilterStars();
+                tonOnly = canFilterTon();
+            }
+        }
+
+        /** All the shown sources, those not picked when the catalog opens too, without reloading. */
+        public void pickAllListingFilters() {
+            starsOnly = canFilterStars();
+            tonOnly = canFilterTon();
+            fragmentOnly = canFilterFragment();
+        }
+
+        /** A shown source that isn't picked when the catalog opens (appConfig "visible"). */
+        public boolean hasSourceOffByDefault() {
+            final boolean stars = starsOnly, ton = tonOnly, fragment = fragmentOnly;
+            clearListingFilters();
+            final boolean off = canFilterStars() && !starsOnly || canFilterTon() && !tonOnly;
+            starsOnly = stars;
+            tonOnly = ton;
+            fragmentOnly = fragment;
+            return off;
+        }
+
+        /** Whether the picked sources differ from those picked when the catalog opens. */
+        public boolean hasListingFilters() {
+            final boolean stars = starsOnly, ton = tonOnly, fragment = fragmentOnly;
+            clearListingFilters();
+            final boolean changed = stars != starsOnly || ton != tonOnly || fragment != fragmentOnly;
+            starsOnly = stars;
+            tonOnly = ton;
+            fragmentOnly = fragment;
+            return changed;
+        }
+
+        public boolean isStarsOnly() {
+            return starsOnly && !tonOnly && !fragmentOnly;
+        }
+
+        public boolean isStarsPicked() {
+            return starsOnly;
+        }
+
+        public boolean isTonPicked() {
+            return tonOnly;
+        }
+
+        public boolean isFragmentPicked() {
+            return fragmentOnly;
+        }
+
+        private int hiddenOnchainCount;
+
+        public boolean canFilterStars() {
+            return !AppGlobalConfig.RESALE_FILTER_HIDDEN.equals(AppGlobalConfig.resaleFilterMode(MessagesController.getInstance(account).config.stargiftsStarsResale));
+        }
+
+        /** "For TON": the TON listings, fixed price sales among them. */
+        public boolean canFilterTon() {
+            return !AppGlobalConfig.RESALE_FILTER_HIDDEN.equals(AppGlobalConfig.resaleFilterMode(MessagesController.getInstance(account).config.stargiftsTonResale));
+        }
+
+        /**
+         * "From Fragment": the legacy Fragment listings, by stargifts_fragment_resale_enabled. Fragment can't send a gift
+         * to someone else, so the item is gone when the catalog is opened from "Send a Gift" to another peer.
+         */
+        public boolean canFilterFragment() {
+            // nor without the built-in wallet: a Fragment lot is paid for from it
+            return !for_craft && !forOther && fragmentListingsEnabled() && MessagesController.getInstance(account).config.walletAvailable.get();
+        }
+
+        private boolean forOther;
+
+        private boolean offchainOnly;
+        /**
+         * Only the lots bought through Telegram's invoice flow (Stars and off-chain TON): for a screen that buys with
+         * getResellingGiftForm (the profile color picker). Sends no source flags, so the server keeps its old catalog
+         * without on-chain lots, and drops any on-chain lot that comes anyway.
+         */
+        public ResaleGiftsList offchainOnly() {
+            offchainOnly = true;
+            return this;
+        }
+        /** The peer the bought gift goes to: anyone but oneself (0 or the own id) takes the Fragment listings out. */
+        public ResaleGiftsList forRecipient(long dialogId) {
+            forOther = dialogId != 0 && dialogId != UserConfig.getInstance(account).getClientUserId();
+            if (forOther) clearListingFilters();
+            return this;
+        }
+
+        private boolean fragmentListingsEnabled() {
+            return MessagesController.getInstance(account).config.stargiftsFragmentResaleEnabled.get();
+        }
 
         private boolean for_craft;
         public ResaleGiftsList forCraft() {
@@ -1021,13 +1395,38 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
         }
         public void load(boolean force) {
             if (loading || !force && endReached) return;
+            if (!for_craft && !offchainOnly && !(starsOnly && canFilterStars()) && !(tonOnly && canFilterTon()) && !(fragmentOnly && canFilterFragment())) {
+                // no source to ask for: appConfig hides them all, maybe while the catalog is open. A request without a
+                // flag would bring the old catalog (Stars + TON), the very lots that are hidden: an empty list, loaded
+                // to its end, instead
+                final boolean changed = !endReached || !gifts.isEmpty() || totalCount != 0;
+                endReached = true;
+                last_offset = null;
+                gifts.clear();
+                totalCount = 0;
+                hiddenOnchainCount = 0;
+                modelAttributesCounter.clear();
+                backdropAttributesCounter.clear();
+                patternAttributesCounter.clear();
+                if (changed && onUpdate != null) {
+                    // as a response would: load() is also called from the list's scroll and from the constructor
+                    AndroidUtilities.runOnUIThread(() -> onUpdate.run(true));
+                }
+                return;
+            }
             loading = true;
             final TL_stars.getResaleStarGifts req = new TL_stars.getResaleStarGifts();
             req.gift_id = gift_id;
             req.offset = last_offset == null ? "" : last_offset;
             req.limit = 15;
             req.for_craft = for_craft;
-            req.stars_only = starsOnly;
+            if (!for_craft && !offchainOnly) {
+                // the picked sources explicitly: ton_only brings the fixed price sales too, fragment_only the legacy
+                // Fragment lots. Without any flag the server keeps the old catalog (Stars + TON, no on-chain lots).
+                req.stars_only = starsOnly && canFilterStars();
+                req.ton_only = tonOnly && canFilterTon();
+                req.fragment_only = fragmentOnly && canFilterFragment();
+            }
             if (sorting == Sorting.BY_NUMBER) {
                 req.sort_by_num = true;
                 req.sort_by_price = false;
@@ -1084,17 +1483,24 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
                     MessagesController.getInstance(account).putChats(r.chats, false);
 
                     boolean first = false;
-                    totalCount = r.count;
                     if (TextUtils.isEmpty(req.offset)) {
                         first = true;
                         gifts.clear();
+                        hiddenOnchainCount = 0;
                     }
                     for (TL_stars.StarGift starGift : r.gifts) {
                         if (starGift instanceof TL_stars.TL_starGiftUnique) {
                             final TL_stars.TL_starGiftUnique gift = (TL_stars.TL_starGiftUnique) starGift;
+                            // without Fragment resale (appConfig) the user never sees Fragment lots, whatever comes
+                            // the color picker and crafting buy through the invoice flow: no on-chain lots there
+                            if (StarGiftSheet.isHiddenOnchainLot(account, gift) || (offchainOnly || for_craft) && OnchainGiftSale.isOnchainLot(gift)) {
+                                hiddenOnchainCount++;
+                                continue;
+                            }
                             gifts.add(gift);
                         }
                     }
+                    totalCount = Math.max(gifts.size(), r.count - hiddenOnchainCount);
                     endReached = gifts.size() >= totalCount || TextUtils.isEmpty(r.next_offset);
                     last_offset = r.next_offset;
                     loading = false;
@@ -1108,7 +1514,9 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
                         patternAttributes.addAll(findAttributes(r.attributes, TL_stars.starGiftAttributePattern.class));
                         attributes_hash = r.attributes_hash;
                     }
-                    if (!r.counters.isEmpty()) {
+                    // a first page replaces the counters even when empty: an explicitly picked source that is off
+                    // comes with none, and the previous source's counts must not stay
+                    if (!r.counters.isEmpty() || TextUtils.isEmpty(req.offset)) {
                         backdropAttributesCounter.clear();
                         patternAttributesCounter.clear();
                         modelAttributesCounter.clear();
@@ -1255,7 +1663,131 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(dp(26), MeasureSpec.EXACTLY));
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(fixedHeight, MeasureSpec.EXACTLY));
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        @Override
+        public boolean onTouchEvent(MotionEvent event) {
+            // on glass the pill takes the touches: it is pressed and scaled together with its glass
+            return !onGlass && super.onTouchEvent(event);
+        }
+    }
+
+    /**
+     * The balance on a glass pill at the right of the header: the stars, the Grams under them when there are some.
+     * With the built-in wallet the Grams are Gram Earnings plus the wallet: Fragment lots are paid from the wallet,
+     * Earnings can be moved there when they cover the rest.
+     */
+    public static class BalancePill extends LinearLayout implements NotificationCenter.NotificationCenterDelegate {
+        /** Around the glass, for its shadow and rim: the glass is as high as the header's buttons. */
+        public static final int GLASS_PADDING_DP = 6;
+
+        private final int currentAccount;
+        private final AnimatedTextView starsTextView;
+        private final AnimatedTextView tonTextView;
+        private final ColoredImageSpan[] starRef = new ColoredImageSpan[1];
+        private final ColoredImageSpan[] tonRef = new ColoredImageSpan[1];
+        private SpannableString loadingString;
+        private Utilities.Callback<Integer> onWidthChanged;
+        public long lastBalance = -1;
+
+        public BalancePill(Context context, int currentAccount, Theme.ResourcesProvider resourcesProvider) {
+            super(context);
+            this.currentAccount = currentAccount;
+            setOrientation(VERTICAL);
+            setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
+            final int padding = dp(GLASS_PADDING_DP);
+            setPadding(padding + dp(13), padding, padding + dp(14), padding);
+
+            starsTextView = createText(context, resourcesProvider);
+            addView(starsTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 18, Gravity.RIGHT));
+            tonTextView = createText(context, resourcesProvider);
+            addView(tonTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 18, Gravity.RIGHT));
+
+            updateBalance(false);
+        }
+
+        private static AnimatedTextView createText(Context context, Theme.ResourcesProvider resourcesProvider) {
+            final AnimatedTextView textView = new AnimatedTextView(context, false, true, false);
+            textView.adaptWidth = true;
+            textView.setTypeface(AndroidUtilities.bold());
+            textView.setTextSize(dp(14));
+            textView.setGravity(Gravity.RIGHT);
+            ThemeBind.textColor(textView, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+            return textView;
+        }
+
+        public void setOnWidthChanged(Utilities.Callback<Integer> onWidthChanged) {
+            this.onWidthChanged = onWidthChanged;
+        }
+
+        @Override
+        protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+            super.onSizeChanged(w, h, oldw, oldh);
+            if (onWidthChanged != null && w != oldw) {
+                onWidthChanged.run(w);
+            }
+        }
+
+        @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            updateBalance(false);
+            NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.starBalanceUpdated);
+            NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.walletUpdate);
+            if (withWallet() && org.telegram.ui.Wallet.GramWallet.getInstance(currentAccount).getAddress() == null) {
+                org.telegram.ui.Wallet.GramWallet.getInstance(currentAccount).invalidateState();
+            }
+        }
+
+        private boolean withWallet() {
+            return org.telegram.ui.TON.GramEarningsWithdraw.isAvailable(currentAccount);
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            super.onDetachedFromWindow();
+            NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.starBalanceUpdated);
+            NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.walletUpdate);
+        }
+
+        @Override
+        public void didReceivedNotification(int id, int account, Object... args) {
+            if (id == NotificationCenter.starBalanceUpdated || id == NotificationCenter.walletUpdate) {
+                updateBalance(true);
+            }
+        }
+
+        private void updateBalance(boolean animated) {
+            final StarsController c = StarsController.getInstance(currentAccount);
+            final StarsController tc = StarsController.getTonInstance(currentAccount);
+            final long balance = c.getBalance().amount; // loads it when not yet
+            final AmountUtils.Amount earnings = tc.getBalanceAmount();
+            final AmountUtils.Amount ton = withWallet() ?
+                AmountUtils.Amount.fromNano(earnings.asNano() + Math.max(0, org.telegram.ui.Wallet.GramWallet.getInstance(currentAccount).getBalance()), AmountUtils.Currency.TON) :
+                earnings;
+            if (!c.balanceAvailable() || !tc.balanceAvailable()) {
+                if (loadingString == null) {
+                    loadingString = new SpannableString("x");
+                    loadingString.setSpan(new LoadingSpan(starsTextView, dp(48)), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }
+                starsTextView.setText(loadingString, false);
+                tonTextView.setVisibility(GONE);
+                lastBalance = -1;
+                return;
+            }
+            starsTextView.setText(StarsIntroActivity.replaceStarsWithPlain("⭐️" + LocaleController.formatNumber(balance, ' '), 0.7f, starRef), animated);
+            if (ton.isZero()) {
+                tonTextView.setVisibility(GONE);
+            } else {
+                tonTextView.setVisibility(VISIBLE);
+                tonTextView.setText(StarsIntroActivity.replaceStarsWithPlain(true, "⭐️" + ton.round(2).asFormatString(), 0.7f, tonRef), animated);
+                if (tonRef[0] != null) {
+                    tonRef[0].setColorKey(Theme.key_telegram_color_text);
+                }
+            }
+            lastBalance = balance;
         }
     }
 
@@ -2087,7 +2619,7 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
                     final TL_stars.StarGift gift = (TL_stars.StarGift) item.object;
                     final boolean resale = item.red;
 
-                    if (!TextUtils.isEmpty(gift.gift_address) && willBeFirst) {
+                    if (!TextUtils.isEmpty(gift.gift_address) && willBeFirst && !MessagesController.getInstance(currentAccount).config.stargiftsCraftMintedFirstSource.get()) {
                         new AlertDialog.Builder(getContext(), resourcesProvider)
                             .setTitle(getString(R.string.GiftCraftCantChooseFirstTitle))
                             .setMessage(getString(R.string.GiftCraftCantChooseFirst))
@@ -2285,6 +2817,8 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
             int count = 0;
             for (final TL_stars.SavedStarGift gift : state.list.gifts) {
                 if (without.contains(gift.gift.id)) continue;
+                // an on-chain lot's NFT is in the sale contract: the server refuses to craft from it
+                if (OnchainGiftSale.isOnchainLot(gift.gift)) continue;
                 final boolean canCraft = gift.can_craft_at <= now;
                 items.add(GiftSheet.GiftCell.Factory.asStarGift(0, gift.gift, false, true, false, false, true).setEnabled(canCraft));
                 giftsEmpty = false;
