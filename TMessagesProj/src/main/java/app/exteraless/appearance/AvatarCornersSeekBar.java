@@ -34,6 +34,7 @@ public class AvatarCornersSeekBar extends FrameLayout {
         void run(int value);
     }
 
+    private final TextView headerTextView;
     private final AnimatedTextView headerValue;
     private final TextView leftTextView;
     private final TextView rightTextView;
@@ -54,7 +55,7 @@ public class AvatarCornersSeekBar extends FrameLayout {
         LinearLayout headerLayout = new LinearLayout(context);
         headerLayout.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
 
-        TextView headerTextView = new TextView(context);
+        headerTextView = new TextView(context);
         headerTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         headerTextView.setTypeface(AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM));
         headerTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader));
@@ -68,6 +69,8 @@ public class AvatarCornersSeekBar extends FrameLayout {
 
             @Override
             protected void onDraw(Canvas canvas) {
+                Theme.setDrawableColor(backgroundDrawable,
+                        Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader), 0.15f));
                 backgroundDrawable.setBounds(0, 0,
                         (int) (getPaddingLeft() + getDrawable().getCurrentWidth() + getPaddingRight()),
                         getMeasuredHeight());
@@ -141,6 +144,15 @@ public class AvatarCornersSeekBar extends FrameLayout {
             leftTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
             rightTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
         }
+    }
+
+    public void updateColors() {
+        headerTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader));
+        headerValue.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader));
+        headerValue.invalidate();
+        updateValues();
+        seekBarView.invalidate();
+        invalidate();
     }
 
     public void setValue(int value) {

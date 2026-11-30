@@ -33,7 +33,6 @@ public class AvatarCornersPreviewCell extends FrameLayout {
     public AvatarCornersPreviewCell(Context context, OnChanged onChanged) {
         super(context);
         setWillNotDraw(false);
-        setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
 
         int start = 0, end = AppearanceConfig.AVATAR_CORNERS_MAX;
         seekBar = new AvatarCornersSeekBar(context, value -> {
@@ -93,6 +92,13 @@ public class AvatarCornersPreviewCell extends FrameLayout {
 
     public void setNeedDivider(boolean needDivider) {
         this.needDivider = needDivider;
+    }
+
+    public void updateColors() {
+        if (seekBar != null) {
+            seekBar.updateColors();
+        }
+        invalidate();
     }
 
     @Override

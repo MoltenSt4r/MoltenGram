@@ -396,6 +396,61 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
     }
 
     @Override
+    public ArrayList<org.telegram.ui.ActionBar.ThemeDescription> getThemeDescriptions() {
+        ArrayList<org.telegram.ui.ActionBar.ThemeDescription> themeDescriptions = new ArrayList<>();
+        org.telegram.ui.ActionBar.ThemeDescription.ThemeDescriptionDelegate delegate = () -> {
+            if (fragmentView != null) {
+                fragmentView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
+            }
+            if (actionBar != null) {
+                if (hasWhiteActionBar()) {
+                    actionBar.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                    actionBar.setItemsColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText), false);
+                    actionBar.setTitleColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+                } else {
+                    actionBar.setBackgroundColor(getThemedColor(Theme.key_actionBarDefault));
+                    actionBar.setItemsColor(getThemedColor(Theme.key_actionBarDefaultIcon), false);
+                    actionBar.setTitleColor(getThemedColor(Theme.key_actionBarDefaultTitle));
+                }
+                getBaseSimpleGlass().updateActionBarFadeDrawable(actionBar);
+            }
+            if (listView != null) {
+                listView.getRecycledViewPool().clear();
+                listView.invalidateItemDecorations();
+                listView.invalidate();
+            }
+            if (listAdapter != null) {
+                listAdapter.notifyDataSetChanged();
+            }
+        };
+
+        themeDescriptions.add(new org.telegram.ui.ActionBar.ThemeDescription(fragmentView, org.telegram.ui.ActionBar.ThemeDescription.FLAG_BACKGROUND, null, null, null, delegate, Theme.key_windowBackgroundGray));
+        if (hasWhiteActionBar()) {
+            themeDescriptions.add(new org.telegram.ui.ActionBar.ThemeDescription(actionBar, org.telegram.ui.ActionBar.ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_windowBackgroundWhite));
+            themeDescriptions.add(new org.telegram.ui.ActionBar.ThemeDescription(actionBar, org.telegram.ui.ActionBar.ThemeDescription.FLAG_AB_ITEMSCOLOR, null, null, null, null, Theme.key_windowBackgroundWhiteBlackText));
+            themeDescriptions.add(new org.telegram.ui.ActionBar.ThemeDescription(actionBar, org.telegram.ui.ActionBar.ThemeDescription.FLAG_AB_TITLECOLOR, null, null, null, null, Theme.key_windowBackgroundWhiteBlackText));
+        } else {
+            themeDescriptions.add(new org.telegram.ui.ActionBar.ThemeDescription(actionBar, org.telegram.ui.ActionBar.ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_actionBarDefault));
+            themeDescriptions.add(new org.telegram.ui.ActionBar.ThemeDescription(actionBar, org.telegram.ui.ActionBar.ThemeDescription.FLAG_AB_ITEMSCOLOR, null, null, null, null, Theme.key_actionBarDefaultIcon));
+            themeDescriptions.add(new org.telegram.ui.ActionBar.ThemeDescription(actionBar, org.telegram.ui.ActionBar.ThemeDescription.FLAG_AB_TITLECOLOR, null, null, null, null, Theme.key_actionBarDefaultTitle));
+        }
+        themeDescriptions.add(new org.telegram.ui.ActionBar.ThemeDescription(listView, org.telegram.ui.ActionBar.ThemeDescription.FLAG_LISTGLOWCOLOR, null, null, null, null, Theme.key_actionBarDefault));
+        themeDescriptions.add(new org.telegram.ui.ActionBar.ThemeDescription(listView, org.telegram.ui.ActionBar.ThemeDescription.FLAG_SELECTOR, null, null, null, null, Theme.key_listSelector));
+        themeDescriptions.add(new org.telegram.ui.ActionBar.ThemeDescription(listView, 0, new Class[]{View.class}, Theme.dividerPaint, null, null, Theme.key_divider));
+        themeDescriptions.add(new org.telegram.ui.ActionBar.ThemeDescription(listView, 0, new Class[]{HeaderCell.class}, new String[]{"textView"}, null, null, null, Theme.key_windowBackgroundWhiteBlueHeader));
+        themeDescriptions.add(new org.telegram.ui.ActionBar.ThemeDescription(listView, 0, new Class[]{TextSettingsCell.class}, new String[]{"textView"}, null, null, null, Theme.key_windowBackgroundWhiteBlackText));
+        themeDescriptions.add(new org.telegram.ui.ActionBar.ThemeDescription(listView, 0, new Class[]{TextSettingsCell.class}, new String[]{"valueTextView"}, null, null, null, Theme.key_windowBackgroundWhiteValueText));
+        themeDescriptions.add(new org.telegram.ui.ActionBar.ThemeDescription(listView, 0, new Class[]{TextCheckCell.class}, new String[]{"textView"}, null, null, null, Theme.key_windowBackgroundWhiteBlackText));
+        themeDescriptions.add(new org.telegram.ui.ActionBar.ThemeDescription(listView, 0, new Class[]{TextCheckCell.class}, new String[]{"valueTextView"}, null, null, null, Theme.key_windowBackgroundWhiteGrayText2));
+        themeDescriptions.add(new org.telegram.ui.ActionBar.ThemeDescription(listView, 0, new Class[]{TextCheckCell.class}, new String[]{"checkBox"}, null, null, null, Theme.key_switchTrack));
+        themeDescriptions.add(new org.telegram.ui.ActionBar.ThemeDescription(listView, 0, new Class[]{TextCheckCell.class}, new String[]{"checkBox"}, null, null, null, Theme.key_switchTrackChecked));
+        themeDescriptions.add(new org.telegram.ui.ActionBar.ThemeDescription(listView, 0, new Class[]{TextDetailSettingsCell.class}, new String[]{"textView"}, null, null, null, Theme.key_windowBackgroundWhiteBlackText));
+        themeDescriptions.add(new org.telegram.ui.ActionBar.ThemeDescription(listView, 0, new Class[]{TextDetailSettingsCell.class}, new String[]{"valueTextView"}, null, null, null, Theme.key_windowBackgroundWhiteGrayText2));
+        themeDescriptions.add(new org.telegram.ui.ActionBar.ThemeDescription(listView, 0, new Class[]{TextInfoPrivacyCell.class}, new String[]{"textView"}, null, null, null, Theme.key_windowBackgroundWhiteGrayText4));
+        return themeDescriptions;
+    }
+
+    @Override
     public boolean isSupportEdgeToEdge() {
         return true;
     }

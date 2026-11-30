@@ -399,6 +399,37 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
     }
 
     @Override
+    public ArrayList<org.telegram.ui.ActionBar.ThemeDescription> getThemeDescriptions() {
+        ArrayList<org.telegram.ui.ActionBar.ThemeDescription> descriptions = super.getThemeDescriptions();
+        org.telegram.ui.ActionBar.ThemeDescription.ThemeDescriptionDelegate delegate = () -> {
+            if (avatarCornersPreviewCell != null) {
+                avatarCornersPreviewCell.updateColors();
+            }
+            if (chatListPreviewCell != null) {
+                chatListPreviewCell.invalidate();
+            }
+            if (foldersPreviewCell != null) {
+                foldersPreviewCell.invalidate();
+            }
+            if (listView != null) {
+                for (int i = 0; i < listView.getChildCount(); i++) {
+                    View child = listView.getChildAt(i);
+                    if (child instanceof AvatarCornersPreviewCell) {
+                        ((AvatarCornersPreviewCell) child).updateColors();
+                    } else if (child instanceof AvatarCornersSeekBar) {
+                        ((AvatarCornersSeekBar) child).updateColors();
+                    }
+                }
+            }
+        };
+        descriptions.add(new org.telegram.ui.ActionBar.ThemeDescription(listView, 0, new Class[]{org.telegram.ui.Cells.TextCheckCell2.class}, new String[]{"textView"}, null, null, delegate, Theme.key_windowBackgroundWhiteBlackText));
+        descriptions.add(new org.telegram.ui.ActionBar.ThemeDescription(listView, 0, new Class[]{org.telegram.ui.Cells.CheckBoxCell.class}, new String[]{"textView"}, null, null, null, Theme.key_windowBackgroundWhiteBlackText));
+        descriptions.add(new org.telegram.ui.ActionBar.ThemeDescription(listView, 0, new Class[]{AvatarCornersPreviewCell.class}, null, null, delegate, Theme.key_windowBackgroundWhite));
+        descriptions.add(new org.telegram.ui.ActionBar.ThemeDescription(listView, 0, new Class[]{AvatarCornersSeekBar.class}, null, null, delegate, Theme.key_windowBackgroundWhiteBlueHeader));
+        return descriptions;
+    }
+
+    @Override
     protected String getActionBarTitle() {
         return getString(R.string.OEAppearanceTitle);
     }
@@ -1364,6 +1395,29 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
             super(context);
         }
 
+        @Override
+        protected boolean isSectionContent(int viewType) {
+            switch (viewType) {
+                case TYPE_EXPANDABLE_SWITCH:
+                case TYPE_ROUND_CHECK:
+                case TYPE_AVATAR_CORNERS:
+                case TYPE_CHAT_LIST:
+                case TYPE_FOLDERS:
+                case TYPE_DETAIL_SETTINGS:
+                case TYPE_SECTION_SLIDER:
+                case TYPE_3D_SCROLL_SLIDER:
+                case TYPE_3D_SCROLL_SIZE_SLIDER:
+                case TYPE_GLASS_OPACITY_SLIDER:
+                case TYPE_GLASS_REFRACTION_SLIDER:
+                case TYPE_GLASS_STROKE_SLIDER:
+                case TYPE_SLIDER_THICKNESS:
+                case TYPE_SWITCH_SIZE:
+                    return true;
+                default:
+                    return super.isSectionContent(viewType);
+            }
+        }
+
         @NonNull
         @Override
         public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -1371,7 +1425,6 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
             switch (viewType) {
                 case TYPE_EXPANDABLE_SWITCH:
                     view = new org.telegram.ui.Cells.TextCheckCell2(mContext);
-                    view.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
                     break;
                 case TYPE_ROUND_CHECK: {
                     // Тип 4 — круглая галочка с отступом под вложенный пункт,
@@ -1380,7 +1433,6 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                             new org.telegram.ui.Cells.CheckBoxCell(mContext, 4, 21, resourcesProvider);
                     checkBoxCell.getCheckBoxRound().setColor(Theme.key_switch2TrackChecked,
                             Theme.key_radioBackground, Theme.key_checkboxCheck);
-                    checkBoxCell.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
                     view = checkBoxCell;
                     break;
                 }
@@ -1402,7 +1454,6 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                     // Базовый класс делает такую же ячейку, но многострочной; exteraGram
                     // (asButtonWithSubtext(..., 64, 60) :456-458) держит ровно 64 dp.
                     TextDetailSettingsCell detailCell = new TextDetailSettingsCell(mContext);
-                    detailCell.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
                     detailCell.setMultilineDetail(false);
                     view = detailCell;
                     break;
@@ -1416,7 +1467,6 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                             getString(R.string.OEAppearanceSectionRadiusMax));
                     slider.setValueSuffix("dp");
                     slider.setValue(AppearanceConfig.sectionRadius.Int());
-                    slider.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
                     view = slider;
                     break;
                 case TYPE_3D_SCROLL_SLIDER:
@@ -1429,7 +1479,6 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                             AppearanceConfig.CHAT_3D_SCROLL_ANGLE_MAX + "°");
                     slider3d.setValueSuffix("°");
                     slider3d.setValue(AppearanceConfig.chat3dScrollAngle.Int());
-                    slider3d.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
                     view = slider3d;
                     break;
                 case TYPE_3D_SCROLL_SIZE_SLIDER:
@@ -1442,7 +1491,6 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                             AppearanceConfig.CHAT_3D_SCROLL_SIZE_MAX + "%");
                     slider3dSize.setValueSuffix("%");
                     slider3dSize.setValue(AppearanceConfig.chat3dScrollSize());
-                    slider3dSize.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
                     view = slider3dSize;
                     break;
                 case TYPE_GLASS_OPACITY_SLIDER:
@@ -1455,7 +1503,6 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                             AppearanceConfig.GLASS_MESSAGES_OPACITY_MAX + "%");
                     sliderOpacity.setValueSuffix("%");
                     sliderOpacity.setValue(AppearanceConfig.glassMessagesOpacity.Int());
-                    sliderOpacity.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
                     view = sliderOpacity;
                     break;
                 case TYPE_GLASS_REFRACTION_SLIDER:
@@ -1468,7 +1515,6 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                             AppearanceConfig.GLASS_MESSAGES_REFRACTION_MAX + "%");
                     sliderRefraction.setValueSuffix("%");
                     sliderRefraction.setValue(AppearanceConfig.glassMessagesRefraction.Int());
-                    sliderRefraction.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
                     view = sliderRefraction;
                     break;
                 case TYPE_GLASS_STROKE_SLIDER:
@@ -1482,7 +1528,6 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                     sliderStroke.setValueScale(0.1f);
                     sliderStroke.setValueSuffix("dp");
                     sliderStroke.setValue(AppearanceConfig.glassMessagesStrokeWidth.Int());
-                    sliderStroke.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
                     view = sliderStroke;
                     break;
                 case TYPE_SLIDER_THICKNESS:
@@ -1511,7 +1556,6 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                             "24 dp");
                     sliderThickness.setValueSuffix("dp");
                     sliderThickness.setValue(AppearanceConfig.sliderThickness());
-                    sliderThickness.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
                     view = sliderThickness;
                     break;
                 case TYPE_SWITCH_SIZE:
@@ -1533,7 +1577,6 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                             "130%");
                     sliderSwitchSize.setValueSuffix("%");
                     sliderSwitchSize.setValue(AppearanceConfig.switchSize());
-                    sliderSwitchSize.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
                     view = sliderSwitchSize;
                     break;
                 default:
@@ -1546,6 +1589,11 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
 
         @Override
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position, boolean partial) {
+            if (holder.itemView instanceof AvatarCornersPreviewCell) {
+                ((AvatarCornersPreviewCell) holder.itemView).updateColors();
+            } else if (holder.itemView instanceof AvatarCornersSeekBar) {
+                ((AvatarCornersSeekBar) holder.itemView).updateColors();
+            }
             switch (holder.getItemViewType()) {
                 case TYPE_HEADER: {
                     HeaderCell cell = (HeaderCell) holder.itemView;

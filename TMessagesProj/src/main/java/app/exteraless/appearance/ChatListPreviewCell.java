@@ -56,7 +56,13 @@ public class ChatListPreviewCell extends FrameLayout {
     public ChatListPreviewCell(Context context) {
         super(context);
         setWillNotDraw(false);
-        setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        if (AppearanceConfig.sectionRadius() <= 0) {
+            if (AppearanceConfig.sectionRadius() <= 0) {
+                setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            } else {
+                setBackground(null);
+            }
+        }
 
         // parentView = null: его выставит ActionBar.setTitle, повесив дровабл на titleTextView.
         statusDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(null, AndroidUtilities.dp(26));
