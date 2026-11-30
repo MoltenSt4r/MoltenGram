@@ -4948,15 +4948,6 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         noiseItem.updateSelectorBackground(false, false, 14);
         ScaleStateListAnimator.apply(noiseItem, 0.04f, 1.5f);
 
-        soundItemDivider = otherItem.addDivider(0x14FFFFFF);
-        if (soundItemDivider.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
-            ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) soundItemDivider.getLayoutParams();
-            lp.topMargin = dp(4);
-            lp.bottomMargin = dp(4);
-            lp.leftMargin = dp(16);
-            lp.rightMargin = dp(16);
-        }
-
         liveCaptionsDrawable = new LiveCaptionsDrawable(LiveCaptions.isEnabled());
         liveCaptionsItem = otherItem.addSubItem(live_captions_item, 0, liveCaptionsDrawable, getString(R.string.SpeechToTextLiveCaptions), false, false);
         liveCaptionsItem.setItemHeight(56);
