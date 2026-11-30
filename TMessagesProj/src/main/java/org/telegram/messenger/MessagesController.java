@@ -14808,6 +14808,7 @@ public class MessagesController extends BaseController implements NotificationCe
         }
         ArrayList<Integer> arrayList = new ArrayList<>();
         if (messageObject.messageOwner.mentioned) {
+            AyuGhostUtils.recordLocalMentionRead(messageObject.getDialogId(), messageObject.getId());
             getMessagesStorage().markMentionMessageAsRead(-messageObject.messageOwner.peer_id.channel_id, messageObject.getId(), messageObject.getDialogId());
         }
         arrayList.add(messageObject.getId());
@@ -14841,6 +14842,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void markMentionMessageAsRead(int mid, long channelId, long did) {
+        AyuGhostUtils.recordLocalMentionRead(did, mid);
         getMessagesStorage().markMentionMessageAsRead(-channelId, mid, did);
         if (channelId != 0) {
             TLRPC.TL_channels_readMessageContents req = new TLRPC.TL_channels_readMessageContents();
@@ -15110,6 +15112,13 @@ public class MessagesController extends BaseController implements NotificationCe
         if (DialogObject.isEncryptedDialog(dialogId) || dialogId == getUserConfig().getClientUserId()) {
             return;
         }
+        if (topicId == 0) {
+            TLRPC.Dialog dialog = dialogs_dict.get(dialogId);
+            if (dialog != null) {
+                dialog.unread_mentions_count = 0;
+            }
+            AyuGhostUtils.clearLocalMentionState(dialogId);
+        }
         getMessagesStorage().resetMentionsCount(dialogId, topicId, 0);
         TLRPC.TL_messages_readMentions req = new TLRPC.TL_messages_readMentions();
         req.peer = getInputPeer(dialogId);
@@ -15145,6 +15154,9 @@ public class MessagesController extends BaseController implements NotificationCe
                         if (countDiff == 0 || maxPositiveId >= dialog.top_message) {
                             dialog.unread_count = 0;
                             if (dialog.unread_mentions_count != 0 && AyuGhostUtils.isReadBlockedFor(dialogId)) {
+                                int prevMentions = dialog.unread_mentions_count;
+                                dialog.unread_mentions_count = 0;
+                                AyuGhostUtils.recordLocalMentionsCleared(dialogId, Math.max(maxPositiveId, dialog.top_message), prevMentions);
                                 getMessagesStorage().resetMentionsCount(dialogId, 0, 0);
                             }
                         } else {

@@ -53692,29 +53692,44 @@ public class ChatActivity extends BaseFragment implements
             req.add_offset = newMentionsCount - 1;
             getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 TLRPC.messages_Messages res = (TLRPC.messages_Messages) response;
-                if (com.radolyn.ayugram.utils.AyuGhostUtils.isReadBlockedFor(dialog_id)) {
-                    newMentionsCount = 0;
-                    hasAllMentionsLocal = true;
-                    messagesStorage.resetMentionsCount(dialog_id, getTopicId(), 0);
-                    showMentionDownButton(false, true);
-                    return;
-                }
-                if (error != null || res.messages.isEmpty()) {
-                    if (res != null) {
+                boolean readBlocked = com.radolyn.ayugram.utils.AyuGhostUtils.isReadBlockedFor(dialog_id);
+                if (error != null || res == null || res.messages.isEmpty()) {
+                    int staleCount = newMentionsCount;
+                    if (!readBlocked && res != null && res.count > 0 && res.count < newMentionsCount) {
                         newMentionsCount = res.count;
-                    } else {
-                        newMentionsCount = 0;
-                    }
-                    messagesStorage.resetMentionsCount(dialog_id, getTopicId(), newMentionsCount);
-                    if (newMentionsCount == 0) {
-                        hasAllMentionsLocal = true;
-                        showMentionDownButton(false, true);
-                    } else {
+                        messagesStorage.resetMentionsCount(dialog_id, getTopicId(), newMentionsCount);
                         sideControlsButtonsLayout.setButtonCount(ChatActivitySideControlsButtonsLayout.BUTTON_MENTION, newMentionsCount, true);
                         loadLastUnreadMention();
+                    } else {
+                        newMentionsCount = 0;
+                        hasAllMentionsLocal = true;
+                        if (getTopicId() == 0) {
+                            TLRPC.Dialog dialog = getMessagesController().dialogs_dict.get(dialog_id);
+                            if (dialog != null) {
+                                dialog.unread_mentions_count = 0;
+                                if (readBlocked) {
+                                    com.radolyn.ayugram.utils.AyuGhostUtils.recordLocalMentionsCleared(dialog_id, dialog.top_message, staleCount);
+                                }
+                            }
+                        }
+                        messagesStorage.resetMentionsCount(dialog_id, getTopicId(), 0);
+                        showMentionDownButton(false, true);
                     }
                 } else {
                     int id = res.messages.get(0).id;
+                    if (readBlocked && getTopicId() == 0 && id <= com.radolyn.ayugram.utils.AyuGhostUtils.getLocalMentionReadMaxId(dialog_id)) {
+                        int staleCount = newMentionsCount;
+                        newMentionsCount = 0;
+                        hasAllMentionsLocal = true;
+                        TLRPC.Dialog dialog = getMessagesController().dialogs_dict.get(dialog_id);
+                        if (dialog != null) {
+                            dialog.unread_mentions_count = 0;
+                            com.radolyn.ayugram.utils.AyuGhostUtils.recordLocalMentionsCleared(dialog_id, Math.max(dialog.top_message, id), staleCount);
+                        }
+                        messagesStorage.resetMentionsCount(dialog_id, getTopicId(), 0);
+                        showMentionDownButton(false, true);
+                        return;
+                    }
                     MessageObject object = messagesDict[0].get(id);
                     messagesStorage.markMessageAsMention(dialog_id, id);
                     if (object != null) {

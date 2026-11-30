@@ -14,6 +14,8 @@ import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
 import org.telegram.tgnet.tl.TL_stories;
 
+import java.util.concurrent.ConcurrentHashMap;
+
 import tw.nekomimi.nekogram.NekoConfig;
 
 public class AyuGhostUtils {
@@ -62,20 +64,97 @@ public class AyuGhostUtils {
         return !NekoConfig.sendReadMessagePackets.Bool() && !AyuGhostPreferences.getGhostModeReadExclusion(dialogId);
     }
 
+    private static final String PREF_MENTION_READ_MAX_PREFIX = "ghostMentionReadMax_";
+    private static final String PREF_MENTION_READ_OFFSET_PREFIX = "ghostMentionReadOffset_";
+    private static final ConcurrentHashMap<String, Integer> localMentionReadMax = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<String, Integer> localMentionReadOffset = new ConcurrentHashMap<>();
+
+    private static String mentionKey(long dialogId) {
+        return UserConfig.selectedAccount + "_" + dialogId;
+    }
+
+    public static int getLocalMentionReadMaxId(long dialogId) {
+        String key = mentionKey(dialogId);
+        return localMentionReadMax.computeIfAbsent(key, k ->
+                NekoConfig.getPreferences().getInt(PREF_MENTION_READ_MAX_PREFIX + k, 0));
+    }
+
+    private static int getLocalMentionReadOffset(long dialogId) {
+        String key = mentionKey(dialogId);
+        return localMentionReadOffset.computeIfAbsent(key, k ->
+                NekoConfig.getPreferences().getInt(PREF_MENTION_READ_OFFSET_PREFIX + k, 0));
+    }
+
+    public static void recordLocalMentionRead(long dialogId, int messageId) {
+        if (!isReadBlockedFor(dialogId)) {
+            return;
+        }
+        String key = mentionKey(dialogId);
+        int prevMax = getLocalMentionReadMaxId(dialogId);
+        int newMax = Math.max(prevMax, messageId);
+        int prevOffset = getLocalMentionReadOffset(dialogId);
+        int newOffset = prevOffset + 1;
+        localMentionReadMax.put(key, newMax);
+        localMentionReadOffset.put(key, newOffset);
+        NekoConfig.getPreferences().edit()
+                .putInt(PREF_MENTION_READ_MAX_PREFIX + key, newMax)
+                .putInt(PREF_MENTION_READ_OFFSET_PREFIX + key, newOffset)
+                .apply();
+    }
+
+    public static void recordLocalMentionsCleared(long dialogId, int maxMessageId, int clearedCount) {
+        if (!isReadBlockedFor(dialogId)) {
+            return;
+        }
+        String key = mentionKey(dialogId);
+        int prevMax = getLocalMentionReadMaxId(dialogId);
+        int newMax = Math.max(prevMax, maxMessageId);
+        int prevOffset = getLocalMentionReadOffset(dialogId);
+        int newOffset = Math.max(prevOffset, prevOffset + Math.max(0, clearedCount));
+        localMentionReadMax.put(key, newMax);
+        localMentionReadOffset.put(key, newOffset);
+        NekoConfig.getPreferences().edit()
+                .putInt(PREF_MENTION_READ_MAX_PREFIX + key, newMax)
+                .putInt(PREF_MENTION_READ_OFFSET_PREFIX + key, newOffset)
+                .apply();
+    }
+
+    public static void clearLocalMentionState(long dialogId) {
+        String key = mentionKey(dialogId);
+        localMentionReadMax.remove(key);
+        localMentionReadOffset.remove(key);
+        NekoConfig.getPreferences().edit()
+                .remove(PREF_MENTION_READ_MAX_PREFIX + key)
+                .remove(PREF_MENTION_READ_OFFSET_PREFIX + key)
+                .apply();
+    }
+
     public static int clampUnreadMentions(TLRPC.Dialog dialog) {
-        if (dialog.unread_mentions_count <= 0 || !isReadBlockedFor(dialog.id)) {
+        if (dialog == null) {
+            return 0;
+        }
+        if (dialog.unread_mentions_count <= 0) {
+            if (getLocalMentionReadOffset(dialog.id) > 0) {
+                clearLocalMentionState(dialog.id);
+            }
             return dialog.unread_mentions_count;
         }
+        if (!isReadBlockedFor(dialog.id)) {
+            return dialog.unread_mentions_count;
+        }
+        int persistedMax = getLocalMentionReadMaxId(dialog.id);
+        int persistedOffset = getLocalMentionReadOffset(dialog.id);
+        int adjustedServerCount = Math.max(0, dialog.unread_mentions_count - persistedOffset);
         TLRPC.Dialog local = getMessagesController().dialogs_dict.get(dialog.id);
         if (local != null) {
-            return local.unread_mentions_count;
+            return Math.min(adjustedServerCount, Math.max(0, local.unread_mentions_count));
         }
         Integer readMax = getMessagesController().dialogs_read_inbox_max.get(dialog.id);
-        int watermark = Math.max(readMax != null ? readMax : 0, dialog.read_inbox_max_id);
+        int watermark = Math.max(Math.max(readMax != null ? readMax : 0, dialog.read_inbox_max_id), persistedMax);
         if (dialog.top_message != 0 && watermark >= dialog.top_message) {
             return 0;
         }
-        return dialog.unread_mentions_count;
+        return adjustedServerCount;
     }
 
     public static void markReadOnServer(int messageId, TLRPC.InputPeer peer, boolean internal) {
