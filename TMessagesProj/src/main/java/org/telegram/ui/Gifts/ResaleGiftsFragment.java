@@ -12,13 +12,18 @@ import static org.telegram.ui.Stars.StarsController.findAttributes;
 import org.telegram.messenger.FileLog;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.content.Context;
+import android.annotation.SuppressLint;
+import android.graphics.RectF;
+import android.view.MotionEvent;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.InputType;
+import android.text.SpannableString;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextUtils;
@@ -34,6 +39,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 import androidx.recyclerview.widget.DefaultItemAnimator;
 import androidx.recyclerview.widget.GridLayoutManager;
@@ -52,9 +58,12 @@ import org.telegram.messenger.utils.tlutils.AmountUtils;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.tl.TL_stars;
 import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
+import org.telegram.ui.ActionBar.ActionBarPopupWindow;
+import org.telegram.ui.ActionBar.MenuOverlayHost;
+import org.telegram.ui.ActionBar.SimpleActionBarMenuOverlay;
 import org.telegram.ui.ActionBar.AlertDialog;
-import org.telegram.ui.ActionBar.BackDrawable;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
@@ -62,6 +71,7 @@ import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Cells.HeaderCell;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
+import org.telegram.ui.Components.AnimatedTextView;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.BottomSheetWithRecyclerListView;
 import org.telegram.ui.Components.BulletinFactory;
@@ -75,6 +85,7 @@ import org.telegram.ui.Components.FragmentFloatingButton;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.LinkSpanDrawable;
+import org.telegram.ui.Components.LoadingSpan;
 import org.telegram.ui.Components.RLottieDrawable;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.ScaleStateListAnimator;
@@ -84,8 +95,11 @@ import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalRecyclerView;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
+import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
-import org.telegram.utils.glass.source.GlassSourceColor;
+import org.telegram.utils.glass.source.GlassSourceCrossfade;
+import org.telegram.utils.glass.BaseFragmentSimpleGlass;
 import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.Stars.StarGiftSheet;
 import org.telegram.ui.Stars.StarsController;
@@ -128,9 +142,8 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
         return this;
     }
 
-    private BackDrawable backDrawable;
-    private View filtersDivider;
     private UniversalRecyclerView listView;
+    private View listTopOverlay;
     private FrameLayout clearFiltersContainer;
     private FrameLayout onlyStarsContainer;
     private TextView clearFiltersButton;
@@ -146,18 +159,25 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
 
     private FireworksOverlay fireworksOverlay;
 
+    private int insetTop;
+    private int insetBottom;
+    /** How far the filters go up out of sight while hidden, with the list under them. */
+    private float filtersHiddenFactor;
+
+    /** The filters' row on glass pills under the header, like its buttons. */
+    private static final int FILTER_HEIGHT_DP = 40;
+    /** The list's side margins around the gift cards. */
+    private static final float LIST_SIDE_DP = 7.33f;
+
+    @Override
+    protected boolean useSimpleActionBar() {
+        return true;
+    }
+
     @Override
     public View createView(Context context) {
-        iBlur3SourceColor = new GlassSourceColor();
-        iBlur3SourceColor.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
-        iBlur3Factory = new BlurredBackgroundDrawableViewFactory(iBlur3SourceColor);
-
-        actionBar.setBackButtonDrawable(backDrawable = new BackDrawable(false));
-        backDrawable.setAnimationTime(240);
-        actionBar.setCastShadows(false);
-        actionBar.setAddToContainer(false);
-
-        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
+        simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
+        simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
                 if (id == -1) {
@@ -165,48 +185,14 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
                 }
             }
         });
-        actionBar.setTitle(gift_name);
-        ThemeBind.backgroundColor(actionBar, Theme.key_windowBackgroundWhite, getResourceProvider());
-        ThemeBind.actionBarItemsColor(actionBar, Theme.key_windowBackgroundWhiteBlackText, getResourceProvider(), false);
-        ThemeBind.actionBarItemsColor(actionBar, Theme.key_windowBackgroundWhiteBlackText, getResourceProvider(), true);
-        ThemeBind.actionBarItemsBackgroundColor(actionBar, Theme.key_actionBarActionModeDefaultSelector, getResourceProvider(), false);
-        ThemeBind.actionBarTitleColor(actionBar, Theme.key_windowBackgroundWhiteBlackText, getResourceProvider());
-        ThemeBind.actionBarSubtitleColor(actionBar, Theme.key_windowBackgroundWhiteGrayText2, getResourceProvider());
+        simpleActionBar.setTitle(gift_name);
+        updateSubtitle();
 
-        SizeNotifierFrameLayout fragmentView = new SizeNotifierFrameLayout(context) {
-            @Override
-            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-                LayoutParams lp = (LayoutParams) filterScrollView.getLayoutParams();
-                lp.topMargin = ActionBar.getCurrentActionBarHeight() + (actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0);
-
-                lp = (LayoutParams) filtersDivider.getLayoutParams();
-                lp.topMargin = ActionBar.getCurrentActionBarHeight() + (actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0) + dp(47);
-
-                lp = (LayoutParams) listView.getLayoutParams();
-                lp.topMargin = ActionBar.getCurrentActionBarHeight() + (actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0);
-
-                lp = (LayoutParams) emptyView.getLayoutParams();
-                lp.topMargin = ActionBar.getCurrentActionBarHeight() + (actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0);
-
-                super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-            }
-        };
-        final int backgroundColor = Theme.blendOver(
-            Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider),
-            Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourceProvider), 0.04f)
-        );
-        fragmentView.setBackgroundColor(backgroundColor);
-        themedBackgroundColor = backgroundColor;
+        final SizeNotifierFrameLayout fragmentView = new SizeNotifierFrameLayout(context);
+        ThemeBind.backgroundColor(fragmentView, Theme.key_windowBackgroundGray, getResourceProvider());
         this.fragmentView = fragmentView;
 
-        StarsIntroActivity.StarsBalanceView balanceView = new StarsIntroActivity.StarsBalanceView(context, currentAccount, resourceProvider);
-        balanceView.withTon();
-        ScaleStateListAnimator.apply(balanceView);
-        balanceView.setOnClickListener(v -> {
-            if (balanceView.lastBalance <= 0) return;
-            presentFragment(new StarsIntroActivity());
-        });
-        actionBar.addView(balanceView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 4, 0));
+        final BaseFragmentSimpleGlass glass = getBaseSimpleGlass();
 
         listView = new UniversalRecyclerView(this, this::fillItems, this::onItemClick, this::onItemLongClick) {
             @Override
@@ -222,17 +208,9 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
                 if (isLoadingVisible()) {
                     list.load();
                 }
-                filtersDivider.animate()
-                    .alpha(!filtersShown || !listView.canScrollVertically(-1) ? 0.0f : 1.0f)
-                    .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
-                    .setDuration(320)
-                    .start();
             }
         });
-        listView.setPadding(0, dp(45), 0, dp(56 + 45));
-        listView.setClipToPadding(false);
-        fragmentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL, 7.33f, 0, 7.33f, -45));
-        fragmentView.addView(actionBar);
+        fragmentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
 
         emptyView = new LargeEmptyView(context, v -> {
             final boolean nothingToReset = list.notSelectedBackdropAttributes.isEmpty() && list.notSelectedModelAttributes.isEmpty() && list.notSelectedPatternAttributes.isEmpty() && !list.hasListingFilters();
@@ -262,21 +240,37 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
             updateEmptyView(true);
         }
 
+        listTopOverlay = new View(context);
+        fragmentView.addView(listTopOverlay, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
+
+        glass.setViews(fragmentView, listView, simpleActionBar, resourceProvider);
+        listTopOverlay.setBackground(glass.createActionBarFadeDrawable(listTopOverlay));
+        simpleActionBar.setBackground(null);
+
+        final BalancePill balanceView = new BalancePill(context, currentAccount, resourceProvider);
+        balanceView.setBackground(glass.factory.create(balanceView)
+            .setColorProvider(BlurredBackgroundProviderImpl.simpleActionBar(resourceProvider))
+            .setRadius(dp(23))
+            .setPadding(dp(BalancePill.GLASS_PADDING_DP)));
+        ScaleStateListAnimator.apply(balanceView);
+        balanceView.setOnClickListener(v -> {
+            if (balanceView.lastBalance <= 0) return;
+            presentFragment(new StarsIntroActivity());
+        });
+        balanceView.setOnWidthChanged(width -> simpleActionBar.setTitleMinSideInset(width + dp(6)));
+        simpleActionBar.addView(balanceView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 46 + BalancePill.GLASS_PADDING_DP * 2, Gravity.RIGHT));
+
+        filterGlassColors = BlurredBackgroundProviderImpl.simpleActionBar(resourceProvider);
         filtersContainer = new LinearLayout(context);
-        filtersContainer.setPadding(dp(11), 0, dp(11), 0);
         filtersContainer.setOrientation(LinearLayout.HORIZONTAL);
+        filtersContainer.setClipChildren(false);
 
         filterScrollView = new HorizontalScrollView(context);
         filterScrollView.setHorizontalScrollBarEnabled(false);
+        filterScrollView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         filterScrollView.addView(filtersContainer);
-        filterScrollView.setBackgroundColor(backgroundColor);
         filterScrollView.setClipChildren(false);
-        fragmentView.addView(filterScrollView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 47, Gravity.TOP | Gravity.FILL_HORIZONTAL));
-
-        filtersDivider = new View(context);
-        ThemeBind.backgroundColor(filtersDivider, Theme.key_divider, getResourceProvider());
-        filtersDivider.setAlpha(0.0f);
-        fragmentView.addView(filtersDivider, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 2.0f / AndroidUtilities.density, Gravity.TOP | Gravity.FILL_HORIZONTAL));
+        fragmentView.addView(filterScrollView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, FILTER_HEIGHT_DP + Filter.GLASS_PADDING_DP * 2, Gravity.TOP | Gravity.FILL_HORIZONTAL));
 
 
         final LinearLayout checkboxLayout = new LinearLayout(context);
@@ -295,20 +289,20 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
         checkboxLayout.addView(checkbox, LayoutHelper.createLinear(26, 26, Gravity.CENTER_VERTICAL));
 
         final TextView checkboxTextView = new TextView(context);
-        ThemeBind.textColor(checkboxTextView, Theme.key_dialogTextBlack, resourceProvider);
+        ThemeBind.textColor(checkboxTextView, Theme.key_windowBackgroundWhiteBlackText, resourceProvider);
         checkboxTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         checkboxTextView.setText(LocaleController.getString(R.string.GiftResaleStarsOnly));
         checkboxLayout.addView(checkboxTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 9, 0, 0, 0));
-        checkboxLayout.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(18), 0, Theme.blendOver(getThemedColor(Theme.key_windowBackgroundWhite), Theme.multAlpha(getThemedColor(Theme.key_featuredStickers_addButton), 0.10f))));
+        checkboxLayout.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(FILTER_HEIGHT_DP / 2f), 0, Theme.multAlpha(getThemedColor(Theme.key_featuredStickers_addButton), 0.10f)));
         onlyStarsCheckboxLayout = checkboxLayout;
 
 
         onlyStarsContainer = new FrameLayout(context);
         onlyStarsContainer.setPadding(dp(8), dp(8), dp(8), dp(8));
-        onlyStarsContainer.setBackground(iBlur3Factory.create(onlyStarsContainer)
-            .setColorProvider(BlurredBackgroundProviderImpl.shadow(resourceProvider))
+        onlyStarsContainer.setBackground(glass.factory.create(onlyStarsContainer)
+            .setColorProvider(BlurredBackgroundProviderImpl.simpleActionBar(resourceProvider))
             .setPadding(dp(8))
-            .setRadius(dp(18)));
+            .setRadius(dp(FILTER_HEIGHT_DP / 2f)));
         onlyStarsContainer.setOnClickListener(v -> {
             if (list != null) {
                 if (list.isStarsOnly()) {
@@ -328,19 +322,15 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
             onlyStarsContainer.setVisibility(View.GONE);
         }
 
-        StarsController tc = StarsController.getTonInstance(currentAccount);
-        if (tc.balanceAvailable() && !tc.getBalanceAmount().isZero()) {
-            onlyStarsContainer.setVisibility(View.GONE);
-        }
 
 
         clearFiltersContainer = new FrameLayout(context);
         clearFiltersContainer.setPadding(dp(8), dp(8), dp(8), dp(8));
-        clearFiltersContainer.setBackground(iBlur3Factory.create(clearFiltersContainer)
-            .setColorProvider(BlurredBackgroundProviderImpl.shadow(resourceProvider))
+        clearFiltersContainer.setBackground(glass.factory.create(clearFiltersContainer)
+            .setColorProvider(BlurredBackgroundProviderImpl.simpleActionBar(resourceProvider))
             .setPadding(dp(8))
             .setRadius(dp(22)));
-        fragmentView.addView(clearFiltersContainer, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 44 + 8 + 8, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM, 0, 0, 0, AndroidUtilities.navigationBarHeight / AndroidUtilities.density));
+        fragmentView.addView(clearFiltersContainer, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 44 + 8 + 8, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM));
 
         clearFiltersButton = new TextView(context);
         SpannableStringBuilder sb = new SpannableStringBuilder("x");
@@ -350,7 +340,7 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
         ThemeBind.textColor(clearFiltersButton, Theme.key_featuredStickers_addButton, getResourceProvider());
         clearFiltersButton.setTypeface(AndroidUtilities.bold());
         clearFiltersButton.setPadding(dp(20), 0, dp(20), 0);
-        clearFiltersButton.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(22), 0, Theme.blendOver(getThemedColor(Theme.key_windowBackgroundWhite), Theme.multAlpha(getThemedColor(Theme.key_featuredStickers_addButton), 0.10f))));
+        clearFiltersButton.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(22), 0, Theme.multAlpha(getThemedColor(Theme.key_featuredStickers_addButton), 0.10f)));
         clearFiltersButton.setGravity(Gravity.CENTER);
         clearFiltersContainer.setOnClickListener(v -> {
             list.notSelectedBackdropAttributes.clear();
@@ -362,13 +352,15 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
         clearFiltersContainer.setVisibility(View.GONE);
         ScaleStateListAnimator.apply(clearFiltersContainer, 0.05f, 1.5f);
 
+        onInsets(0, 0, 0, 0);
 
-        sortButton = new Filter(context, resourceProvider);
+
+        sortButton = new Filter(context, resourceProvider, true);
         sortButton.setSorting(list.getSorting());
-        filtersContainer.addView(sortButton, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 0, 0, 6, 0));
+        addFilterPill(sortButton, false);
         sortButton.setOnClickListener(v -> {
             if (!filtersShown) return;
-            ItemOptions.makeOptions(this, sortButton)
+            final ItemOptions options = ItemOptions.makeOptions(this, sortButton)
                 .add(R.drawable.menu_sort_value, getString(ResaleGiftsList.Sorting.BY_PRICE.buttonStringResId), () -> {
                     list.setSorting(ResaleGiftsList.Sorting.BY_PRICE);
                 })
@@ -413,13 +405,13 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
             options
                 .setDrawScrim(false)
                 .setOnTopOfScrim()
-                .translate(0, dp(-8))
-                .show();
+                .translate(0, dp(-8));
+            showFilterMenu(sortButton, options);
         });
 
-        modelButton = new Filter(context, resourceProvider);
+        modelButton = new Filter(context, resourceProvider, true);
         modelButton.setValue(getString(R.string.Gift2AttributeModel));
-        filtersContainer.addView(modelButton, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 0, 0, 6, 0));
+        addFilterPill(modelButton, false);
         modelButton.setOnClickListener(v -> {
             if (!filtersShown) return;
             if (list.modelAttributes.isEmpty()) return;
@@ -532,12 +524,12 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
                 });
             }
             ie.addView(listView);
-            ie.show();
+            showFilterMenu(modelButton, ie);
         });
 
-        backdropButton = new Filter(context, resourceProvider);
+        backdropButton = new Filter(context, resourceProvider, true);
         backdropButton.setValue(getString(R.string.Gift2AttributeBackdrop));
-        filtersContainer.addView(backdropButton, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 0, 0, 6, 0));
+        addFilterPill(backdropButton, false);
         backdropButton.setOnClickListener(v -> {
             if (!filtersShown) return;
             if (list.backdropAttributes.isEmpty()) return;
@@ -650,12 +642,12 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
                 });
             }
             ie.addView(listView);
-            ie.show();
+            showFilterMenu(backdropButton, ie);
         });
 
-        patternButton = new Filter(context, resourceProvider);
+        patternButton = new Filter(context, resourceProvider, true);
         patternButton.setValue(getString(R.string.Gift2AttributeSymbol));
-        filtersContainer.addView(patternButton, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 0, 0, 0, 0));
+        addFilterPill(patternButton, true);
         patternButton.setOnClickListener(v -> {
             if (!filtersShown) return;
             if (list.patternAttributes.isEmpty()) return;
@@ -768,7 +760,7 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
                 });
             }
             ie.addView(listView);
-            ie.show();
+            showFilterMenu(patternButton, ie);
         });
 
         fireworksOverlay = new FireworksOverlay(getContext());
@@ -915,42 +907,82 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
 
     private CheckBox2 onlyStarsCheckbox;
     private boolean filtersShown = true;
+    private ValueAnimator filtersAnimator;
+
     private void setFiltersShown(boolean show, boolean animated) {
         if (filtersShown == show) return;
         filtersShown = show;
-        if (animated) {
-            filterScrollView.setVisibility(View.VISIBLE);
-            filterScrollView.animate()
-                .translationY(show ? 0 : -dp(45))
-                .alpha(show ? 1.0f : 0.0f)
-                .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
-                .setDuration(420)
-                .setListener(new AnimatorListenerAdapter() {
-                    @Override
-                    public void onAnimationEnd(Animator animation) {
-                        if (!show) {
-                            filterScrollView.setVisibility(View.GONE);
-                        }
-                    }
-                })
-                .start();
-            filtersDivider.animate()
-                .translationY(show ? 0 : -dp(45))
-                .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
-                .setDuration(420)
-                .start();
-            listView.animate()
-                .translationY(show ? 0 : -dp(45 - 6))
-                .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
-                .setDuration(420)
-                .start();
-        } else {
-            filterScrollView.setVisibility(show ? View.VISIBLE : View.GONE);
-            filterScrollView.setTranslationY(show ? 0 : -dp(45));
-            filterScrollView.setAlpha(show ? 1.0f : 0.0f);
-            filtersDivider.setTranslationY(show ? 0 : -dp(45));
-            listView.setTranslationY(show ? 0 : -dp(45 - 6));
+        if (filtersAnimator != null) {
+            filtersAnimator.cancel();
+            filtersAnimator = null;
         }
+        final float to = show ? 0.0f : 1.0f;
+        if (animated) {
+            filtersAnimator = ValueAnimator.ofFloat(filtersHiddenFactor, to);
+            filtersAnimator.addUpdateListener(a -> {
+                filtersHiddenFactor = (float) a.getAnimatedValue();
+                updateFiltersPosition();
+            });
+            filtersAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+            filtersAnimator.setDuration(420);
+            filtersAnimator.start();
+        } else {
+            filtersHiddenFactor = to;
+            updateFiltersPosition();
+        }
+    }
+
+    /** How far the list goes up without the filters: their glass with the gap under it. */
+    private int getFiltersShift() {
+        return dp(FILTER_HEIGHT_DP + BaseFragmentSimpleGlass.PILLS_GAP_DP);
+    }
+
+    private void updateFiltersPosition() {
+        if (filterScrollView == null) return;
+        final float f = filtersHiddenFactor;
+        final float shift = getFiltersShift() * f;
+        filterScrollView.setTranslationY(BaseFragmentSimpleGlass.getPillGlassTop(insetTop) - dp(Filter.GLASS_PADDING_DP) - shift);
+        filterScrollView.setAlpha(1.0f - f);
+        filterScrollView.setVisibility(f >= 1.0f ? View.GONE : View.VISIBLE);
+        listView.setTranslationY(-shift);
+        listTopOverlay.setTranslationY(-shift);
+    }
+
+    /** The list fills the screen under the glass header and the filters, beyond its edges for the glass near them. */
+    private void updateInsets() {
+        if (listView == null) return;
+        final int filtersBottom = BaseFragmentSimpleGlass.getPillGlassTop(insetTop) + dp(FILTER_HEIGHT_DP);
+        final int shift = getFiltersShift();
+
+        final int marginTop = -BaseFragmentSimpleGlass.getOverscan(insetTop);
+        // longer by the shift: the list goes up with the filters hidden
+        final int marginBottom = -BaseFragmentSimpleGlass.getOverscan(insetBottom) - shift;
+        AndroidUtilities.setViewLayoutMargins(listView, dp(LIST_SIDE_DP), marginTop, dp(LIST_SIDE_DP), marginBottom);
+        listView.setPadding(0, filtersBottom + dp(4) - marginTop, 0, insetBottom + dp(56) - marginBottom);
+
+        listTopOverlay.getLayoutParams().height = filtersBottom + dp(6);
+        listTopOverlay.requestLayout();
+
+        AndroidUtilities.setViewLayoutMargins(emptyView, 0, insetTop + ActionBar.getCurrentActionBarHeight(), 0, 0);
+        ((FrameLayout.LayoutParams) onlyStarsContainer.getLayoutParams()).bottomMargin = insetBottom;
+        ((FrameLayout.LayoutParams) clearFiltersContainer.getLayoutParams()).bottomMargin = insetBottom;
+        onlyStarsContainer.requestLayout();
+        clearFiltersContainer.requestLayout();
+
+        updateFiltersPosition();
+    }
+
+    @Override
+    public void onInsets(int left, int top, int right, int bottom) {
+        // in a sheet the insets come empty: the header occupies the status bar itself, the sheet goes under the navigation bar
+        insetTop = simpleActionBar != null && simpleActionBar.getOccupyStatusBar() ? Math.max(top, AndroidUtilities.statusBarHeight) : top;
+        insetBottom = Math.max(bottom, AndroidUtilities.navigationBarHeight);
+        updateInsets();
+    }
+
+    private void updateSubtitle() {
+        if (simpleActionBar == null) return;
+        simpleActionBar.setSubtitle(list.getTotalCount() <= 0 ? getString(R.string.Gift2ResaleNoCount) : LocaleController.formatPluralStringComma("Gift2ListingsCount", list.getTotalCount()));
     }
 
     private void updateList(boolean first) {
@@ -965,10 +997,7 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
                 listView.scrollToPosition(0);
             }
         }
-        if (actionBar != null) {
-            actionBar.setTitle(gift_name);
-            actionBar.setSubtitle(list.getTotalCount() <= 0 ? getString(R.string.Gift2ResaleNoCount) : LocaleController.formatPluralStringComma("Gift2ListingsCount", list.getTotalCount()));
-        }
+        updateSubtitle();
         if (sortButton != null) {
             sortButton.setSorting(list.getSorting());
         }
@@ -1575,14 +1604,9 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
         if (getLastStoryViewer() != null && getLastStoryViewer().isShown()) {
             return false;
         }
-        int color = Theme.getColor(Theme.key_windowBackgroundWhite);
-        if (actionBar.isActionModeShowed()) {
-            color = Theme.getColor(Theme.key_actionBarActionModeDefault);
-        }
-        return ColorUtils.calculateLuminance(color) > 0.7f;
+        return ColorUtils.calculateLuminance(getThemedColor(Theme.key_windowBackgroundGray)) > 0.7f;
     }
 
-    private int themedBackgroundColor;
     private int lastPressedColor;
     private View onlyStarsCheckboxLayout;
 
@@ -1592,44 +1616,45 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
         }
     }
 
-    private static boolean hasColorBackground(View view, int color) {
-        return view != null && view.getBackground() instanceof android.graphics.drawable.ColorDrawable
-            && ((android.graphics.drawable.ColorDrawable) view.getBackground()).getColor() == color;
-    }
-
-    private void updateFragmentBackground() {
-        try {
-            final int color = Theme.blendOver(
-                Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider),
-                Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourceProvider), 0.04f)
-            );
-            if (color != themedBackgroundColor) {
-                // only views still showing the themed background color set in createView
-                if (hasColorBackground(filterScrollView, themedBackgroundColor)) {
-                    filterScrollView.setBackgroundColor(color);
-                }
-                if (hasColorBackground(fragmentView, themedBackgroundColor)) {
-                    fragmentView.setBackgroundColor(color);
-                }
-                themedBackgroundColor = color;
-            }
-        } catch (Exception e) {
-            FileLog.e(e);
-        }
-    }
-
     public static class Filter extends TextView {
-        private ColoredImageSpan span;
-        public Filter(Context context, Theme.ResourcesProvider resourcesProvider) {
-            super(context);
+        /** Around the glass of a pill, for its shadow and rim. */
+        public static final int GLASS_PADDING_DP = 6;
+        /** Between two pills in a row: 8dp between their glass. */
+        public static final int GAP_MARGIN_DP = 8 - GLASS_PADDING_DP * 2;
 
-            final int color = Theme.getColor(Theme.key_actionBarActionModeDefaultIcon, resourcesProvider);
-            ThemeBind.textColor(this, Theme.key_actionBarActionModeDefaultIcon, resourcesProvider);
-            ThemeBind.selectorBackground(this, Theme.createRadSelectorDrawable(Theme.multAlpha(color, 0.08f), Theme.multAlpha(color, 0.15f), dp(13), dp(13)), ThemeBind.multAlpha(Theme.key_actionBarActionModeDefaultIcon, 0.08f), ThemeBind.multAlpha(Theme.key_actionBarActionModeDefaultIcon, 0.15f), resourcesProvider);
-            setPadding(dp(11), 0, dp(11), 0);
+        private ColoredImageSpan span;
+        private final int fixedHeight;
+        private final boolean onGlass;
+
+        public Filter(Context context, Theme.ResourcesProvider resourcesProvider) {
+            this(context, resourcesProvider, false);
+        }
+
+        /**
+         * On glass: the text of a pill of a simple screen ({@link ResaleGiftsFragment#addFilterPill}), the pill takes the touches and has the
+         * glass, the menu grows out of it and draws this text inside while growing.
+         */
+        public Filter(Context context, Theme.ResourcesProvider resourcesProvider, boolean onGlass) {
+            super(context);
+            this.onGlass = onGlass;
+
+            if (onGlass) {
+                ThemeBind.textColor(this, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+                setPadding(dp(14), 0, dp(14), 0);
+                setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+                fixedHeight = dp(FILTER_HEIGHT_DP);
+            } else {
+                final int color = Theme.getColor(Theme.key_actionBarActionModeDefaultIcon, resourcesProvider);
+                ThemeBind.textColor(this, Theme.key_actionBarActionModeDefaultIcon, resourcesProvider);
+                ThemeBind.selectorBackground(this, Theme.createRadSelectorDrawable(Theme.multAlpha(color, 0.08f), Theme.multAlpha(color, 0.15f), dp(13), dp(13)), ThemeBind.multAlpha(Theme.key_actionBarActionModeDefaultIcon, 0.08f), ThemeBind.multAlpha(Theme.key_actionBarActionModeDefaultIcon, 0.15f), resourcesProvider);
+                setPadding(dp(11), 0, dp(11), 0);
+                fixedHeight = dp(26);
+            }
             setGravity(Gravity.CENTER);
             setTypeface(AndroidUtilities.bold());
-            ScaleStateListAnimator.apply(this);
+            if (!onGlass) {
+                ScaleStateListAnimator.apply(this);
+            }
 
             span = new ColoredImageSpan(R.drawable.arrows_select);
             span.spaceScaleX = 0.8f;
@@ -2856,10 +2881,6 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
         }
     }
 
-    private GlassSourceColor iBlur3SourceColor;
-    private BlurredBackgroundDrawableViewFactory iBlur3Factory;
-
-
     @Override
     public boolean isSupportEdgeToEdge() {
         return true;
@@ -2869,9 +2890,8 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
     public void onThemeColorsChanged() {
         try {
             super.onThemeColorsChanged();
-            iBlur3SourceColor.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
-            // createSimpleSelectorRoundRectDrawable(r, 0, pressed): the content layer stays transparent, only the ripple is themed
-            final int pressedColor = Theme.blendOver(getThemedColor(Theme.key_windowBackgroundWhite), Theme.multAlpha(getThemedColor(Theme.key_featuredStickers_addButton), 0.10f));
+            // createSimpleSelectorRoundRectDrawable(r, 0, pressed): the content layer stays transparent over the glass, only the ripple is themed
+            final int pressedColor = Theme.multAlpha(getThemedColor(Theme.key_featuredStickers_addButton), 0.10f);
             if (pressedColor != lastPressedColor) {
                 lastPressedColor = pressedColor;
                 setSelectorRippleColor(clearFiltersButton, pressedColor);
@@ -2881,6 +2901,5 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
         } catch (Exception e) {
             FileLog.e(e);
         }
-        updateFragmentBackground();
     }
 }

@@ -57,11 +57,9 @@ public class ChatListPreviewCell extends FrameLayout {
         super(context);
         setWillNotDraw(false);
         if (AppearanceConfig.sectionRadius() <= 0) {
-            if (AppearanceConfig.sectionRadius() <= 0) {
-                setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
-            } else {
-                setBackground(null);
-            }
+            setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        } else {
+            setBackground(null);
         }
 
         // parentView = null: его выставит ActionBar.setTitle, повесив дровабл на titleTextView.

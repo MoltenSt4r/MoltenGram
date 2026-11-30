@@ -4,6 +4,7 @@ import static org.telegram.messenger.LocaleController.getString;
 
 import android.app.Activity;
 import android.content.Context;
+import java.util.ArrayList;
 import android.content.Intent;
 import android.os.Build;
 import android.text.InputType;

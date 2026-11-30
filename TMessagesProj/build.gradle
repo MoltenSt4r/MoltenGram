@@ -123,6 +123,7 @@ android {
 
     buildFeatures {
         prefab = true
+        aidl = true
     }
 
     // Целевые ABI. Ограничение живёт в ndk.abiFilters — этого требует Chaquopy;
