@@ -571,11 +571,6 @@ public class SettingsHelper {
                 case "glass":
                     fragment = new app.exteraless.settings.LiquidGlassSettingsActivity();
                     break;
-                case "openclip":
-                case "open_clip":
-                case "clip":
-                    fragment = neko_fragment = new app.exteraless.clip.OpenClipSettingsActivity();
-                    break;
                 case "vosk":
                 case "vosk_settings":
                     fragment = neko_fragment = new app.exteraless.speech.VoskSettingsActivity();
@@ -987,7 +982,6 @@ public class SettingsHelper {
         exteralessFragments.add(new app.exteraless.appearance.Md3AvatarShapesActivity());
         exteralessFragments.add(new app.exteraless.appearance.Md3FabAppearanceActivity());
         exteralessFragments.add(new app.exteraless.spoof.DeviceSpoofActivity());
-        exteralessFragments.add(new app.exteraless.clip.OpenClipSettingsActivity());
         exteralessFragments.add(new app.exteraless.speech.VoskSettingsActivity());
         exteralessFragments.add(new WeatherSettingsActivity());
         exteralessFragments.add(new IconPacksActivity());

@@ -243,6 +243,8 @@
 -keep class com.bytedance.shadowhook.** { *; }
 -dontwarn org.lsposed.hiddenapibypass.**
 -dontwarn com.bytedance.shadowhook.**
+-keep class com.google.mlkit.genai.** { *; }
+-dontwarn com.google.mlkit.genai.**
 -keep class kotlin.** { *; }
 -keep class com.google.android.material.** { *; }
 -keep class com.google.zxing.** { *; }

@@ -1642,11 +1642,7 @@ public class ChatActivity extends BaseFragment implements
     private final static int OPTION_COPY_PHOTO = 150;
     private final static int OPTION_COPY_PHOTO_AS_STICKER = 151;
     private final static int OPTION_COPY_FRAME = 152;
-    private final static int OPTION_FIND_SIMILAR_PHOTOS = 153;
 
-    private ImageView searchSemanticButton;
-    private ImageView searchPhotoButton;
-    private boolean isSemanticSearch = false;
 
     private final static int[] allowedNotificationsDuringChatListAnimations = new int[]{
             AyuConstants.MESSAGES_DELETED_NOTIFICATION,
@@ -12109,6 +12105,7 @@ public class ChatActivity extends BaseFragment implements
         }
         actionModeOtherItem.addSubItem(nkbtn_translate, LlmConfig.llmIsDefaultProvider() ? R.drawable.magic_stick_solar : R.drawable.ic_translate, LocaleController.getString(R.string.Translate));
         actionModeOtherItem.addSubItem(nkbtn_sharemessage, R.drawable.msg_shareout, LocaleController.getString(R.string.ShareMessages));
+        actionModeOtherItem.addSubItem(export_image, R.drawable.msg_photos, LocaleController.getString(R.string.MessageExport));
         actionModeOtherItem.addSubItem(nkbtn_unpin, R.drawable.msg_unpin, LocaleController.getString(R.string.UnpinMessage));
         if (!noforward) {
             actionModeOtherItem.addSubItem(nkbtn_savemessage, R.drawable.menu_saved, LocaleController.getString(R.string.AddToSavedMessages));
@@ -12128,6 +12125,7 @@ public class ChatActivity extends BaseFragment implements
         actionMode.setItemVisibility(star, selectedMessagesCanStarIds[0].size() + selectedMessagesCanStarIds[1].size() != 0 ? View.VISIBLE : View.GONE);
         actionMode.setItemVisibility(combine_message, selectedMessagesCanCopyIds[0].size() + selectedMessagesCanCopyIds[1].size() > 1 ? View.VISIBLE : View.GONE);
         actionMode.setItemVisibility(forward, NaConfig.INSTANCE.getActionBarButtonForward().Bool() ? View.VISIBLE : View.GONE);
+        actionMode.setItemVisibility(export_image, NaConfig.INSTANCE.getActionBarButtonExportImage().Bool() && !isFeedSearch() && MessageExport.canExport(this, selectedMessagesIds) ? View.VISIBLE : View.GONE);
         actionMode.setItemVisibility(delete, cantDeleteMessagesCount == 0 ? View.VISIBLE : View.GONE);
         actionMode.setItemVisibility(tag_message, getUserConfig().isPremium() ? View.VISIBLE : View.GONE);
         actionMode.setItemVisibility(share, View.GONE);
@@ -12405,12 +12403,6 @@ public class ChatActivity extends BaseFragment implements
                     if (searchFilterButton != null && searchFilterButton.getVisibility() != GONE) {
                         leftMargin += 48;
                     }
-                    if (searchSemanticButton != null && searchSemanticButton.getVisibility() != GONE) {
-                        leftMargin += 48;
-                    }
-                    if (searchPhotoButton != null && searchPhotoButton.getVisibility() != GONE) {
-                        leftMargin += 48;
-                    }
                     ((MarginLayoutParams) child.getLayoutParams()).leftMargin = AndroidUtilities.dp(leftMargin);
                 }
                 super.measureChildWithMargins(child, parentWidthMeasureSpec, widthUsed, parentHeightMeasureSpec, heightUsed);
@@ -12478,8 +12470,6 @@ public class ChatActivity extends BaseFragment implements
                 searchCalendarButton.setVisibility(View.GONE);
                 searchUserButton.setVisibility(View.GONE);
                 searchFilterButton.setVisibility(View.GONE);
-                if (searchSemanticButton != null) searchSemanticButton.setVisibility(View.GONE);
-                if (searchPhotoButton != null) searchPhotoButton.setVisibility(View.GONE);
                 searchingForUser = true;
                 searchingUserMessages = null;
                 searchingChatMessages = null;
@@ -12547,66 +12537,6 @@ public class ChatActivity extends BaseFragment implements
                 filterPopup.show();
             });
 
-            if (app.exteraless.clip.OpenClipConfig.isEnabled()) {
-                searchSemanticButton = new ImageView(getContext());
-                searchSemanticButton.setScaleType(ImageView.ScaleType.CENTER);
-                searchSemanticButton.setImageResource(R.drawable.magic_stick_solar);
-                searchSemanticButton.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_chat_searchPanelIcons), PorterDuff.Mode.MULTIPLY));
-                searchSemanticButton.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_actionBarActionModeDefaultSelector), 1));
-                searchSemanticButton.setContentDescription(LocaleController.getString(R.string.OpenClipSemanticSearch));
-                float leftOffset = 48;
-                if (searchUserButton != null) leftOffset += 48;
-                if (searchFilterButton != null) leftOffset += 48;
-                searchContainer.addView(searchSemanticButton, LayoutHelper.createFrame(48, 48, Gravity.LEFT | Gravity.TOP, leftOffset, 0, 0, 0));
-                searchSemanticButton.setOnClickListener(view -> {
-                    if (!app.exteraless.clip.OpenClipManager.getInstance().isModelInstalled()) {
-                        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
-                        builder.setTitle(LocaleController.getString(R.string.OpenClipSettingsTitle));
-                        builder.setMessage(LocaleController.getString(R.string.OpenClipModelRequired));
-                        builder.setPositiveButton(LocaleController.getString(R.string.OpenClipDownloadModel), (dialog, which) -> {
-                            presentFragment(new app.exteraless.clip.OpenClipSettingsActivity());
-                        });
-                        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
-                        showDialog(builder.create());
-                        return;
-                    }
-                    isSemanticSearch = !isSemanticSearch;
-                    int color = isSemanticSearch ? getThemedColor(Theme.key_featuredStickers_addButton) : getThemedColor(Theme.key_chat_searchPanelIcons);
-                    searchSemanticButton.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.MULTIPLY));
-                    if (searchItem != null && searchItem.getSearchField() != null) {
-                        searchItem.setSearchFieldHint(isSemanticSearch ? LocaleController.getString(R.string.OpenClipSemanticSearch) : LocaleController.getString(R.string.Search));
-                    }
-                });
-
-                searchPhotoButton = new ImageView(getContext());
-                searchPhotoButton.setScaleType(ImageView.ScaleType.CENTER);
-                searchPhotoButton.setImageResource(R.drawable.msg_photos);
-                searchPhotoButton.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_chat_searchPanelIcons), PorterDuff.Mode.MULTIPLY));
-                searchPhotoButton.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_actionBarActionModeDefaultSelector), 1));
-                searchPhotoButton.setContentDescription(LocaleController.getString(R.string.OpenClipSearchByPhoto));
-                leftOffset += 48;
-                searchContainer.addView(searchPhotoButton, LayoutHelper.createFrame(48, 48, Gravity.LEFT | Gravity.TOP, leftOffset, 0, 0, 0));
-                searchPhotoButton.setOnClickListener(view -> {
-                    if (!app.exteraless.clip.OpenClipManager.getInstance().isModelInstalled()) {
-                        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
-                        builder.setTitle(LocaleController.getString(R.string.OpenClipSettingsTitle));
-                        builder.setMessage(LocaleController.getString(R.string.OpenClipModelRequired));
-                        builder.setPositiveButton(LocaleController.getString(R.string.OpenClipDownloadModel), (dialog, which) -> {
-                            presentFragment(new app.exteraless.clip.OpenClipSettingsActivity());
-                        });
-                        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
-                        showDialog(builder.create());
-                        return;
-                    }
-                    try {
-                        Intent intent = new Intent(Intent.ACTION_PICK);
-                        intent.setType("image/*");
-                        startActivityForResult(intent, 9991);
-                    } catch (Exception e) {
-                        FileLog.e(e);
-                    }
-                });
-            }
         }
     }
 
@@ -22039,8 +21969,9 @@ public class ChatActivity extends BaseFragment implements
                 ActionBarMenuItem tagItem = actionBar.createActionMode().getItem(tag_message);
                 ActionBarMenuItem shareItem = actionBar.createActionMode().getItem(share);
                 ActionBarMenuItem exportItem = actionBar.createActionMode().getItem(export_image);
+                boolean canExportImage = !isFeedSearch() && MessageExport.canExport(this, selectedMessagesIds);
                 if (exportItem != null) {
-                    exportItem.setVisibility(!isFeedSearch() && MessageExport.canExport(this, selectedMessagesIds) ? View.VISIBLE : View.GONE);
+                    exportItem.setVisibility(canExportImage && NaConfig.INSTANCE.getActionBarButtonExportImage().Bool() ? View.VISIBLE : View.GONE);
                 }
 
                 ActionBarMenuItem selectItem = actionBar.createActionMode().getItem(nkactionbarbtn_selectBetween);
@@ -22168,6 +22099,10 @@ public class ChatActivity extends BaseFragment implements
 
                 if (deleteItem != null) {
                     deleteItem.setVisibility(cantDeleteMessagesCount == 0 ? View.VISIBLE : View.GONE);
+                }
+                fitActionModeItemsWidth();
+                if (actionModeOtherItem != null) {
+                    actionModeOtherItem.setSubItemVisibility(export_image, canExportImage && (exportItem == null || exportItem.getVisibility() != View.VISIBLE));
                 }
                 hasUnfavedSelected = false;
                 for (int a = 0; a < 2; a++) {
@@ -23415,22 +23350,6 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
         if (resultCode == Activity.RESULT_OK) {
-            if (requestCode == 9991) {
-                if (data != null && data.getData() != null) {
-                    try {
-                        Uri uri = data.getData();
-                        InputStream is = ApplicationLoader.applicationContext.getContentResolver().openInputStream(uri);
-                        Bitmap bitmap = BitmapFactory.decodeStream(is);
-                        if (is != null) is.close();
-                        if (bitmap != null) {
-                            executePhotoSearchWithBitmap(bitmap, dialog_id);
-                        }
-                    } catch (Throwable t) {
-                        FileLog.e(t);
-                    }
-                }
-                return;
-            }
             if (requestCode == 0 || requestCode == 2) {
                 createChatAttachView();
                 if (chatAttachAlert != null) {
@@ -38712,10 +38631,6 @@ public class ChatActivity extends BaseFragment implements
                 });
                 break;
             }
-            case OPTION_FIND_SIMILAR_PHOTOS: {
-                findSimilarPhotosForMessage(selectedObject);
-                break;
-            }
             case OPTION_COPY_FRAME: {
                 final MessageObject messageObject = selectedObject;
                 BaseCell cell = findMessageCell(messageObject.getId(), true);
@@ -39891,12 +39806,6 @@ public class ChatActivity extends BaseFragment implements
         if (searchFilterButton != null) {
             searchFilterButton.setVisibility(View.GONE);
         }
-        if (searchSemanticButton != null) {
-            searchSemanticButton.setVisibility(View.GONE);
-        }
-        if (searchPhotoButton != null) {
-            searchPhotoButton.setVisibility(View.GONE);
-        }
         if (channelHashtags || forcePublic || ChatObject.isChannelAndNotMegaGroup(currentChat) && ChatObject.isPublic(currentChat) && searchingHashtag != null) {
             defaultSearchPage = 2;
             defaultSearchPage = NaConfig.INSTANCE.getSearchHashtagDefaultPageChannel().Int();
@@ -39996,12 +39905,6 @@ public class ChatActivity extends BaseFragment implements
             if (searchFilterButton != null) {
                 searchFilterButton.setVisibility(View.GONE);
             }
-            if (searchSemanticButton != null) {
-                searchSemanticButton.setVisibility(View.GONE);
-            }
-            if (searchPhotoButton != null) {
-                searchPhotoButton.setVisibility(View.GONE);
-            }
         }
         if (searchItem != null) {
             preventReopenSearchWithText = true;
@@ -40063,12 +39966,6 @@ public class ChatActivity extends BaseFragment implements
             }
             if (searchFilterButton != null) {
                 searchFilterButton.setVisibility(View.GONE);
-            }
-            if (searchSemanticButton != null) {
-                searchSemanticButton.setVisibility(View.GONE);
-            }
-            if (searchPhotoButton != null) {
-                searchPhotoButton.setVisibility(View.GONE);
             }
         }
         if (searchItem != null) {
@@ -44159,12 +44056,6 @@ public class ChatActivity extends BaseFragment implements
             if (searchFilterButton != null) {
                 searchFilterButton.setVisibility(View.VISIBLE);
             }
-            if (searchSemanticButton != null && app.exteraless.clip.OpenClipConfig.isEnabled()) {
-                searchSemanticButton.setVisibility(View.VISIBLE);
-            }
-            if (searchPhotoButton != null && app.exteraless.clip.OpenClipConfig.isEnabled()) {
-                searchPhotoButton.setVisibility(View.VISIBLE);
-            }
             if (searchingForUser) {
                 mentionContainer.getAdapter().searchUsernameOrHashtag(null, 0, null, false, true);
                 searchingForUser = false;
@@ -44330,10 +44221,6 @@ public class ChatActivity extends BaseFragment implements
             boolean hashtags = false;
             boolean channelHashtags = false;
             searchingQuery = editText != null ? editText.getText().toString() : searchingQuery;
-            if (isSemanticSearch && !TextUtils.isEmpty(searchingQuery) && app.exteraless.clip.OpenClipInference.getInstance().isReady()) {
-                executeSemanticTextSearch(searchingQuery);
-                return;
-            }
             if (!TextUtils.isEmpty(searchingQuery) && (searchingQuery.startsWith("$") || searchingQuery.startsWith("#"))) {
                 hashtags = true;
                 createSearchHashtagViewsIfNeeded();
@@ -50388,12 +50275,6 @@ public class ChatActivity extends BaseFragment implements
                 if (searchFilterButton != null) {
                     searchFilterButton.setVisibility(View.GONE);
                 }
-                if (searchSemanticButton != null) {
-                    searchSemanticButton.setVisibility(View.GONE);
-                }
-                if (searchPhotoButton != null) {
-                    searchPhotoButton.setVisibility(View.GONE);
-                }
                 // same as "search_from_user_id"
                 TLRPC.Peer peer = selectedObject.messageOwner.from_id;
                 if ((threadMessageId == 0 || isTopic) && !UserObject.isReplyUser(currentUser)) {
@@ -52583,11 +52464,6 @@ public class ChatActivity extends BaseFragment implements
                                     options.add(OPTION_COPY_PHOTO_AS_STICKER);
                                     icons.add(R.drawable.msg_copy_photo);
                                 }
-                                if (app.exteraless.clip.OpenClipConfig.isEnabled()) {
-                                    items.add(LocaleController.getString(R.string.OpenClipFindSimilar));
-                                    options.add(OPTION_FIND_SIMILAR_PHOTOS);
-                                    icons.add(R.drawable.magic_stick_solar);
-                                }
                             }
                         }
                     }
@@ -53037,11 +52913,6 @@ public class ChatActivity extends BaseFragment implements
                             items.add(LocaleController.getString(R.string.CopyPhotoAsSticker));
                             options.add(OPTION_COPY_PHOTO_AS_STICKER);
                             icons.add(R.drawable.msg_copy_photo);
-                        }
-                        if (app.exteraless.clip.OpenClipConfig.isEnabled()) {
-                            items.add(LocaleController.getString(R.string.OpenClipFindSimilar));
-                            options.add(OPTION_FIND_SIMILAR_PHOTOS);
-                            icons.add(R.drawable.magic_stick_solar);
                         }
                     }
                 } else if (type == MESSAGE_TYPE_XML) {
@@ -54261,198 +54132,6 @@ public class ChatActivity extends BaseFragment implements
             getThreadMessage(),
             true, 0, 0, null, 0, getSendMonoForumPeerId(), 0
         );
-    }
-
-    private void findSimilarPhotosForMessage(final MessageObject messageObject) {
-        if (messageObject == null || getParentActivity() == null) {
-            return;
-        }
-        if (!app.exteraless.clip.OpenClipManager.getInstance().isModelInstalled()) {
-            AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
-            builder.setTitle(LocaleController.getString(R.string.OpenClipSettingsTitle));
-            builder.setMessage(LocaleController.getString(R.string.OpenClipModelRequired));
-            builder.setPositiveButton(LocaleController.getString(R.string.OpenClipDownloadModel), (dialog, which) -> {
-                presentFragment(new app.exteraless.clip.OpenClipSettingsActivity());
-            });
-            builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
-            showDialog(builder.create());
-            return;
-        }
-
-        ItemOptions options = ItemOptions.makeOptions(this, contentView);
-        options.add(R.drawable.msg_search, LocaleController.getString(R.string.OpenClipSearchInChat), () -> {
-            executePhotoSearchForMessage(messageObject, dialog_id);
-        });
-        options.add(R.drawable.msg_search, LocaleController.getString(R.string.OpenClipSearchGlobal), () -> {
-            executePhotoSearchForMessage(messageObject, 0);
-        });
-        options.show();
-    }
-
-    private void executePhotoSearchForMessage(final MessageObject messageObject, final long targetDialogId) {
-        if (messageObject == null) return;
-        String path = tw.nekomimi.nekogram.helpers.MessageHelper.getPathToMessage(messageObject);
-        if (TextUtils.isEmpty(path)) {
-            File f = FileLoader.getInstance(currentAccount).getPathToMessage(messageObject.messageOwner);
-            if (f != null && f.exists() && f.length() > 0) {
-                path = f.getAbsolutePath();
-            }
-        }
-        if (TextUtils.isEmpty(path) && messageObject.messageOwner != null && messageObject.messageOwner.media instanceof TLRPC.TL_messageMediaPhoto) {
-            TLRPC.TL_messageMediaPhoto photoMedia = (TLRPC.TL_messageMediaPhoto) messageObject.messageOwner.media;
-            if (photoMedia.photo != null && photoMedia.photo.sizes != null) {
-                ArrayList<TLRPC.PhotoSize> sortedSizes = new ArrayList<>(photoMedia.photo.sizes);
-                java.util.Collections.sort(sortedSizes, (o1, o2) -> {
-                    int s1 = o1 != null ? Math.max(o1.size, Math.max(o1.w, o1.h)) : 0;
-                    int s2 = o2 != null ? Math.max(o2.size, Math.max(o2.w, o2.h)) : 0;
-                    return Integer.compare(s2, s1);
-                });
-                for (TLRPC.PhotoSize photoSize : sortedSizes) {
-                    if (photoSize == null || photoSize.location == null || photoSize instanceof TLRPC.TL_photoStrippedSize || photoSize instanceof TLRPC.TL_photoPathSize || photoSize instanceof TLRPC.TL_photoSizeEmpty) {
-                        continue;
-                    }
-                    File f = FileLoader.getInstance(currentAccount).getPathToAttach(photoSize, true);
-                    if (f != null && f.exists() && f.length() > 0) {
-                        path = f.getAbsolutePath();
-                        break;
-                    }
-                    f = FileLoader.getInstance(currentAccount).getPathToAttach(photoSize, false);
-                    if (f != null && f.exists() && f.length() > 0) {
-                        path = f.getAbsolutePath();
-                        break;
-                    }
-                }
-            }
-        }
-        if (!TextUtils.isEmpty(path)) {
-            Bitmap bitmap = app.exteraless.clip.ClipAutoIndexer.decodeSampledBitmap(path, 256, 256);
-            if (bitmap == null) {
-                bitmap = BitmapFactory.decodeFile(path);
-            }
-            if (bitmap != null) {
-                executePhotoSearchWithBitmap(bitmap, targetDialogId);
-                return;
-            }
-        }
-        if (BulletinFactory.canShowBulletin(this)) {
-            BulletinFactory.of(this).createErrorBulletin(LocaleController.getString(R.string.OpenClipSearchNoResults)).show();
-        }
-    }
-
-    private void executePhotoSearchWithBitmap(final Bitmap bitmap, final long targetDialogId) {
-        if (bitmap == null) return;
-        if (BulletinFactory.canShowBulletin(this)) {
-            BulletinFactory.of(this).createSimpleBulletin(R.drawable.magic_stick_solar, LocaleController.getString(R.string.OpenClipSearching)).show();
-        }
-        app.exteraless.clip.OpenClipInference.getInstance().encodeImage(bitmap, embedding -> {
-            if (embedding == null) {
-                if (BulletinFactory.canShowBulletin(ChatActivity.this)) {
-                    BulletinFactory.of(ChatActivity.this).createErrorBulletin(LocaleController.getString(R.string.OpenClipSearchNoResults)).show();
-                }
-                return;
-            }
-            float threshold = app.exteraless.clip.OpenClipConfig.getEffectiveThreshold();
-            app.exteraless.clip.ClipDatabase.getInstance().findSimilar(embedding, targetDialogId, 50, threshold, results -> {
-                if ((results == null || results.isEmpty()) && targetDialogId != 0) {
-                    app.exteraless.clip.ClipDatabase.getInstance().findSimilar(embedding, 0, 50, threshold, fallbackResults -> {
-                        showPhotoSearchResults(fallbackResults);
-                    });
-                    return;
-                }
-                showPhotoSearchResults(results);
-            });
-        });
-    }
-
-    private void showPhotoSearchResults(java.util.List<app.exteraless.clip.ClipDatabase.SearchResult> results) {
-        if (results == null || results.isEmpty()) {
-            if (BulletinFactory.canShowBulletin(ChatActivity.this)) {
-                BulletinFactory.of(ChatActivity.this).createErrorBulletin(LocaleController.getString(R.string.OpenClipSearchNoResults)).show();
-            }
-            return;
-        }
-        app.exteraless.clip.ClipDatabase.SearchResult top = results.get(0);
-        if (top.dialogId == dialog_id) {
-            if (!actionBar.isSearchFieldVisible()) {
-                openSearchWithText("");
-                AndroidUtilities.runOnUIThread(() -> applyClipSearchResults(results), 350);
-            } else {
-                applyClipSearchResults(results);
-            }
-        } else {
-            Bundle args = new Bundle();
-            if (top.dialogId < 0) {
-                args.putLong("chat_id", -top.dialogId);
-            } else {
-                args.putLong("user_id", top.dialogId);
-            }
-            args.putInt("message_id", (int) top.messageId);
-            presentFragment(new ChatActivity(args));
-        }
-    }
-
-    private void executeSemanticTextSearch(final String query) {
-        if (BulletinFactory.canShowBulletin(this)) {
-            BulletinFactory.of(this).createSimpleBulletin(R.drawable.magic_stick_solar, LocaleController.getString(R.string.OpenClipSearching)).show();
-        }
-        app.exteraless.clip.OpenClipInference.getInstance().encodeText(query, embedding -> {
-            if (embedding == null) {
-                if (BulletinFactory.canShowBulletin(ChatActivity.this)) {
-                    BulletinFactory.of(ChatActivity.this).createErrorBulletin(LocaleController.getString(R.string.OpenClipSearchNoResults)).show();
-                }
-                return;
-            }
-            float threshold = app.exteraless.clip.OpenClipConfig.getEffectiveThreshold();
-            app.exteraless.clip.ClipDatabase.getInstance().findSimilar(embedding, dialog_id, 100, threshold, results -> {
-                if (results == null || results.isEmpty()) {
-                    if (BulletinFactory.canShowBulletin(ChatActivity.this)) {
-                        BulletinFactory.of(ChatActivity.this).createErrorBulletin(LocaleController.getString(R.string.OpenClipSearchNoResults)).show();
-                    }
-                    return;
-                }
-                applyClipSearchResults(results);
-            });
-        });
-    }
-
-    private void applyClipSearchResults(java.util.List<app.exteraless.clip.ClipDatabase.SearchResult> results) {
-        if (results == null || results.isEmpty()) {
-            if (BulletinFactory.canShowBulletin(ChatActivity.this)) {
-                BulletinFactory.of(ChatActivity.this).createErrorBulletin(LocaleController.getString(R.string.OpenClipSearchNoResults)).show();
-            }
-            return;
-        }
-        float topScore = results.get(0).score;
-        float minScoreAllowed = Math.max(app.exteraless.clip.OpenClipConfig.getEffectiveThreshold(), topScore - 0.06f);
-        ArrayList<MessageObject> found = new ArrayList<>();
-        java.util.HashSet<Long> seen = new java.util.HashSet<>();
-        for (app.exteraless.clip.ClipDatabase.SearchResult r : results) {
-            if (r.dialogId != dialog_id || r.score < minScoreAllowed || !seen.add(r.messageId)) {
-                continue;
-            }
-            MessageObject existing = messagesDict[0].get((int) r.messageId);
-            if (existing != null) {
-                found.add(existing);
-            } else {
-                TLRPC.TL_message stub = new TLRPC.TL_message();
-                stub.id = (int) r.messageId;
-                stub.dialog_id = dialog_id;
-                stub.peer_id = getMessagesController().getPeer(dialog_id);
-                stub.message = "";
-                found.add(new MessageObject(currentAccount, stub, false, false));
-            }
-        }
-        if (found.isEmpty()) {
-            if (BulletinFactory.canShowBulletin(ChatActivity.this)) {
-                BulletinFactory.of(ChatActivity.this).createErrorBulletin(LocaleController.getString(R.string.OpenClipSearchNoResults)).show();
-            }
-            return;
-        }
-        getMediaDataController().setExternalSearchResults(classGuid, found);
-        if (BulletinFactory.canShowBulletin(ChatActivity.this)) {
-            String text = LocaleController.formatPluralString("FoundMessages", found.size(), found.size());
-            BulletinFactory.of(ChatActivity.this).createSimpleBulletin(R.drawable.magic_stick_solar, text).show();
-        }
     }
 
     private abstract class ChatListRecyclerView extends RecyclerListViewInternal {

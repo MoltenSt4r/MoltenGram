@@ -82,6 +82,10 @@ public class Service implements Serializable {
         return copy;
     }
 
+    public boolean isOnDevice() {
+        return app.exteraless.ai.network.OnDeviceNanoClient.isOnDevice(this);
+    }
+
     public String getUrl() {
         return url;
     }

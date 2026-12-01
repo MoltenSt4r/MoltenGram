@@ -6721,7 +6721,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         float finalColorProgress2 = Math.max(colorProgress, renderersContainer == null ? 0 : renderersContainer.progressToFullscreenMode);
         backgroundColor = AndroidUtilities.getOffsetColor(Theme.getColor(Theme.key_voipgroup_actionBarUnscrolled), Theme.getColor(Theme.key_voipgroup_actionBar), finalColorProgress, 1.0f);
         actionBarBackground.setBackgroundColor(backgroundColor);
-        otherItem.redrawPopup(0xff232A33);
+        otherItem.redrawPopup(ColorUtils.blendARGB(Theme.getColor(Theme.key_voipgroup_actionBar), Color.WHITE, 0.06f));
         shadowDrawable.setColorFilter(new PorterDuffColorFilter(backgroundColor, PorterDuff.Mode.MULTIPLY));
 
         navBarColor = AndroidUtilities.getOffsetColor(Theme.getColor(Theme.key_voipgroup_actionBarUnscrolled), Theme.getColor(Theme.key_voipgroup_actionBar), finalColorProgress2, 1.0f);

@@ -765,6 +765,70 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
             searchFrame.addView(clearButton);
             containerLayout.addView(searchFrame);
 
+            // MD3 search algorithm selector chips (Hybrid / Exact / Fuzzy), synced with SettingsHelper
+            final android.widget.HorizontalScrollView algoScroll = new android.widget.HorizontalScrollView(parent);
+            algoScroll.setHorizontalScrollBarEnabled(false);
+            algoScroll.setClipToPadding(false);
+            algoScroll.setPadding(dp(12), dp(2), dp(12), dp(6));
+            final LinearLayout algoRow = new LinearLayout(parent);
+            algoRow.setOrientation(LinearLayout.HORIZONTAL);
+            algoRow.setGravity(Gravity.CENTER_VERTICAL);
+            algoScroll.addView(algoRow, new android.widget.HorizontalScrollView.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            final int[] searchAlgos = {
+                    SettingsHelper.SEARCH_ALGO_HYBRID,
+                    SettingsHelper.SEARCH_ALGO_EXACT,
+                    SettingsHelper.SEARCH_ALGO_FUZZY
+            };
+            final int[] searchAlgoLabels = {
+                    R.string.OESearchAlgoHybrid,
+                    R.string.OESearchAlgoExact,
+                    R.string.OESearchAlgoFuzzy
+            };
+            final android.widget.TextView[] algoChips = new android.widget.TextView[searchAlgos.length];
+            final Runnable[] runSearchRef = new Runnable[1];
+            final Runnable updateAlgoChips = () -> {
+                int activeAlgo = SettingsHelper.getSearchAlgorithm();
+                int activeBg = getThemedColor(Theme.key_featuredStickers_addButton);
+                int activeText = getThemedColor(Theme.key_featuredStickers_buttonText);
+                int inactiveBg = Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundWhiteBlackText), 0.08f);
+                int inactiveText = getThemedColor(Theme.key_windowBackgroundWhiteBlackText);
+                for (int i = 0; i < searchAlgos.length; i++) {
+                    boolean active = searchAlgos[i] == activeAlgo;
+                    algoChips[i].setTextColor(active ? activeText : inactiveText);
+                    algoChips[i].setBackground(Theme.createRoundRectDrawable(dp(16), active ? activeBg : inactiveBg));
+                }
+            };
+            for (int i = 0; i < searchAlgos.length; i++) {
+                final int algo = searchAlgos[i];
+                android.widget.TextView chip = new android.widget.TextView(parent);
+                chip.setText(getString(searchAlgoLabels[i]));
+                chip.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 13);
+                chip.setTypeface(AndroidUtilities.bold());
+                chip.setPadding(dp(14), dp(7), dp(14), dp(7));
+                chip.setGravity(Gravity.CENTER);
+                chip.setSingleLine(true);
+                chip.setOnClickListener(v -> {
+                    if (SettingsHelper.getSearchAlgorithm() != algo) {
+                        SettingsHelper.setSearchAlgorithm(algo);
+                        updateAlgoChips.run();
+                        if (runSearchRef[0] != null) {
+                            runSearchRef[0].run();
+                        }
+                    }
+                });
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                if (i > 0) {
+                    clp.leftMargin = dp(8);
+                }
+                algoRow.addView(chip, clp);
+                algoChips[i] = chip;
+            }
+            updateAlgoChips.run();
+            containerLayout.addView(algoScroll, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
             AlertDialog.Builder builder = new AlertDialog.Builder(parent, resourceProvider);
             builder.setView(containerLayout);
             builder.setNegativeButton(getString(R.string.Close), null);
@@ -844,6 +908,35 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
 
             containerLayout.addView(searchListView, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT));
 
+            runSearchRef[0] = () -> {
+                String q = searchField.getText() == null ? "" : searchField.getText().toString().trim();
+                currentQuery[0] = q.toLowerCase();
+                filtered.clear();
+                if (q.isEmpty()) {
+                    filtered.addAll(results);
+                } else {
+                    int algo = SettingsHelper.getSearchAlgorithm();
+                    int highlightColor = getThemedColor(Theme.key_windowBackgroundWhiteBlueText4);
+                    ArrayList<android.util.Pair<Double, SettingsSearchResult>> scored = new ArrayList<>();
+                    for (SettingsSearchResult item : results) {
+                        String[] pathParts = item.path2 != null ? new String[]{item.path1, item.path2} : new String[]{item.path1};
+                        SettingsHelper.SearchMatchResult match = SettingsHelper.matchSearchItem(
+                                item.searchTitle == null ? "" : item.searchTitle,
+                                pathParts, q, algo, highlightColor);
+                        if (match != null && match.score > 0) {
+                            scored.add(new android.util.Pair<>(match.score, item));
+                        }
+                    }
+                    java.util.Collections.sort(scored, (a, b) -> Double.compare(b.first, a.first));
+                    for (android.util.Pair<Double, SettingsSearchResult> pair : scored) {
+                        filtered.add(pair.second);
+                    }
+                }
+                adapter.notifyDataSetChanged();
+                searchIcon.setVisibility(q.length() > 20 ? View.GONE : View.VISIBLE);
+                clearButton.setVisibility(q.isEmpty() ? View.GONE : View.VISIBLE);
+            };
+
             searchField.addTextChangedListener(new TextWatcher() {
                 @Override
                 public void beforeTextChanged(CharSequence s, int start, int count, int after) {
@@ -856,28 +949,7 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
                 @SuppressLint("NotifyDataSetChanged")
                 @Override
                 public void afterTextChanged(Editable s) {
-                    String q = s.toString().toLowerCase().trim();
-                    currentQuery[0] = q;
-                    filtered.clear();
-                    if (q.isEmpty()) {
-                        filtered.addAll(results);
-                    } else {
-                        String[] parts = q.split("\\s+");
-                        for (SettingsSearchResult item : results) {
-                            String title = item.searchTitle == null ? "" : item.searchTitle.toLowerCase();
-                            boolean ok = true;
-                            for (String p : parts) {
-                                if (!title.contains(p)) {
-                                    ok = false;
-                                    break;
-                                }
-                            }
-                            if (ok) filtered.add(item);
-                        }
-                    }
-                    adapter.notifyDataSetChanged();
-                    searchIcon.setVisibility(q.length() > 20 ? View.GONE : View.VISIBLE);
-                    clearButton.setVisibility(q.isEmpty() ? View.GONE : View.VISIBLE);
+                    runSearchRef[0].run();
                 }
             });
 

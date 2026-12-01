@@ -600,7 +600,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
         if (messageObject != null && locationType == 3) {
             final TextView openInMapsButton = new TextView(context);
             setMapButtonGlass(openInMapsButton);
-            ThemeBind.textColor(openInMapsButton, Theme.key_location_actionActiveIcon, getResourceProvider());
+            ThemeBind.textColor(openInMapsButton, Theme.key_glass_defaultIcon, getResourceProvider());
             openInMapsButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             openInMapsButton.setTypeface(AndroidUtilities.bold());
             openInMapsButton.setGravity(Gravity.CENTER);
@@ -627,7 +627,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
         setMapButtonGlass(locationButton);
         locationButton.setImageResource(R.drawable.msg_current_location);
         locationButton.setScaleType(ImageView.ScaleType.CENTER);
-        ThemeBind.colorFilter(locationButton, Theme.key_location_actionActiveIcon, getResourceProvider(), PorterDuff.Mode.MULTIPLY);
+        ThemeBind.colorFilter(locationButton, Theme.key_featuredStickers_addButton, getResourceProvider(), PorterDuff.Mode.MULTIPLY);
         locationButton.setTag(Theme.key_location_actionActiveIcon);
         locationButton.setContentDescription(getString(R.string.AccDescrMyLocation));
         mapBottomButtons.addView(locationButton, LayoutHelper.createFrame(mapButtonSize, mapButtonSize, Gravity.RIGHT | Gravity.BOTTOM));
@@ -650,7 +650,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
                 }
             } else {
                 if (myLocation != null && map != null) {
-                    ThemeBind.colorFilter(locationButton, Theme.key_location_actionActiveIcon, getResourceProvider(), PorterDuff.Mode.MULTIPLY);
+                    ThemeBind.colorFilter(locationButton, Theme.key_featuredStickers_addButton, getResourceProvider(), PorterDuff.Mode.MULTIPLY);
                     locationButton.setTag(Theme.key_location_actionActiveIcon);
                     adapter.setCustomLocation(null);
                     userLocationMoved = false;
@@ -1104,7 +1104,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
                 }
                 if (ev.getAction() == MotionEvent.ACTION_MOVE) {
                     if (!userLocationMoved) {
-                        ThemeBind.colorFilter(locationButton, Theme.key_location_actionIcon, getResourceProvider(), PorterDuff.Mode.MULTIPLY);
+                        ThemeBind.colorFilter(locationButton, Theme.key_glass_defaultIcon, getResourceProvider(), PorterDuff.Mode.MULTIPLY);
                         locationButton.setTag(Theme.key_location_actionIcon);
                         userLocationMoved = true;
                     }
@@ -1250,7 +1250,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
 
         if (messageObject == null && chatLocation == null && initialLocation != null) {
             userLocationMoved = true;
-            ThemeBind.colorFilter(locationButton, Theme.key_location_actionIcon, getResourceProvider(), PorterDuff.Mode.MULTIPLY);
+            ThemeBind.colorFilter(locationButton, Theme.key_glass_defaultIcon, getResourceProvider(), PorterDuff.Mode.MULTIPLY);
             locationButton.setTag(Theme.key_location_actionIcon);
         }
 

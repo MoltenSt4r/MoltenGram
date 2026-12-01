@@ -380,7 +380,6 @@ dependencies {
     implementation 'org.nanohttpd:nanohttpd:2.3.1'
     implementation 'com.alphacephei:vosk-android:0.3.75'
     // On-device Multimodal Semantic Search (MobileCLIP-S0)
-    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.18.0'
     compileOnly 'org.checkerframework:checker-qual:2.5.2'
     compileOnly 'org.checkerframework:checker-compat-qual:2.5.0'
     // 34.19.0 is the last BoM for minSdk 23: BoM 35.x requires minSdk 24 (33.16.0 was the last for Android 5).
@@ -455,6 +454,8 @@ dependencies {
     implementation 'org.mvel:mvel2:2.5.2.Final'
     implementation 'com.linkedin.dexmaker:dexmaker:2.28.6'
     implementation 'org.lsposed.hiddenapibypass:hiddenapibypass:6.1'
+    // On-device Gemini Nano (nano-v3) via Android AICore / ML Kit GenAI Prompt API
+    implementation 'com.google.mlkit:genai-prompt:1.0.0-beta5'
 
     api project(":TMessagesProj_Modules:media3:media-lib-exoplayer")
     api project(":TMessagesProj_Modules:media3:media-lib-exoplayer-dash")

@@ -137,7 +137,6 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
     // Links
     private int linksHeaderRow;
     private int aiChatRow;
-    private int openClipRow;
     private int chatSettingsRow;
     private int linksDividerRow;
 
@@ -269,6 +268,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
     private int actionBarSelectBetweenRow;
     private int actionBarCopyRow;
     private int actionBarForwardRow;
+    private int actionBarExportImageRow;
     private int premiumElementsGroupRow;
     private int premiumEmojiStatusRow;
     private int premiumEmojiInRepliesRow;
@@ -397,7 +397,6 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
 
         linksHeaderRow = addRow("linksHeader");
         aiChatRow = addRow("aiChat");
-        openClipRow = -1;
         chatSettingsRow = addRow("chatSettings");
         linksDividerRow = addRow();
 
@@ -574,9 +573,10 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
             actionBarSelectBetweenRow = addRow();
             actionBarCopyRow = addRow();
             actionBarForwardRow = addRow();
+            actionBarExportImageRow = addRow();
         } else {
             actionBarReplyRow = actionBarEditRow = actionBarSelectBetweenRow = -1;
-            actionBarCopyRow = actionBarForwardRow = -1;
+            actionBarCopyRow = actionBarForwardRow = actionBarExportImageRow = -1;
         }
         premiumElementsGroupRow = addRow("premiumElements", "PremiumElements");
         if (premiumElementsExpanded) {
@@ -875,7 +875,8 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
                 NaConfig.INSTANCE.getActionBarButtonEdit().Bool(),
                 NaConfig.INSTANCE.getActionBarButtonSelectBetween().Bool(),
                 NaConfig.INSTANCE.getActionBarButtonCopy().Bool(),
-                NaConfig.INSTANCE.getActionBarButtonForward().Bool());
+                NaConfig.INSTANCE.getActionBarButtonForward().Bool(),
+                NaConfig.INSTANCE.getActionBarButtonExportImage().Bool());
     }
 
     private static int pauseSelectedCount() {
@@ -1013,6 +1014,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         NaConfig.INSTANCE.getActionBarButtonSelectBetween().setConfigBool(enable);
         NaConfig.INSTANCE.getActionBarButtonCopy().setConfigBool(enable);
         NaConfig.INSTANCE.getActionBarButtonForward().setConfigBool(enable);
+        NaConfig.INSTANCE.getActionBarButtonExportImage().setConfigBool(enable);
         rebuildChats();
         reloadList();
     }
@@ -1657,8 +1659,6 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         } else if (position == aiChatRow) {
             presentFragment(new app.exteraless.ai.ui.AiSettingsActivity());
             return;
-        } else if (position == openClipRow) {
-            presentFragment(new app.exteraless.clip.OpenClipSettingsActivity());
             return;
         } else if (position == feedSettingsRow) {
             presentFragment(new app.exteraless.feed.ui.FeedChannelsActivity());
@@ -1976,7 +1976,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
             return mediaViewerMenuGroupRow;
         } else if (position == actionBarReplyRow || position == actionBarEditRow
                 || position == actionBarSelectBetweenRow || position == actionBarCopyRow
-                || position == actionBarForwardRow) {
+                || position == actionBarForwardRow || position == actionBarExportImageRow) {
             return actionBarButtonsGroupRow;
         } else if (position == seamlessSwitchingRow || position == extendedFpsRow
                 || position == cameraStabilizationRow || position == cameraMirrorModeRow
@@ -2114,6 +2114,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         if (position == actionBarSelectBetweenRow) return NaConfig.INSTANCE.getActionBarButtonSelectBetween();
         if (position == actionBarCopyRow) return NaConfig.INSTANCE.getActionBarButtonCopy();
         if (position == actionBarForwardRow) return NaConfig.INSTANCE.getActionBarButtonForward();
+        if (position == actionBarExportImageRow) return NaConfig.INSTANCE.getActionBarButtonExportImage();
         if (position == groupedMessageMenuRow) return NaConfig.INSTANCE.getGroupedMessageMenu();
         if (position == wideChannelPostsRow) return ChatsConfig.wideChannelPosts;
         if (position == wideFeedPostsRow) return ChatsConfig.wideFeedPosts;
@@ -2644,6 +2645,8 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
                 cell.setText(getString(R.string.Copy), "", NaConfig.INSTANCE.getActionBarButtonCopy().Bool(), true, true);
             } else if (position == actionBarForwardRow) {
                 cell.setText(getString(R.string.Forward), "", NaConfig.INSTANCE.getActionBarButtonForward().Bool(), true, true);
+            } else if (position == actionBarExportImageRow) {
+                cell.setText(getString(R.string.MessageExport), "", NaConfig.INSTANCE.getActionBarButtonExportImage().Bool(), true, true);
             } else if (position == seamlessSwitchingRow) {
                 cell.setText(getString(R.string.OEChatsSeamlessSwitching), "", isSeamlessSwitchingEnabled(), true, true);
             } else if (position == extendedFpsRow) {
@@ -2847,9 +2850,6 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
             if (position == aiChatRow) {
                 cell.setTextAndIcon(getString(R.string.OEChatsAiChat), aiChatIcon(), true);
                 cell.setSubtitle(getString(R.string.OEChatsAiChatInfo));
-            } else if (position == openClipRow) {
-                cell.setTextAndIcon(getString(R.string.OpenClipSettingsTitle), R.drawable.magic_stick_solar, true);
-                cell.setSubtitle(getString(R.string.OpenClipSettingsSubtitle));
             } else if (position == chatSettingsRow) {
                 cell.setTextAndIcon(getString(R.string.OEChatsChatSettings), R.drawable.msg_discussion, false);
                 cell.setSubtitle(getString(R.string.OEChatsChatSettingsInfo));
@@ -3006,7 +3006,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
             if (position == chatsMoreRow || position == messagesMoreRow) return TYPE_COLLAPSIBLE_HEADER;
             if (isHeader(position)) return TYPE_HEADER;
             if (isDivider(position)) return TYPE_INFO_PRIVACY;
-            if (position == aiChatRow || position == openClipRow || position == chatSettingsRow || position == feedSettingsRow || position == swipeActionsRow) return TYPE_TEXT;
+            if (position == aiChatRow || position == chatSettingsRow || position == feedSettingsRow || position == swipeActionsRow) return TYPE_TEXT;
             if (isGroupHeader(position)) return TYPE_EXPANDABLE_SWITCH;
             if (groupHeaderFor(position) != -1) return TYPE_ROUND_CHECK;
             if (isSettings(position)) return TYPE_SETTINGS;

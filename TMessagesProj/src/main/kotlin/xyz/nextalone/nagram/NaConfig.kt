@@ -547,6 +547,12 @@ object NaConfig {
             ConfigItem.configTypeBool,
             true
         )
+    val ActionBarButtonExportImage =
+        addConfig(
+            "ActionBarButtonExportImage",
+            ConfigItem.configTypeBool,
+            true
+        )
     val playerDecoder =
         addConfig(
             "VideoPlayerDecoder",

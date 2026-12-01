@@ -242,6 +242,47 @@ public class Client {
     }
 
     public void generate(String requestId, List<Message> messages, boolean streaming, GenerationCallback callback) {
+        final Service svc = service();
+        if (svc != null && svc.isOnDevice()) {
+            generating.set(true);
+            final AtomicBoolean localCancel = new AtomicBoolean(false);
+            OnDeviceNanoClient.generate(role(), messages, streaming, localCancel, new GenerationCallback() {
+                @Override
+                public void onChunk(String chunk) {
+                    if (cancelled.contains(requestId)) {
+                        localCancel.set(true);
+                        return;
+                    }
+                    if (callback != null) {
+                        callback.onChunk(chunk);
+                    }
+                }
+
+                @Override
+                public void onResponse(String response) {
+                    finish(requestId);
+                    if (!cancelled.contains(requestId) && callback != null) {
+                        callback.onResponse(response);
+                    }
+                }
+
+                @Override
+                public void onError(int code, String message) {
+                    finish(requestId);
+                    if (!cancelled.contains(requestId) && callback != null) {
+                        callback.onError(code, message);
+                    }
+                }
+
+                @Override
+                public void onReasoning(String chunk) {
+                    if (!cancelled.contains(requestId) && callback != null) {
+                        callback.onReasoning(chunk);
+                    }
+                }
+            });
+            return;
+        }
         if (toolHandler != null) {
             generateWithTools(requestId, messages, streaming, callback);
             return;

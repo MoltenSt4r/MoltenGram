@@ -95,6 +95,9 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
     private String testRequestId;
     private CharSequence testStatus;
     private boolean testFailed;
+    private int nanoStatus = -1;
+    private String nanoModelName = app.exteraless.ai.network.OnDeviceNanoClient.DEFAULT_MODEL;
+    private String nanoDownloadProgress;
 
     @Override
     protected String getActionBarTitle() {
@@ -125,13 +128,14 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
     protected void updateRows() {
         super.updateRows();
 
+        boolean onDevice = service().isOnDevice();
         serviceHeaderRow = addRow("serviceHeader");
         providerRow = addRow("provider");
-        urlRow = addRow("url");
+        urlRow = onDevice ? -1 : addRow("url");
         modelRow = addRow("model");
-        keyRow = addRow("key");
-        getKeyRow = keyUrl() == null ? -1 : addRow("getKey");
-        reasoningRow = addRow("reasoning");
+        keyRow = onDevice ? -1 : addRow("key");
+        getKeyRow = (onDevice || keyUrl() == null) ? -1 : addRow("getKey");
+        reasoningRow = onDevice ? -1 : addRow("reasoning");
         presetsRow = addRow("presets");
         testRow = addRow("test");
         serviceDividerRow = addRow();
@@ -158,7 +162,20 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
                 listAdapter.notifyDataSetChanged();
             }
         });
+        refreshNanoStatus();
         return super.onFragmentCreate();
+    }
+
+    private void refreshNanoStatus() {
+        app.exteraless.ai.network.OnDeviceNanoClient.checkStatus((status, modelName) -> {
+            nanoStatus = status;
+            if (!TextUtils.isEmpty(modelName)) {
+                nanoModelName = modelName;
+            }
+            if (listAdapter != null && service().isOnDevice() && modelRow >= 0) {
+                listAdapter.notifyItemChanged(modelRow);
+            }
+        });
     }
 
     @Override
@@ -200,12 +217,42 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
                         store(service);
                     });
         } else if (position == modelRow) {
-            AiModelPicker.show(getParentActivity(), resourcesProvider, service().getModel(),
-                    value -> {
-                        Service service = service();
-                        service.setModel(value);
-                        store(service);
-                    });
+            if (service().isOnDevice()) {
+                if (nanoStatus == com.google.mlkit.genai.common.FeatureStatus.DOWNLOADABLE) {
+                    nanoDownloadProgress = "0%";
+                    if (listAdapter != null && modelRow >= 0) {
+                        listAdapter.notifyItemChanged(modelRow);
+                    }
+                    app.exteraless.ai.network.OnDeviceNanoClient.downloadModel(
+                            progress -> {
+                                nanoDownloadProgress = progress;
+                                if (listAdapter != null && modelRow >= 0) {
+                                    listAdapter.notifyItemChanged(modelRow);
+                                }
+                            },
+                            () -> {
+                                nanoDownloadProgress = null;
+                                refreshNanoStatus();
+                                BulletinFactory.of(this).createSimpleBulletin(R.raw.contact_check,
+                                        nanoModelName + " READY").show();
+                            },
+                            err -> {
+                                nanoDownloadProgress = null;
+                                refreshNanoStatus();
+                                BulletinFactory.of(this).createErrorBulletin(err).show();
+                            }
+                    );
+                } else {
+                    refreshNanoStatus();
+                }
+            } else {
+                AiModelPicker.show(getParentActivity(), resourcesProvider, service().getModel(),
+                        value -> {
+                            Service service = service();
+                            service.setModel(value);
+                            store(service);
+                        });
+            }
         } else if (position == keyRow) {
             showInput(getString(R.string.OEAiKey), service().getKey(),
                     InputType.TYPE_CLASS_TEXT, value -> {
@@ -805,13 +852,19 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
             super(context);
         }
 
+        @Override
+        protected boolean isSectionContent(int viewType) {
+            if (viewType == TYPE_TEMPERATURE) {
+                return true;
+            }
+            return super.isSectionContent(viewType);
+        }
+
         @NonNull
         @Override
         public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
             if (viewType == TYPE_TEMPERATURE) {
                 temperatureCell = new TemperatureCell(mContext);
-                temperatureCell.setBackgroundColor(
-                        getThemedColor(Theme.key_windowBackgroundWhite));
                 temperatureCell.setLayoutParams(new RecyclerView.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -873,7 +926,28 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
                     } else if (position == urlRow) {
                         cell.setTextAndValue(getString(R.string.OEAiUrl), service().getUrl(), true);
                     } else if (position == modelRow) {
-                        cell.setTextAndValue(getString(R.string.OEAiModel), modelTitle(), true);
+                        if (service().isOnDevice()) {
+                            String statusLabel;
+                            if (nanoDownloadProgress != null) {
+                                statusLabel = nanoModelName + " · " + nanoDownloadProgress;
+                            } else if (nanoStatus == com.google.mlkit.genai.common.FeatureStatus.AVAILABLE) {
+                                statusLabel = nanoModelName + " · READY (On-device)";
+                                cell.setTextValueColor(getThemedColor(Theme.key_windowBackgroundWhiteGreenText));
+                            } else if (nanoStatus == com.google.mlkit.genai.common.FeatureStatus.DOWNLOADABLE) {
+                                statusLabel = nanoModelName + " · Tap to download";
+                                cell.setTextValueColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueText));
+                            } else if (nanoStatus == com.google.mlkit.genai.common.FeatureStatus.DOWNLOADING) {
+                                statusLabel = nanoModelName + " · Downloading...";
+                            } else if (nanoStatus == -1) {
+                                statusLabel = nanoModelName + " · Checking...";
+                            } else {
+                                statusLabel = nanoModelName + " · Unavailable";
+                                cell.setTextValueColor(getThemedColor(Theme.key_text_RedRegular));
+                            }
+                            cell.setTextAndValue(getString(R.string.OEAiModel), statusLabel, true);
+                        } else {
+                            cell.setTextAndValue(getString(R.string.OEAiModel), modelTitle(), true);
+                        }
                     } else if (position == reasoningRow) {
                         cell.setTextAndValue(getString(R.string.OEAiReasoning),
                                 reasoningTitle(), true);

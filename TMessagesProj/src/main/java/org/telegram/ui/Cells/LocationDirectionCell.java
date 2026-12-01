@@ -2,6 +2,9 @@ package org.telegram.ui.Cells;
 
 import org.telegram.messenger.FileLog;
 import android.content.Context;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
+import android.graphics.drawable.Drawable;
 import android.view.Gravity;
 import android.widget.FrameLayout;
 
@@ -38,6 +41,10 @@ public class LocationDirectionCell extends FrameLayout implements Theme.Colorabl
         buttonTextView.setTextSize(14);
         buttonTextView.setText(LocaleController.getString(R.string.Directions));
         buttonTextView.setLeftDrawable(R.drawable.filled_directions);
+        Drawable leftDr = buttonTextView.getLeftDrawable();
+        if (leftDr != null) {
+            leftDr.mutate().setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_featuredStickers_buttonText), PorterDuff.Mode.SRC_IN));
+        }
         buttonTextView.setTypeface(AndroidUtilities.bold());
         frameLayout.addView(buttonTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
@@ -72,6 +79,12 @@ public class LocationDirectionCell extends FrameLayout implements Theme.Colorabl
                 Theme.setSelectorDrawableColor(frameLayout.getBackground(), color, false);
                 Theme.setSelectorDrawableColor(frameLayout.getBackground(), Theme.AdaptiveRipple.calcRippleColor(color), true);
                 frameLayout.invalidate();
+            }
+            if (buttonTextView != null) {
+                Drawable leftDr = buttonTextView.getLeftDrawable();
+                if (leftDr != null) {
+                    leftDr.mutate().setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_featuredStickers_buttonText), PorterDuff.Mode.SRC_IN));
+                }
             }
             invalidate();
         } catch (Exception e) {

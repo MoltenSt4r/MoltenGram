@@ -11,6 +11,11 @@ public final class Provider {
     private static final String FAVICON = "https://www.google.com/s2/favicons?domain=%s&sz=64";
 
     public static final List<Provider> PRESETS = new ArrayList<>(Arrays.asList(
+            new Provider("gemini-nano", "Gemini Nano (On-device)",
+                    app.exteraless.ai.network.OnDeviceNanoClient.SCHEME,
+                    app.exteraless.ai.network.OnDeviceNanoClient.DEFAULT_MODEL,
+                    null,
+                    "gemini.google.com"),
             new Provider("gemini", "Gemini",
                     "https://generativelanguage.googleapis.com/v1beta/openai",
                     "gemini-3.5-flash",
@@ -35,7 +40,12 @@ public final class Provider {
                     "https://api.deepseek.com/v1",
                     "deepseek-chat",
                     "https://platform.deepseek.com/api_keys",
-                    "deepseek.com")));
+                    "deepseek.com"),
+            new Provider("perplexity", "Perplexity",
+                    "https://api.perplexity.ai",
+                    "sonar",
+                    "https://www.perplexity.ai/settings/api",
+                    "perplexity.ai")));
 
     private final String id;
     private final String title;
