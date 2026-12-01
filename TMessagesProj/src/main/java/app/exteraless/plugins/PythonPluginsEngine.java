@@ -270,29 +270,31 @@ public class PythonPluginsEngine extends com.exteragram.messenger.plugins.Python
             return "{\"ok\":false,\"error\":\"engine not started\"}";
         }
         try {
-            PluginSinkGate.install();
+            PluginSinkGate.installForPlugin(plugin.id);
         } catch (Throwable t) {
             FileLog.e("PluginsEngine: sink gate install failed", t);
         }
         PluginsWatchdog watchdog = PluginsController.getInstance().getWatchdog();
         // Загрузка — единственный заход, который пишется в маркер сразу.
+        String result;
         watchdog.notePluginEnter(plugin.id, true);
         final PluginToggleTrace trace = PluginToggleTrace.current();
         try {
             if (trace != null) {
                 trace.beforePython();
             }
-            String result = loader.callAttr("load_plugin", plugin.path, plugin.id).toJava(String.class);
+            result = loader.callAttr("load_plugin", plugin.path, plugin.id).toJava(String.class);
             if (trace != null) {
                 trace.afterPython(result);
             }
-            watchdog.notePluginExit(plugin.id);
-            rememberInstance(plugin.id);
-            return result;
         } catch (Throwable t) {
             watchdog.handlePluginError(plugin.id, t);
             return "{\"ok\":false,\"error\":" + quote(t.getMessage()) + "}";
+        } finally {
+            watchdog.notePluginExit(plugin.id);
         }
+        rememberInstance(plugin.id);
+        return result;
     }
 
     private void rememberInstance(String pluginId) {
@@ -432,6 +434,19 @@ public class PythonPluginsEngine extends com.exteragram.messenger.plugins.Python
 
     public void invalidateSettingsJson(String pluginId) {
         dropSettingsJson(pluginId);
+    }
+
+    /** Non-blocking cache read for UI thread; returns null on miss or expiration. */
+    public String getCachedSettingsJson(String pluginId) {
+        if (!started || pluginId == null) {
+            return null;
+        }
+        Object[] cached = settingsJsonCache.get(pluginId);
+        if (cached != null
+                && android.os.SystemClock.elapsedRealtime() - (Long) cached[1] < SETTINGS_JSON_TTL_MS) {
+            return (String) cached[0];
+        }
+        return null;
     }
 
     private void dropSettingsJson(String pluginId) {

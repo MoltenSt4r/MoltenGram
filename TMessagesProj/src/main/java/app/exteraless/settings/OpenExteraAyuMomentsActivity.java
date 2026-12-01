@@ -236,6 +236,12 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
     }
 
     @Override
+    protected java.util.List<CollapsibleGroup> collapsibleGroups() {
+        return java.util.Collections.singletonList(
+                new CollapsibleGroup(() -> saveMediaExpanded, expanded -> saveMediaExpanded = expanded));
+    }
+
+    @Override
     protected void onItemClick(View view, int position, float x, float y) {
         if (position == ghostRow) {
             presentFragment(new GhostModeActivity());
@@ -408,10 +414,19 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
     }
 
     private void toggleSaveMediaKind(View view, ConfigItem config) {
-        boolean enabled = config.toggleConfigBool();
+        boolean master = NaConfig.INSTANCE.getMessageSavingSaveMedia().Bool();
+        if (!master) {
+            for (ConfigItem kind : saveMediaKinds()) {
+                kind.setConfigBool(false);
+            }
+        }
+        boolean enabled = !master || !config.Bool();
+        config.setConfigBool(enabled);
         if (view instanceof CheckBoxCell) {
             ((CheckBoxCell) view).setChecked(enabled, true);
         }
+        int selected = saveMediaSelectedCount();
+        NaConfig.INSTANCE.getMessageSavingSaveMedia().setConfigBool(selected > 0);
         if (listAdapter != null && saveMediaRow >= 0) {
             listAdapter.notifyItemChanged(saveMediaRow);
         }
@@ -439,12 +454,10 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
 
     private void toggleSaveMedia() {
         ConfigItem master = NaConfig.INSTANCE.getMessageSavingSaveMedia();
-        boolean enable = !master.Bool();
+        boolean enable = !(master.Bool() && saveMediaSelectedCount() > 0);
         master.setConfigBool(enable);
-        if (enable && saveMediaSelectedCount() == 0) {
-            for (ConfigItem config : saveMediaKinds()) {
-                config.setConfigBool(true);
-            }
+        for (ConfigItem config : saveMediaKinds()) {
+            config.setConfigBool(enable);
         }
         rebuildRowsAndNotify();
     }
@@ -649,29 +662,32 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
 
         private void bindSaveMediaGroup(TextCheckCell2 cell) {
             cell.useStandardSwitchColors();
-            int selected = saveMediaSelectedCount();
+            boolean master = NaConfig.INSTANCE.getMessageSavingSaveMedia().Bool();
+            int selected = master ? saveMediaSelectedCount() : 0;
+            boolean checked = master && selected > 0;
             cell.setTextAndCheck(getString(NaConfig.INSTANCE.getMessageSavingSaveMedia().getKey()),
-                    NaConfig.INSTANCE.getMessageSavingSaveMedia().Bool(), saveMediaExpanded);
+                    checked, saveMediaExpanded);
             cell.setCollapseArrow(ratio(selected, SAVE_MEDIA_TOTAL), !saveMediaExpanded,
                     OpenExteraAyuMomentsActivity.this::toggleSaveMedia);
         }
 
         private void bindSaveMediaKind(CheckBoxCell cell, int position) {
+            boolean master = NaConfig.INSTANCE.getMessageSavingSaveMedia().Bool();
             if (position == saveMediaPrivateChatsRow) {
                 cell.setText(getString(R.string.MessageSavingSaveMediaInPrivateChats), "",
-                        NaConfig.INSTANCE.getSaveMediaInPrivateChats().Bool(), true, true);
+                        master && NaConfig.INSTANCE.getSaveMediaInPrivateChats().Bool(), true, true);
             } else if (position == saveMediaPublicChannelsRow) {
                 cell.setText(getString(R.string.MessageSavingSaveMediaInPublicChannels), "",
-                        NaConfig.INSTANCE.getSaveMediaInPublicChannels().Bool(), true, true);
+                        master && NaConfig.INSTANCE.getSaveMediaInPublicChannels().Bool(), true, true);
             } else if (position == saveMediaPrivateChannelsRow) {
                 cell.setText(getString(R.string.MessageSavingSaveMediaInPrivateChannels), "",
-                        NaConfig.INSTANCE.getSaveMediaInPrivateChannels().Bool(), true, true);
+                        master && NaConfig.INSTANCE.getSaveMediaInPrivateChannels().Bool(), true, true);
             } else if (position == saveMediaPublicGroupsRow) {
                 cell.setText(getString(R.string.MessageSavingSaveMediaInPublicGroups), "",
-                        NaConfig.INSTANCE.getSaveMediaInPublicGroups().Bool(), true, true);
+                        master && NaConfig.INSTANCE.getSaveMediaInPublicGroups().Bool(), true, true);
             } else if (position == saveMediaPrivateGroupsRow) {
                 cell.setText(getString(R.string.MessageSavingSaveMediaInPrivateGroups), "",
-                        NaConfig.INSTANCE.getSaveMediaInPrivateGroups().Bool(), true, true);
+                        master && NaConfig.INSTANCE.getSaveMediaInPrivateGroups().Bool(), true, true);
             }
             cell.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
         }

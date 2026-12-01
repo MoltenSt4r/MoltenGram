@@ -181,9 +181,19 @@ android {
             if (chaquopyBuildPython != null && !chaquopyBuildPython.isBlank()) {
                 buildPython chaquopyBuildPython
             }
+            def requestedTasks = gradle.startParameter.taskNames
+            def includeDebugpy = (project.findProperty('debugTools') == 'true') ||
+                    (requestedTasks != null && !requestedTasks.isEmpty() &&
+                     requestedTasks.any { it.toLowerCase(java.util.Locale.ROOT).contains('debug') } &&
+                     !requestedTasks.any {
+                         def lower = it.toLowerCase(java.util.Locale.ROOT)
+                         lower.contains('release') || lower.contains('staging')
+                     })
             pip {
                 install 'beautifulsoup4'
-                install 'debugpy'
+                if (includeDebugpy) {
+                    install 'debugpy'
+                }
                 install 'lxml'
                 install 'packaging'
                 install 'pillow'

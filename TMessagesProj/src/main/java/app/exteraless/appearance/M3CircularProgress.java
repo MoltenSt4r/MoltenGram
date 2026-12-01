@@ -29,11 +29,11 @@ public class M3CircularProgress {
 
     /**
      * Понижение стиля при выключённой настройке «MD3 Loaders»:
-     * {@code if (!getNewLoadingStyle() && i != 0 && i != 1) i = 0;}
+     * при выключённой настройке любой стиль (включая STYLE_LOADING_INDICATOR)
+     * откатывается к стоковому STYLE_LEGACY.
      */
     public static int degradeStyle(int style) {
-        if (!AppearanceConfig.newLoadingStyle()
-                && style != STYLE_LEGACY && style != STYLE_LOADING_INDICATOR) {
+        if (!AppearanceConfig.newLoadingStyle()) {
             return STYLE_LEGACY;
         }
         return style;
@@ -53,6 +53,8 @@ public class M3CircularProgress {
     private float waveLength;
     private float waveSpeed;
     private float amplitudeRampProgressMin = 0.08f;
+    private long lastWaveTimeMs;
+    private float wavePhase;
 
     public M3CircularProgress() {
         trackPaint.setStyle(Paint.Style.STROKE);
@@ -168,7 +170,19 @@ public class M3CircularProgress {
         final float effectiveWaveLength = fullCircumference / waveCount;
 
         final int steps = Math.max(64, Math.min(720, (int) Math.max(Math.abs(sweepAngle) * 2f, (arcLength / effectiveWaveLength) * 32f)));
-        final float phase = waveSpeed <= 0 ? 0 : (SystemClock.elapsedRealtime() % 100000L) / 1000f * waveSpeed;
+        final float phase;
+        if (waveSpeed <= 0f) {
+            phase = 0f;
+            lastWaveTimeMs = 0L;
+        } else {
+            final long now = SystemClock.elapsedRealtime();
+            if (lastWaveTimeMs != 0L) {
+                final long dt = Math.max(0L, Math.min(100L, now - lastWaveTimeMs));
+                wavePhase = (wavePhase + (dt / 1000f) * waveSpeed) % effectiveWaveLength;
+            }
+            lastWaveTimeMs = now;
+            phase = wavePhase;
+        }
 
         // Taper wave amplitude at the ends of open arcs so round stroke caps meet the circle track smoothly.
         final float rampDist = Math.abs(sweepAngle) >= 350f ? 0f : Math.min(effectiveWaveLength, arcLength * 0.45f);

@@ -129,6 +129,10 @@ public final class PluginPermissions {
     }
 
     private static SharedPreferences prefs() {
+        SharedPreferences grants = PluginGrantStore.get();
+        if (grants != null) {
+            return grants;
+        }
         SharedPreferences p = PluginsController.getInstance().getPreferences();
         if (p != null) {
             return p;

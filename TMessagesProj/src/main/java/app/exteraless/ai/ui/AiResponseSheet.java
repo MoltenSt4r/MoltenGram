@@ -43,8 +43,10 @@ import app.exteraless.appearance.M3CircularProgress;
 import app.exteraless.ai.AiController;
 import app.exteraless.ai.data.Message;
 import app.exteraless.ai.data.Role;
+import app.exteraless.ai.data.Service;
 import app.exteraless.ai.network.Client;
 import app.exteraless.ai.network.GenerationCallback;
+import app.exteraless.ai.network.OnDeviceNanoClient;
 
 public class AiResponseSheet extends BottomSheet {
 
@@ -90,6 +92,7 @@ public class AiResponseSheet extends BottomSheet {
     private boolean finished;
     private boolean failed;
     private final boolean useHistory;
+    private Service activeFallbackService;
 
     public static void show(Context context, Theme.ResourcesProvider resourcesProvider,
                             String prompt, boolean allowInsert,
@@ -121,8 +124,11 @@ public class AiResponseSheet extends BottomSheet {
             return;
         }
         if (TextUtils.isEmpty(cachedAnswer) && !AiController.canUseAI()) {
-            BulletinFactory.global().createErrorBulletin(
-                    getString(R.string.OEAiNotConfigured)).show();
+            Service selected = AiController.getSelected();
+            String msg = selected != null && selected.isOnDevice()
+                    ? OnDeviceNanoClient.getUnavailableMessage()
+                    : getString(R.string.OEAiNotConfigured);
+            BulletinFactory.global().createErrorBulletin(msg).show();
             return;
         }
         new AiResponseSheet(context, resourcesProvider, prompt, allowInsert, onInsert,
@@ -182,7 +188,8 @@ public class AiResponseSheet extends BottomSheet {
         statusView.setTextColor(getThemedColor(Theme.key_dialogTextGray2));
         statusView.setGravity(Gravity.LEFT);
         statusView.getDrawable().setOverrideFullWidth(AndroidUtilities.displaySize.x);
-        statusView.setText(AiController.getSelected().getShortModel(), false);
+        Service selectedService = AiController.getSelected();
+        statusView.setText(formatServiceSubtitle(selectedService, null), false);
         titles.addView(statusView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 17,
                 0, 1, 0, 0));
 
@@ -323,6 +330,9 @@ public class AiResponseSheet extends BottomSheet {
 
         setCustomView(container);
         if (TextUtils.isEmpty(cachedAnswer)) {
+            if (selectedService != null && selectedService.isOnDevice()) {
+                OnDeviceNanoClient.warmup();
+            }
             start();
             AndroidUtilities.runOnUIThread(cursorTick, CURSOR_PERIOD);
         } else {
@@ -368,7 +378,7 @@ public class AiResponseSheet extends BottomSheet {
 
     private void start() {
         ArrayList<Message> messages = useHistory && AiConfig.getSaveHistory()
-                ? AiConfig.getConversationHistory() : new ArrayList<>();
+                ? Client.trimHistory(AiConfig.getConversationHistory()) : new ArrayList<>();
         messages.add(new Message("user", prompt));
         client.generate(requestId, messages, new GenerationCallback() {
             @Override
@@ -381,9 +391,27 @@ public class AiResponseSheet extends BottomSheet {
             }
 
             @Override
+            public void onThinking() {
+                if (reasoningStarted == 0) {
+                    reasoningStarted = System.currentTimeMillis();
+                }
+                if (reasoningBlock.getVisibility() != View.VISIBLE) {
+                    reasoningBlock.setVisibility(View.VISIBLE);
+                }
+            }
+
+            @Override
             public void onReasoning(String chunk) {
                 appendReasoning(chunk);
                 showReasoningTail();
+            }
+
+            @Override
+            public void onFallbackService(Service service) {
+                activeFallbackService = service;
+                if (statusView != null && service != null) {
+                    statusView.setText(formatServiceSubtitle(AiController.getSelected(), service), true);
+                }
             }
 
             @Override
@@ -395,9 +423,9 @@ public class AiResponseSheet extends BottomSheet {
                     ArrayList<Message> history = AiConfig.getConversationHistory();
                     history.add(new Message("user", prompt));
                     history.add(new Message("assistant", answer.toString()));
-                    AiConfig.saveConversationHistory(history);
+                    AiConfig.saveConversationHistory(Client.trimHistory(history));
                 }
-                statusView.setText(AiController.getSelected().getShortModel(), true);
+                statusView.setText(formatServiceSubtitle(AiController.getSelected(), activeFallbackService), true);
                 finish();
                 if (onComplete != null && !failed && answer.length() > 0) {
                     onComplete.run(answer.toString());
@@ -417,6 +445,16 @@ public class AiResponseSheet extends BottomSheet {
             }
 
         });
+    }
+
+    private String formatServiceSubtitle(Service selected, Service fallback) {
+        if (fallback != null) {
+            return fallback.getShortModel() + " \u00b7 " + getString(R.string.OEAiCloudFallback);
+        }
+        if (selected != null && selected.isOnDevice()) {
+            return OnDeviceNanoClient.getCachedModelName() + " \u00b7 " + getString(R.string.OEAiNanoOnDevice);
+        }
+        return selected == null ? "" : selected.getShortModel();
     }
 
     private CharSequence display() {

@@ -16,8 +16,6 @@ import androidx.core.graphics.ColorUtils;
 
 import org.telegram.ui.ActionBar.Theme;
 
-import app.exteraless.utils.UIUtil;
-
 /**
  * Shared styling, color resolution, corner radius morphing, and rendering helper
  * for Material Design 3 chip tab strips (Profile tabs & Search tabs).
@@ -142,11 +140,14 @@ public final class Md3ChipTabHelper {
         if (style == 1) {
             return 0;
         }
-        int accent = md3Colors ? AppearanceConfig.resolveThemeToken("primary", activeThemeColor) : activeThemeColor;
-        if (style == 2) {
-            return Theme.multAlpha(accent, 0.18f);
+        if (md3Colors) {
+            // M3 Filter Chip active container uses secondaryContainer in both filled and tonal styles.
+            return AppearanceConfig.resolveThemeToken("secondary_container", activeThemeColor);
         }
-        return accent;
+        if (style == 2) {
+            return Theme.multAlpha(activeThemeColor, 0.18f);
+        }
+        return activeThemeColor;
     }
 
     public static int getInactiveFillColor(int unactiveThemeColor) {
@@ -170,20 +171,27 @@ public final class Md3ChipTabHelper {
             if (!md3Colors && AppearanceConfig.chipFoldersColorTextActive.Int() != 0) {
                 return AppearanceConfig.chipFoldersColorTextActive.Int();
             }
-            if (style == 0) {
-                return UIUtil.getOnAccentColor(getActiveFillColor(activeThemeColor));
+            if (md3Colors) {
+                if (style == 1) {
+                    return AppearanceConfig.resolveThemeToken("primary", activeThemeColor);
+                }
+                int fill = getActiveFillColor(activeThemeColor);
+                int onSecondary = AppearanceConfig.resolveThemeToken("on_secondary_container", activeThemeColor);
+                if (ColorUtils.calculateContrast(onSecondary | 0xFF000000, fill | 0xFF000000) >= 4.5) {
+                    return onSecondary;
+                }
+                return AppearanceConfig.contrastOnAccent(fill);
             }
-            return md3Colors ? AppearanceConfig.resolveThemeToken("primary", activeThemeColor) : activeThemeColor;
+            if (style == 0) {
+                return AppearanceConfig.contrastOnAccent(getActiveFillColor(activeThemeColor));
+            }
+            return activeThemeColor;
         } else {
             if (!md3Colors && AppearanceConfig.chipFoldersColorTextInactive.Int() != 0) {
                 return AppearanceConfig.chipFoldersColorTextInactive.Int();
             }
-            if (md3Colors && style == 0) {
-                int primary = AppearanceConfig.resolveThemeToken("primary", activeThemeColor);
-                int onContainer = AppearanceConfig.resolveThemeToken("on_primary_container", unactiveThemeColor);
-                return Theme.isCurrentThemeDark()
-                        ? ColorUtils.blendARGB(primary, onContainer, 0.30f)
-                        : ColorUtils.blendARGB(primary, onContainer, 0.45f);
+            if (md3Colors) {
+                return AppearanceConfig.resolveThemeToken("on_surface_variant", unactiveThemeColor);
             }
             return unactiveThemeColor;
         }

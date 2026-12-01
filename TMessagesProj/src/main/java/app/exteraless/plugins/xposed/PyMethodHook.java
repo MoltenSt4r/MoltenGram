@@ -22,11 +22,12 @@ public class PyMethodHook extends XC_MethodHook {
 
     private final String pluginId;
     private final ThreadLocal<java.util.IdentityHashMap<MethodHookParam, ActionBar.UnreadImageView>> badgeDraws = new ThreadLocal<>();
+    private volatile boolean hasBadgeDraws;
     private final PyObject handler;
     private final boolean hasBefore;
     private final boolean hasAfter;
-    private final List<HookFilter> beforeFilters;
-    private final List<HookFilter> afterFilters;
+    private final HookFilter[] beforeFilters;
+    private final HookFilter[] afterFilters;
 
     public PyMethodHook(String pluginId, PyObject handler) {
         this(pluginId, handler, PRIORITY_DEFAULT, true, true);
@@ -43,26 +44,30 @@ public class PyMethodHook extends XC_MethodHook {
     public PyMethodHook(String pluginId, PyObject handler, int priority,
                  boolean before, boolean after) {
         this(pluginId, handler, priority, before, after,
-                Collections.emptyList(), Collections.emptyList());
+                HookFilter.EMPTY, HookFilter.EMPTY);
     }
 
     public PyMethodHook(String pluginId, PyObject handler, int priority,
                  List<HookFilter> beforeFilters, List<HookFilter> afterFilters) {
+        this(pluginId, handler, priority, true, true,
+                HookFilter.toArray(beforeFilters), HookFilter.toArray(afterFilters));
+    }
+
+    PyMethodHook(String pluginId, PyObject handler, int priority,
+                 HookFilter[] beforeFilters, HookFilter[] afterFilters) {
         this(pluginId, handler, priority, true, true, beforeFilters, afterFilters);
     }
 
     private PyMethodHook(String pluginId, PyObject handler, int priority,
                  boolean before, boolean after,
-                 List<HookFilter> beforeFilters, List<HookFilter> afterFilters) {
+                 HookFilter[] beforeFilters, HookFilter[] afterFilters) {
         super(priority);
         this.pluginId = pluginId;
         this.handler = handler;
-        this.hasBefore = before && handler != null
-                && handler.containsKey("before_hooked_method");
-        this.hasAfter = after && handler != null
-                && handler.containsKey("after_hooked_method");
-        this.beforeFilters = beforeFilters;
-        this.afterFilters = afterFilters;
+        this.hasBefore = before && XposedHooks.hasHookMethod(handler, "before_hooked_method");
+        this.hasAfter = after && XposedHooks.hasHookMethod(handler, "after_hooked_method");
+        this.beforeFilters = beforeFilters != null ? beforeFilters : HookFilter.EMPTY;
+        this.afterFilters = afterFilters != null ? afterFilters : HookFilter.EMPTY;
     }
 
     @Override
@@ -78,6 +83,7 @@ public class PyMethodHook extends XC_MethodHook {
                 badgeDraws.set(draws);
             }
             draws.put(param, view);
+            hasBadgeDraws = true;
             view.beginPluginUnreadBadge();
         }
         if (hasBefore && HookFilter.evaluateAll(beforeFilters, param, false)) {
@@ -92,14 +98,16 @@ public class PyMethodHook extends XC_MethodHook {
                 XposedHooks.callPython(pluginId, handler, "after_hooked_method", param);
             }
         } finally {
-            java.util.IdentityHashMap<MethodHookParam, ActionBar.UnreadImageView> draws = badgeDraws.get();
-            if (draws != null) {
-                ActionBar.UnreadImageView view = draws.remove(param);
-                if (view != null) {
-                    view.endPluginUnreadBadge();
-                }
-                if (draws.isEmpty()) {
-                    badgeDraws.remove();
+            if (hasBadgeDraws) {
+                java.util.IdentityHashMap<MethodHookParam, ActionBar.UnreadImageView> draws = badgeDraws.get();
+                if (draws != null) {
+                    ActionBar.UnreadImageView view = draws.remove(param);
+                    if (view != null) {
+                        view.endPluginUnreadBadge();
+                    }
+                    if (draws.isEmpty()) {
+                        badgeDraws.remove();
+                    }
                 }
             }
         }

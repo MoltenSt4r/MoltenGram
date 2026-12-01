@@ -179,12 +179,12 @@ public final class XposedHooks {
                         // Не фатально: для методов самого приложения restrictions не мешают.
                         FileLog.e("XposedHooks: disableHiddenApiRestrictions() returned false");
                     }
-                    // ART Profile Saver со временем перекомпилирует методы и сбивает
-                    // уже поставленные хуки. Гасим всегда: сюда попадают только те
-                    // запуски, где плагин действительно загружается, а хук, который
-                    // отваливается через несколько минут, неотличим от сломанного.
-                    boolean profileSaverOff = XposedBridge.disableProfileSaver();
-                    FileLog.d("XposedHooks: disableProfileSaver() -> " + profileSaverOff);
+                    // Preserve ART PGO profile collection by default; only disable ProfileSaver
+                    // when the user explicitly enables Compatibility Mode.
+                    if (PluginsController.getInstance().isCompatibilityMode()) {
+                        boolean profileSaverOff = XposedBridge.disableProfileSaver();
+                        FileLog.d("XposedHooks: disableProfileSaver() -> " + profileSaverOff);
+                    }
                     initOk = true;
                     lastInitError = null;
                     HookGate.guardBridge();
@@ -448,6 +448,28 @@ public final class XposedHooks {
      * иначе before/after-хук (какой-то из колбэков может отсутствовать).
      * В Chaquopy 17 у PyObject нет hasAttr — containsKey это hasattr.
      */
+    /**
+     * Проверить, переопределён ли у Python-обработчика реальный метод хука
+     * (а не пустая заглушка базового {@code MethodHook}). Вызывается один раз при
+     * регистрации хука, чтобы не гонять GIL на пустых фазах.
+     */
+    static boolean hasHookMethod(PyObject handler, String attr) {
+        if (handler == null || attr == null) {
+            return false;
+        }
+        PyObject bridge = hookBridge();
+        if (bridge != null) {
+            try {
+                PyObject res = bridge.callAttr("has_hook_method", handler, attr);
+                if (res != null) {
+                    return res.toBoolean();
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return handler.containsKey(attr);
+    }
+
     private static XC_MethodHook createHook(String pluginId, PyObject handler,
                                             int priority, String filtersJson) {
         HookFilter.Parsed filters = HookFilter.parse(filtersJson);

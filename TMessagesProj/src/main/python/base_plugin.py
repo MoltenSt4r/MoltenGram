@@ -5,6 +5,7 @@ import time inside try/except, and every bridge call degrades gracefully when
 running on a host interpreter.
 """
 
+import copy
 import json
 import sys
 import threading
@@ -424,6 +425,17 @@ def bind_hook(handler, attr, stat_id=-1):
 _DISPATCH_NO_PARAM = object()
 
 
+def has_hook_method(handler, attr):
+    """True when *handler* defines a real (non-base-stub) hook method *attr*."""
+    fn = getattr(handler, attr, None)
+    if fn is None or not callable(fn):
+        return False
+    base = getattr(MethodHook, attr, None)
+    if base is not None and getattr(fn, "__func__", None) is base:
+        return False
+    return True
+
+
 def dispatch_hook(handler, attr_or_param, param=_DISPATCH_NO_PARAM):
     """Dispatch an Xposed MethodHookParam to a handler method or callable."""
     if param is _DISPATCH_NO_PARAM:
@@ -745,6 +757,19 @@ class BasePlugin:
 
     # ---- settings storage ----
 
+    _SETTING_UNCACHED = object()
+    _SETTING_ABSENT = object()
+    _coerce_value_fn = None
+
+    @classmethod
+    def _coerce_setting(cls, value, default):
+        fn = cls._coerce_value_fn
+        if fn is None:
+            from plugin_settings import coerce_value
+            cls._coerce_value_fn = coerce_value
+            fn = coerce_value
+        return fn(value, default)
+
     def _exteraless_settings_cache(self):
         cache = self.__dict__.get("_exteraless_settings_values")
         if cache is None:
@@ -759,25 +784,27 @@ class BasePlugin:
         if not self._exteraless_bridge_available():
             return default
         cache = self._exteraless_settings_cache()
-        if key in cache:
-            raw = cache[key]
-        else:
+        value = cache.get(key, self._SETTING_UNCACHED)
+        if value is self._SETTING_UNCACHED:
             try:
                 raw = PythonBridge.getSetting(self._exteraless_plugin_id, key)
             except Exception as e:
                 self.log(f"get_setting({key!r}) failed: {e}")
                 return default
-            if raw is not None:
-                raw = str(raw)
-            cache[key] = raw
-        if raw is None:
+            if raw is None:
+                cache[key] = self._SETTING_ABSENT
+                return default
+            try:
+                value = json.loads(str(raw))
+            except (ValueError, TypeError):
+                cache[key] = self._SETTING_ABSENT
+                return default
+            cache[key] = value
+        elif value is self._SETTING_ABSENT:
             return default
-        try:
-            value = json.loads(raw)
-        except (ValueError, TypeError):
-            return default
-        from plugin_settings import coerce_value
-        return coerce_value(value, default)
+        if isinstance(value, (dict, list)):
+            value = copy.deepcopy(value)
+        return self._coerce_setting(value, default)
 
     def set_setting(self, key: str, value, reload_settings: bool = False):
         if not self._exteraless_bridge_available():
@@ -789,7 +816,10 @@ class BasePlugin:
             self._exteraless_drop_settings_cache()
             self.log(f"set_setting({key!r}) failed: {e}")
             return
-        self._exteraless_settings_cache()[key] = raw
+        try:
+            self._exteraless_settings_cache()[key] = json.loads(raw)
+        except (ValueError, TypeError):
+            self._exteraless_settings_cache()[key] = self._SETTING_ABSENT
 
     def export_settings(self) -> dict:
         if not self._exteraless_bridge_available():
@@ -812,6 +842,8 @@ class BasePlugin:
                                         bool(reload_settings))
         except Exception as e:
             self.log(f"import_settings() failed: {e}")
+        finally:
+            self._exteraless_drop_settings_cache()
 
     # ---- hook registration ----
 

@@ -1175,12 +1175,12 @@ public class PhotoPickerActivity extends BaseFragment implements NotificationCen
                             }
                         });
                         itemCells[a].setOnLongClickListener(v -> {
-                            if (num == 0) {
+                            if (num == 2 || num == 3) {
                                 Translator.showTargetLangSelect(itemCells[num], true, (locale) -> {
                                     if (sendPopupWindow != null && sendPopupWindow.isShowing()) {
                                         sendPopupWindow.dismiss();
                                     }
-                                    translateComment(locale);
+                                    translateComment(locale, num == 3 ? 0 : Translator.providerLLMTranslator);
                                     Translator.setInputTranslateLangForChat(ChatsHelper.getChatId(), TranslatorKt.getLocale2code(locale));
                                     return Unit.INSTANCE;
                                 });

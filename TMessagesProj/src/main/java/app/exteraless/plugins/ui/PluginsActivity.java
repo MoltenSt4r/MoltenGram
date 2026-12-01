@@ -176,10 +176,6 @@ public class PluginsActivity extends BaseFragment {
 
     private void refreshPlugins(boolean rescan) {
         PluginsController controller = PluginsController.getInstance();
-        if (rescan && controller.isEngineEnabled()) {
-            // Движок стартует асинхронно; rescan сам выйдет, если он ещё не поднялся.
-            controller.rescanPlugins();
-        }
         plugins.clear();
         plugins.addAll(controller.getPluginsSnapshot());
         final Set<String> pinnedIds = new HashSet<>();
@@ -198,6 +194,16 @@ public class PluginsActivity extends BaseFragment {
             }
             return String.CASE_INSENSITIVE_ORDER.compare(a.getDisplayName(), b.getDisplayName());
         });
+        if (rescan && controller.isEngineEnabled()) {
+            // Never block the UI thread on synchronized rescanPlugins(); refresh on completion.
+            controller.rescanPlugins(() -> {
+                if (fragmentView == null) {
+                    return;
+                }
+                refreshPlugins(false);
+                updateRows();
+            });
+        }
     }
 
     private List<Plugin> visiblePlugins() {
@@ -523,17 +529,21 @@ public class PluginsActivity extends BaseFragment {
             updateRows();
             if (enabling) {
                 // Python поднимается асинхронно (около 240 мс на Pixel 7), а
-                // rescanPlugins до его старта выходит рано. Без обновления по
-                // готовности пользователь видит пустой список при уже лежащих
-                // плагинах, и помогает только выйти и вернуться.
+                // rescanPlugins до его старта выходит рано. Сканируем на фоновом
+                // потоке движка до возврата на UI-поток.
                 PythonPluginsEngine.getInstance().ensureStarted(
                         org.telegram.messenger.ApplicationLoader.applicationContext,
-                        ok -> AndroidUtilities.runOnUIThread(() -> {
-                            if (getParentActivity() != null) {
-                                refreshPlugins(true);
-                                updateRows();
+                        ok -> {
+                            if (ok) {
+                                controller.rescanPlugins();
                             }
-                        }));
+                            AndroidUtilities.runOnUIThread(() -> {
+                                if (getParentActivity() != null && fragmentView != null) {
+                                    refreshPlugins(false);
+                                    updateRows();
+                                }
+                            });
+                        });
             }
             return;
         }

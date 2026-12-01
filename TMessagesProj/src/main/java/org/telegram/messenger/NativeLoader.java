@@ -79,7 +79,7 @@ public class NativeLoader {
 
             destLocalFile.setReadable(true, false);
             destLocalFile.setExecutable(true, false);
-            destLocalFile.setWritable(true);
+            destLocalFile.setReadOnly();
 
             try {
                 System.load(destLocalFile.getAbsolutePath());
@@ -152,6 +152,9 @@ public class NativeLoader {
                 try {
                     if (BuildVars.LOGS_ENABLED) {
                         FileLog.d("Load local lib");
+                    }
+                    if (destLocalFile.canWrite()) {
+                        destLocalFile.setReadOnly();
                     }
                     System.load(destLocalFile.getAbsolutePath());
                     nativeLoaded = true;

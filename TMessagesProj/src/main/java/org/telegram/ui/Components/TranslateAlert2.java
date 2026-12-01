@@ -421,11 +421,15 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
                     onResult.run(res, null);
                 }, (code, message) -> {
                     aiReplacementCancel = null;
+                    if (!app.exteraless.ai.TelegramAiReplacement.replacesSummaries(currentAccount)) {
+                        reqId = ConnectionsManager.getInstance(currentAccount).sendRequestTyped(req, AndroidUtilities::runOnUIThread, onResult);
+                        return;
+                    }
                     if (firstTranslation) {
                         dismiss();
-                        com.exteragram.messenger.ai.AiController.showErrorBulletin(org.telegram.ui.LaunchActivity.getSafeLastFragment(), code);
+                        com.exteragram.messenger.ai.AiController.showErrorBulletin(org.telegram.ui.LaunchActivity.getSafeLastFragment(), code, message);
                     } else {
-                        com.exteragram.messenger.ai.AiController.showErrorBulletin((FrameLayout) containerView, resourcesProvider, code);
+                        com.exteragram.messenger.ai.AiController.showErrorBulletin((FrameLayout) containerView, resourcesProvider, code, message);
                         headerView.toLanguageTextView.setText(languageName(toLanguage = prevToLanguage));
                         adapter.updateMainView(textViewContainer);
                     }

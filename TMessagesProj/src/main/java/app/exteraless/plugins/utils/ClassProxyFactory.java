@@ -83,13 +83,14 @@ public final class ClassProxyFactory {
 
     /** classKey -> сгенерированный класс и его методы. */
     private static final ConcurrentHashMap<String, ClassRecord> CLASSES = new ConcurrentHashMap<>();
+    /** generated FQCN -> Class<?> (O(1) lookup for proxy-subclassing-proxy without global loader chain). */
+    private static final ConcurrentHashMap<String, Class<?>> GENERATED_BY_NAME = new ConcurrentHashMap<>();
     /** pluginId -> classKey'и (для releaseAllForPlugin). */
     private static final ConcurrentHashMap<String, Set<String>> PLUGIN_CLASSES = new ConcurrentHashMap<>();
+    private static final int MAX_MVEL_CACHE_ENTRIES = 512;
     private static final ConcurrentHashMap<String, Serializable> MVEL_CACHE = new ConcurrentHashMap<>();
     private static final Object GENERATE_LOCK = new Object();
     private static final Random RANDOM = new Random();
-
-    private static volatile ClassLoader sharedGeneratedClassLoader;
 
     private static final TypeId<ClassProxyFactory> SELF_ID = TypeId.get(ClassProxyFactory.class);
     private static final TypeId<TypeHelper> HELPER_ID = TypeId.get(TypeHelper.class);
@@ -135,9 +136,7 @@ public final class ClassProxyFactory {
     public static boolean needsHooks(String specJson) {
         try {
             JSONObject spec = new JSONObject(specJson);
-            ClassLoader loader = sharedGeneratedClassLoader != null
-                    ? sharedGeneratedClassLoader : appClassLoader();
-            return needsHooks(resolveTypeName(optString(spec, "superclass", "java.lang.Object"), loader));
+            return needsHooks(resolveTypeName(optString(spec, "superclass", "java.lang.Object"), appClassLoader()));
         } catch (Throwable t) {
             return true;
         }
@@ -180,7 +179,7 @@ public final class ClassProxyFactory {
                 return null;
             }
             Object instance = ctor.newInstance(coerceArgs(args, ctor.getParameterTypes()));
-            Field peerField = rec.clazz.getField(PEER_FIELD_NAME);
+            Field peerField = rec.peerField != null ? rec.peerField : rec.clazz.getField(PEER_FIELD_NAME);
             peerField.set(instance, peer);
             for (FieldInitial initial : rec.instanceInitials) {
                 initial.field.set(instance, coerce(initial.value, initial.field.getType()));
@@ -251,8 +250,9 @@ public final class ClassProxyFactory {
     }
 
     /**
-     * Выгрузка классов плагина из реестров. Сами dex-классы остаются загруженными
-     * (ART не выгружает классы); диспетчеризация по удалённым ключам становится no-op.
+     * Выгрузка классов плагина из реестров. Независимые прокси грузятся в
+     * собственных InMemoryDexClassLoader (parent = appClassLoader), поэтому после
+     * удаления записей здесь их классы и DEX-буферы могут быть собраны GC.
      * Интегратору: звать из PluginsController при unload плагина.
      */
     public static void releaseAllForPlugin(String pluginId) {
@@ -261,7 +261,10 @@ public final class ClassProxyFactory {
             return;
         }
         for (String key : keys) {
-            CLASSES.remove(key);
+            ClassRecord removed = CLASSES.remove(key);
+            if (removed != null && removed.clazz != null) {
+                GENERATED_BY_NAME.remove(removed.clazz.getName(), removed.clazz);
+            }
         }
     }
 
@@ -287,6 +290,8 @@ public final class ClassProxyFactory {
             return executeMvel(mr, peer, proxy, args);
         }
         if (peer instanceof PyObject && !org.telegram.ui.Wallet.WalletPluginFreeze.isFrozen()) {
+            String previousRuntime = rec.pluginId != null
+                    ? app.exteraless.plugins.PluginRuntime.enter(rec.pluginId) : null;
             try {
                 Object[] callArgs = new Object[2 + args.length];
                 callArgs[0] = mr.pyKey;
@@ -295,6 +300,10 @@ public final class ClassProxyFactory {
                 return convertResult(((PyObject) peer).callAttr(DISPATCH_ATTR, callArgs), mr.returnType);
             } catch (Throwable t) {
                 FileLog.e(TAG + ": python dispatch failed for " + methodKey, t);
+            } finally {
+                if (rec.pluginId != null) {
+                    app.exteraless.plugins.PluginRuntime.exit(previousRuntime);
+                }
             }
         }
         if (mr.trampoline != null && proxy != null) {
@@ -313,6 +322,10 @@ public final class ClassProxyFactory {
      * до первой инстанциации). Возврат: новые аргументы или null (= оставить как есть).
      */
     public static Object[] preConstruct(String classKey, String ctorSig, Object[] args) {
+        ClassRecord rec = CLASSES.get(classKey);
+        if (rec == null || !rec.hasPreConstruct) {
+            return null;
+        }
         try {
             if (!Python.isStarted()) {
                 return null;
@@ -401,13 +414,24 @@ public final class ClassProxyFactory {
     }
 
     private static final class ClassRecord {
+        final String pluginId;
         final Class<?> clazz;
+        final Field peerField;
+        final boolean hasPreConstruct;
         final Map<String, MethodRecord> methods = new ConcurrentHashMap<>();       // expandedKey -> record
         final Map<String, List<MethodRecord>> byPyKey = new ConcurrentHashMap<>(); // pyKey -> перегрузки
         final List<FieldInitial> instanceInitials = new ArrayList<>();
 
-        ClassRecord(Class<?> clazz) {
+        ClassRecord(String pluginId, Class<?> clazz, boolean hasPreConstruct) {
+            this.pluginId = pluginId;
             this.clazz = clazz;
+            this.hasPreConstruct = hasPreConstruct;
+            Field pf = null;
+            try {
+                pf = clazz.getField(PEER_FIELD_NAME);
+            } catch (Throwable ignored) {
+            }
+            this.peerField = pf;
         }
     }
 
@@ -449,8 +473,7 @@ public final class ClassProxyFactory {
         }
 
         JSONObject spec = new JSONObject(specJson);
-        ClassLoader resolveLoader = sharedGeneratedClassLoader != null
-                ? sharedGeneratedClassLoader : appClassLoader();
+        ClassLoader resolveLoader = appClassLoader();
 
         String superName = optString(spec, "superclass", "java.lang.Object");
         Class<?> superclass = resolveTypeName(superName, resolveLoader);
@@ -593,10 +616,11 @@ public final class ClassProxyFactory {
             }
         }
 
+        boolean hasPreConstruct = spec.optBoolean("has_preconstruct", true);
         List<Class<?>[]> ctorParams = constructorParams(spec, superclass, resolveLoader);
         for (Class<?>[] params : ctorParams) {
             generateConstructor(dexMaker, proxyType, superType, params, classKey,
-                    "init|" + paramsDescriptor(params) + "V");
+                    "init|" + paramsDescriptor(params) + "V", hasPreConstruct);
         }
 
         for (Map.Entry<String, PendingMethod> entry : pending.entrySet()) {
@@ -610,17 +634,14 @@ public final class ClassProxyFactory {
 
         byte[] dex = dexMaker.generate();
 
-        // --- загрузка: цепочка InMemoryDexClassLoader ---
-        Class<?> cls;
-        synchronized (GENERATE_LOCK) {
-            ClassLoader parent = sharedGeneratedClassLoader != null
-                    ? sharedGeneratedClassLoader : appClassLoader();
-            InMemoryDexClassLoader loader = new InMemoryDexClassLoader(ByteBuffer.wrap(dex), parent);
-            cls = loader.loadClass(className);
-            sharedGeneratedClassLoader = loader;
-        }
+        // --- загрузка: независимый InMemoryDexClassLoader (parent = appClassLoader),
+        // цепочка строится только если прокси напрямую наследует/ссылается на другой прокси ---
+        ClassLoader parent = resolveParentClassLoader(superclass, interfaces, fieldSpecs, ctorParams, pending);
+        InMemoryDexClassLoader loader = new InMemoryDexClassLoader(ByteBuffer.wrap(dex), parent);
+        Class<?> cls = loader.loadClass(className);
+        GENERATED_BY_NAME.put(className, cls);
 
-        ClassRecord rec = new ClassRecord(cls);
+        ClassRecord rec = new ClassRecord(pluginId, cls, hasPreConstruct);
         for (Map.Entry<String, PendingMethod> entry : pending.entrySet()) {
             PendingMethod pm = entry.getValue();
             MethodRecord mr = new MethodRecord();
@@ -767,10 +788,21 @@ public final class ClassProxyFactory {
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     private static void generateConstructor(DexMaker dexMaker, TypeId<?> proxyType, TypeId<?> superType,
-                                            Class<?>[] paramTypes, String classKey, String ctorKey) {
+                                            Class<?>[] paramTypes, String classKey, String ctorKey,
+                                            boolean hasPreConstruct) {
         TypeId<?>[] paramTypeIds = toTypeIds(paramTypes);
         Code code = dexMaker.declare(proxyType.getConstructor(paramTypeIds), Modifier.PUBLIC);
         Local thisLocal = code.getThis(proxyType);
+        if (!hasPreConstruct) {
+            Local[] params = new Local[paramTypes.length];
+            for (int i = 0; i < paramTypes.length; i++) {
+                params[i] = code.getParameter(i, paramTypeIds[i]);
+            }
+            MethodId superCtor = superType.getConstructor(paramTypeIds);
+            code.invokeDirect(superCtor, null, thisLocal, params);
+            code.returnVoid();
+            return;
+        }
         Local classKeyLocal = code.newLocal(TypeId.STRING);
         Local ctorKeyLocal = code.newLocal(TypeId.STRING);
         Local argsLocal = code.newLocal(OBJECT_ARRAY_ID);
@@ -1087,6 +1119,9 @@ public final class ClassProxyFactory {
             for (int i = 0; i < args.length; i++) {
                 vars.put("arg" + i, args[i]);
             }
+            if (MVEL_CACHE.size() >= MAX_MVEL_CACHE_ENTRIES && !MVEL_CACHE.containsKey(mr.mvel)) {
+                MVEL_CACHE.clear();
+            }
             Serializable compiled = MVEL_CACHE.computeIfAbsent(mr.mvel, MVEL::compileExpression);
             return coerce(MVEL.executeExpression(compiled, proxy, vars), mr.returnType);
         } catch (Throwable t) {
@@ -1273,6 +1308,10 @@ public final class ClassProxyFactory {
     }
 
     private static Class<?> forName(String name, ClassLoader cl) throws ClassNotFoundException {
+        Class<?> generated = GENERATED_BY_NAME.get(name);
+        if (generated != null) {
+            return generated;
+        }
         try {
             return Class.forName(name, false, cl);
         } catch (ClassNotFoundException e) {
@@ -1280,6 +1319,10 @@ public final class ClassProxyFactory {
             int idx;
             while ((idx = n.lastIndexOf('.')) > 0) {
                 n = n.substring(0, idx) + "$" + n.substring(idx + 1);
+                generated = GENERATED_BY_NAME.get(n);
+                if (generated != null) {
+                    return generated;
+                }
                 try {
                     return Class.forName(n, false, cl);
                 } catch (ClassNotFoundException ignore) {
@@ -1290,6 +1333,86 @@ public final class ClassProxyFactory {
     }
 
     // ---------- утилиты ----------
+
+    /**
+     * Resolve minimal parent ClassLoader for a generated proxy class.
+     * Independent proxies (the 99% case) use {@link #appClassLoader()} directly so their
+     * InMemoryDexClassLoader can be GC'd when the plugin unloads. Only when a proxy
+     * explicitly subclasses or references another generated proxy do we chain to that loader.
+     */
+    private static ClassLoader resolveParentClassLoader(Class<?> superclass,
+                                                        List<Class<?>> interfaces,
+                                                        List<FieldSpecLite> fieldSpecs,
+                                                        List<Class<?>[]> ctorParams,
+                                                        Map<String, PendingMethod> pending) {
+        ClassLoader appLoader = appClassLoader();
+        List<ClassLoader> referenced = null;
+        referenced = collectGeneratedLoader(superclass, appLoader, referenced);
+        for (Class<?> iface : interfaces) {
+            referenced = collectGeneratedLoader(iface, appLoader, referenced);
+        }
+        for (FieldSpecLite f : fieldSpecs) {
+            referenced = collectGeneratedLoader(f.type, appLoader, referenced);
+        }
+        for (Class<?>[] params : ctorParams) {
+            if (params != null) {
+                for (Class<?> p : params) {
+                    referenced = collectGeneratedLoader(p, appLoader, referenced);
+                }
+            }
+        }
+        for (PendingMethod pm : pending.values()) {
+            referenced = collectGeneratedLoader(pm.returnType, appLoader, referenced);
+            if (pm.params != null) {
+                for (Class<?> p : pm.params) {
+                    referenced = collectGeneratedLoader(p, appLoader, referenced);
+                }
+            }
+        }
+        if (referenced == null || referenced.isEmpty()) {
+            return appLoader;
+        }
+        if (referenced.size() == 1) {
+            return referenced.get(0);
+        }
+        final ClassLoader[] delegates = referenced.toArray(new ClassLoader[0]);
+        return new ClassLoader(appLoader) {
+            @Override
+            protected Class<?> findClass(String name) throws ClassNotFoundException {
+                for (ClassLoader delegate : delegates) {
+                    try {
+                        return delegate.loadClass(name);
+                    } catch (ClassNotFoundException ignored) {
+                    }
+                }
+                throw new ClassNotFoundException(name);
+            }
+        };
+    }
+
+    private static List<ClassLoader> collectGeneratedLoader(Class<?> type, ClassLoader appLoader,
+                                                            List<ClassLoader> out) {
+        if (type == null) {
+            return out;
+        }
+        while (type.isArray()) {
+            type = type.getComponentType();
+        }
+        if (type == null || type.isPrimitive()) {
+            return out;
+        }
+        ClassLoader cl = type.getClassLoader();
+        if (cl == null || cl == appLoader || !(cl instanceof InMemoryDexClassLoader)) {
+            return out;
+        }
+        if (out == null) {
+            out = new ArrayList<>(2);
+        }
+        if (!out.contains(cl)) {
+            out.add(cl);
+        }
+        return out;
+    }
 
     private static ClassLoader appClassLoader() {
         if (ApplicationLoader.applicationContext != null) {

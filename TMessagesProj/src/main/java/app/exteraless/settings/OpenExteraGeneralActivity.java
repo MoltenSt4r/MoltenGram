@@ -56,9 +56,6 @@ import app.exteraless.general.GeneralHelper;
 import app.exteraless.nowplaying.LastFmNowPlaying;
 import app.exteraless.nowplaying.LastFmWebFetcher;
 import app.exteraless.nowplaying.ProfileMusicStamp;
-import app.exteraless.shizuku.ShizukuConfig;
-import app.exteraless.shizuku.ShizukuController;
-import org.telegram.messenger.Utilities;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.config.ConfigItem;
 import tw.nekomimi.nekogram.helpers.AppRestartHelper;
@@ -73,7 +70,7 @@ import xyz.nextalone.nagram.NaConfig;
  * Настройки по возможности привязаны к уже существующим ConfigItem NagramX; новые заводятся
  * только там, где в NagramX нет аналога, и помечены «UI-only» (без бэкенда, как в exteraGram 12.9.0).
  */
-public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity implements ShizukuController.Listener {
+public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
 
     private static final int TYPE_SLIDE = 100;
     private static final int PUSH_SERVICE_IN_APP = 0;
@@ -111,7 +108,6 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity implemen
     private int useIPv6Row;
     private int dnsTypeRow;
     private int customDoHRow;
-    private int torSettingsRow;
     private int networkDividerRow;
 
     private int storageHeaderRow;
@@ -146,13 +142,7 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity implemen
     private int notificationBubblesRow;
     private int pushStatusRow;
     private int batteryOptimizationRow;
-    private int shizukuBoostRow;
-    private int archiveMoreRow;
-    private int notificationsMoreRow;
     private int notificationsDividerRow;
-
-    private boolean archiveMoreExpanded;
-    private boolean notificationsMoreExpanded;
 
     /** Момент «пять минут назад» для живого примера в строке Relative Last Seen. */
     private int fiveMinutesAgo;
@@ -165,25 +155,7 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity implemen
     public boolean onFragmentCreate() {
         GeneralConfig.init();
         fiveMinutesAgo = getConnectionsManager().getCurrentTime() - 300;
-        ShizukuController.getInstance().addListener(this);
         return super.onFragmentCreate();
-    }
-
-    @Override
-    public void onFragmentDestroy() {
-        super.onFragmentDestroy();
-        ShizukuController.getInstance().removeListener(this);
-    }
-
-    @Override
-    public void onShizukuStateChanged() {
-        AndroidUtilities.runOnUIThread(() -> {
-            if (listAdapter != null) {
-                if (shizukuBoostRow != -1) listAdapter.notifyItemChanged(shizukuBoostRow);
-                if (batteryOptimizationRow != -1) listAdapter.notifyItemChanged(batteryOptimizationRow);
-                if (pushStatusRow != -1) listAdapter.notifyItemChanged(pushStatusRow);
-            }
-        });
     }
 
     @Override
@@ -206,7 +178,6 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity implemen
         useIPv6Row = addRow("IPv6");
         dnsTypeRow = addRow("dnsType", "DnsType");
         customDoHRow = NekoConfig.dnsType.Int() == NekoConfig.DNS_TYPE_CUSTOM_DOH ? addRow("customDoH", "CustomDoH") : -1;
-        torSettingsRow = addRow("torSettings");
         networkDividerRow = addRow();
 
         storageHeaderRow = addRow("storageHeader");
@@ -224,18 +195,11 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity implemen
 
         archiveHeaderRow = addRow("archiveHeader");
         hideArchiveRow = addRow("hideArchive");
-        archiveMoreRow = addRow();
-        if (archiveMoreExpanded) {
-            sortByUnreadRow = addRow("sortByUnread", "SortByUnread");
-            // Когда архив скрыт, строка уходит целиком: «открывать архив потягиванием»
-            // нечего, если папки архива нет в списке.
-            archiveOnPullRow = NaConfig.INSTANCE.getHideArchive().Bool() ? -1 : addRow("archiveOnPull");
-            disableUnarchiveSwipeRow = addRow("disableUnarchiveSwipe");
-        } else {
-            sortByUnreadRow = -1;
-            archiveOnPullRow = -1;
-            disableUnarchiveSwipeRow = -1;
-        }
+        sortByUnreadRow = addRow("sortByUnread", "SortByUnread");
+        // Когда архив скрыт, строка уходит целиком: «открывать архив потягиванием»
+        // нечего, если папки архива нет в списке.
+        archiveOnPullRow = NaConfig.INSTANCE.getHideArchive().Bool() ? -1 : addRow("archiveOnPull");
+        disableUnarchiveSwipeRow = addRow("disableUnarchiveSwipe");
         archiveDividerRow = addRow();
 
         mapsHeaderRow = addRow("mapsHeader");
@@ -251,26 +215,10 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity implemen
                 ? addRow("pushServiceTypeUnifiedGateway", "PushServiceTypeUnifiedGateway") : -1;
         residentNotificationRow = pushServiceType == PUSH_SERVICE_IN_APP
                 ? addRow("pushServiceTypeInAppDialog", "PushServiceTypeInAppDialog") : -1;
-        notificationsMoreRow = addRow();
-        if (notificationsMoreExpanded) {
-            notificationBubblesRow = addRow("disableNotificationBubbles");
-            pushStatusRow = addRow("pushStatus");
-            batteryOptimizationRow = addRow("batteryOptimization");
-            shizukuBoostRow = addRow("shizukuBoost");
-        } else {
-            notificationBubblesRow = -1;
-            pushStatusRow = -1;
-            batteryOptimizationRow = -1;
-            shizukuBoostRow = -1;
-        }
+        notificationBubblesRow = addRow("disableNotificationBubbles");
+        pushStatusRow = addRow("pushStatus");
+        batteryOptimizationRow = addRow("batteryOptimization");
         notificationsDividerRow = addRow();
-    }
-
-    @Override
-    protected java.util.List<CollapsibleGroup> collapsibleGroups() {
-        return java.util.Arrays.asList(
-                new CollapsibleGroup(() -> archiveMoreExpanded, expanded -> archiveMoreExpanded = expanded),
-                new CollapsibleGroup(() -> notificationsMoreExpanded, expanded -> notificationsMoreExpanded = expanded));
     }
 
     @Override
@@ -307,17 +255,11 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity implemen
     public void onResume() {
         super.onResume();
         if (listAdapter != null) {
-            if (torSettingsRow != -1) {
-                listAdapter.notifyItemChanged(torSettingsRow);
-            }
             if (pushStatusRow != -1) {
                 listAdapter.notifyItemChanged(pushStatusRow);
             }
             if (batteryOptimizationRow != -1) {
                 listAdapter.notifyItemChanged(batteryOptimizationRow);
-            }
-            if (shizukuBoostRow != -1) {
-                listAdapter.notifyItemChanged(shizukuBoostRow);
             }
         }
         try {
@@ -337,27 +279,8 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity implemen
 
     @Override
     protected void onItemClick(View view, int position, float x, float y) {
-        if (position == archiveMoreRow) {
-            archiveMoreExpanded = !archiveMoreExpanded;
-            updateRows();
-            if (listAdapter != null) listAdapter.notifyDataSetChanged();
-            return;
-        }
-
-        if (position == notificationsMoreRow) {
-            notificationsMoreExpanded = !notificationsMoreExpanded;
-            updateRows();
-            if (listAdapter != null) listAdapter.notifyDataSetChanged();
-            return;
-        }
-
         if (position == pushStatusRow) {
             showPushStatusDialog();
-            return;
-        }
-
-        if (position == shizukuBoostRow) {
-            handleShizukuBoostClick();
             return;
         }
 
@@ -416,11 +339,6 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity implemen
 
         if (position == customDoHRow) {
             showCustomDoHDialog();
-            return;
-        }
-
-        if (position == torSettingsRow) {
-            presentFragment(new app.exteraless.tor.TorSettingsActivity());
             return;
         }
 
@@ -523,9 +441,9 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity implemen
             final int wasPullRow = archiveOnPullRow;
             updateRows();
             if (listAdapter != null) {
-                if (archiveOnPullRow == -1) {
+                if (wasPullRow != -1 && archiveOnPullRow == -1) {
                     listAdapter.notifyItemRemoved(wasPullRow);
-                } else {
+                } else if (wasPullRow == -1 && archiveOnPullRow != -1) {
                     listAdapter.notifyItemInserted(archiveOnPullRow);
                 }
             }
@@ -1213,12 +1131,13 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity implemen
         details.append(getString(R.string.OEGeneralPushStatus)).append(": ")
                 .append(registered ? getString(R.string.ShizukuStatusConnected) : getString(R.string.OEGeneralPushStatusNotRegistered))
                 .append("\n");
-        details.append("Токен: ").append(hasToken ? ("Есть (" + SharedConfig.pushString.length() + " симв.)") : getString(R.string.OEGeneralPushStatusNoToken)).append("\n");
+        details.append(getString(R.string.OEGeneralPushToken)).append(": ")
+                .append(hasToken ? LocaleController.formatString(R.string.OEGeneralPushTokenChars, SharedConfig.pushString.length()) : getString(R.string.OEGeneralPushStatusNoToken)).append("\n");
         details.append("Standby bucket: ").append(standbyBucket()).append("\n");
         details.append(getString(R.string.OEGeneralBatteryOptimization)).append(": ")
                 .append(getString(batteryUnrestricted() ? R.string.OEGeneralBatteryOptimizationOff : R.string.OEGeneralBatteryOptimizationOn)).append("\n");
         if (SharedConfig.pushLastReceivedTime > 0) {
-            details.append("Последний пуш: ").append(LocaleController.formatDateTime(SharedConfig.pushLastReceivedTime / 1000L, true));
+            details.append(getString(R.string.OEGeneralPushLast)).append(": ").append(LocaleController.formatDateTime(SharedConfig.pushLastReceivedTime / 1000L, true));
         }
 
         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
@@ -1242,51 +1161,6 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity implemen
         });
         builder.setNegativeButton(getString(R.string.Close), null);
         showDialog(builder.create());
-    }
-
-    private void handleShizukuBoostClick() {
-        ShizukuController sc = ShizukuController.getInstance();
-        if (!sc.isAvailable()) {
-            sc.openShizukuApp(getParentActivity());
-            return;
-        }
-        if (!sc.hasPermission()) {
-            sc.requestPermission(ShizukuController.REQUEST_CODE_SHIZUKU);
-            return;
-        }
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
-        builder.setTitle(getString(R.string.OEGeneralShizukuNotificationBoostDialogTitle));
-        builder.setMessage(getString(R.string.OEGeneralShizukuNotificationBoostDialogMessage));
-        builder.setPositiveButton(getString(R.string.OEGeneralShizukuNotificationBoostApply), (dialog, which) -> {
-            Utilities.globalQueue.postRunnable(() -> {
-                boolean ok = sc.boostNotificationPerformance();
-                ShizukuConfig.getInstance().setNotificationBoostEnabled(true);
-                AndroidUtilities.runOnUIThread(() -> {
-                    if (ok) {
-                        BulletinFactory.of(this).createSimpleBulletin(R.raw.done, getString(R.string.OEGeneralShizukuNotificationBoostApplied)).show();
-                    }
-                    if (listAdapter != null) {
-                        if (shizukuBoostRow != -1) listAdapter.notifyItemChanged(shizukuBoostRow);
-                        if (batteryOptimizationRow != -1) listAdapter.notifyItemChanged(batteryOptimizationRow);
-                        if (pushStatusRow != -1) listAdapter.notifyItemChanged(pushStatusRow);
-                    }
-                });
-            });
-        });
-        builder.setNegativeButton(getString(R.string.Cancel), null);
-        showDialog(builder.create());
-    }
-
-    private String getShizukuBoostStatus() {
-        ShizukuController sc = ShizukuController.getInstance();
-        if (sc.hasPermission()) {
-            return getString(R.string.OEGeneralShizukuNotificationBoostActive);
-        } else if (sc.isAvailable()) {
-            return getString(R.string.ShizukuStatusPermissionRequired);
-        } else {
-            return getString(R.string.ShizukuStatusDisconnected);
-        }
     }
 
     private class ListAdapter extends BaseListAdapter {
@@ -1336,13 +1210,6 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity implemen
                     } else if (position == networkHeaderRow) {
                         cell.setText(getString(R.string.OEGeneralNetworkHeader));
                     }
-                    break;
-                }
-                case TYPE_COLLAPSIBLE_HEADER: {
-                    tw.nekomimi.nekogram.ui.cells.CollapsibleHeaderCell cell =
-                            (tw.nekomimi.nekogram.ui.cells.CollapsibleHeaderCell) holder.itemView;
-                    boolean expanded = position == archiveMoreRow ? archiveMoreExpanded : notificationsMoreExpanded;
-                    cell.set(getString(position == archiveMoreRow ? R.string.OEGeneralArchiveMore : R.string.OEGeneralNotificationsMore), expanded);
                     break;
                 }
                 case TYPE_SLIDE: {
@@ -1421,11 +1288,7 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity implemen
                         cell.setTextAndValue(getString(R.string.OEGeneralBatteryOptimization),
                                 getString(batteryUnrestricted()
                                         ? R.string.OEGeneralBatteryOptimizationOff
-                                        : R.string.OEGeneralBatteryOptimizationOn), true);
-                    } else if (position == shizukuBoostRow) {
-                        cell.setTextAndValue(getString(R.string.OEGeneralShizukuNotificationBoost),
-                                getShizukuBoostStatus(), false);
-                        cell.setIcon(R.drawable.msg_permissions);
+                                        : R.string.OEGeneralBatteryOptimizationOn), false);
                     } else if (position == savePathRow) {
                         String path = NekoConfig.customSavePath.String();
                         cell.setTextAndValue(getString(R.string.OEGeneralSavePath),
@@ -1457,15 +1320,9 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity implemen
                         CharSequence[] options = dnsTypeOptions();
                         int type = NekoConfig.dnsType.Int();
                         cell.setTextAndValue(getString(R.string.DnsType),
-                                options[type < 0 || type >= options.length ? 0 : type], true);
+                                options[type < 0 || type >= options.length ? 0 : type], customDoHRow != -1);
                     } else if (position == customDoHRow) {
-                        cell.setTextAndValue(getString(R.string.CustomDoH), NekoConfig.customDoH.String(), true);
-                    } else if (position == torSettingsRow) {
-                        cell.setTextAndValue(getString(R.string.TorSettingsTitle),
-                                app.exteraless.tor.TorController.getInstance().isEnabled()
-                                        ? getString(R.string.TorEnabled)
-                                        : getString(R.string.TorDisabled), false);
-                        cell.setIcon(R.drawable.ic_orbot);
+                        cell.setTextAndValue(getString(R.string.CustomDoH), NekoConfig.customDoH.String(), false);
                     } else if (position == pushServiceTypeRow) {
                         CharSequence[] options = pushServiceTypeOptions();
                         int type = NaConfig.INSTANCE.getPushServiceType().Int();
@@ -1527,17 +1384,13 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity implemen
                 return TYPE_INFO_PRIVACY;
             } else if (position == networkDividerRow) {
                 return TYPE_SHADOW;
-            } else if (position == archiveMoreRow || position == notificationsMoreRow) {
-                return TYPE_COLLAPSIBLE_HEADER;
             } else if (position == downloadSpeedRow) {
                 return TYPE_SLIDE;
             } else if (position == dnsTypeRow || position == customDoHRow
-                    || position == torSettingsRow
                     || position == pushServiceTypeRow || position == pushGatewayRow) {
                 return TYPE_SETTINGS;
             } else if (position == mapProviderRow || position == mapPreviewRow
                     || position == pushStatusRow || position == batteryOptimizationRow
-                    || position == shizukuBoostRow
                     || position == savePathRow || position == defaultProfileTabRow
                     || position == showIdAndDcRow || position == lastfmRow) {
                 return TYPE_SETTINGS;

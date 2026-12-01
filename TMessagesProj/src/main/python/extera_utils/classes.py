@@ -498,6 +498,7 @@ class _ProxyInfo:
             "interfaces": [_java_class_name(i) for i in self.interfaces],
             "fields": [f.to_spec() for f in self.fields.values()],
             "methods": self.method_specs,
+            "has_preconstruct": bool(self.pre_hooks),
         }
 
 

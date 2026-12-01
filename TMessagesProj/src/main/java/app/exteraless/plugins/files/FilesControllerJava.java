@@ -191,6 +191,7 @@ public final class FilesControllerJava {
         }
         PluginsWatchdog watchdog = PluginsController.getInstance().getWatchdog();
         watchdog.notePluginEnter(handler.pluginId);
+        String previousRuntime = app.exteraless.plugins.PluginRuntime.enter(handler.pluginId);
         try {
             handler.onClick.callAttr("__call__", args);
             return true;
@@ -199,6 +200,7 @@ public final class FilesControllerJava {
             watchdog.handlePluginError(handler.pluginId, t);
             return false;
         } finally {
+            app.exteraless.plugins.PluginRuntime.exit(previousRuntime);
             watchdog.notePluginExit(handler.pluginId);
         }
     }

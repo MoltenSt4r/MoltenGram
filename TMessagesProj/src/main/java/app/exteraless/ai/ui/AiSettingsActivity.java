@@ -6,6 +6,7 @@ import static org.telegram.messenger.LocaleController.getString;
 import android.content.Context;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
+import android.os.SystemClock;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.util.TypedValue;
@@ -55,6 +56,7 @@ import app.exteraless.ai.data.Service;
 import app.exteraless.ai.network.Client;
 import app.exteraless.ai.network.GenerationCallback;
 import app.exteraless.ai.network.ModelsCatalog;
+import app.exteraless.ai.network.OnDeviceNanoClient;
 import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
 import tw.nekomimi.nekogram.ui.cells.HeaderCell;
 
@@ -69,9 +71,11 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
     private int providerRow;
     private int urlRow;
     private int modelRow;
+    private int cancelDownloadRow;
     private int keyRow;
     private int getKeyRow;
     private int reasoningRow;
+    private int fallbackRow;
     private int presetsRow;
     private int testRow;
     private int serviceDividerRow;
@@ -95,9 +99,58 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
     private String testRequestId;
     private CharSequence testStatus;
     private boolean testFailed;
-    private int nanoStatus = -1;
-    private String nanoModelName = app.exteraless.ai.network.OnDeviceNanoClient.DEFAULT_MODEL;
-    private String nanoDownloadProgress;
+    private boolean lastKnownDownloading;
+
+    private final OnDeviceNanoClient.NanoStateListener nanoListener = new OnDeviceNanoClient.NanoStateListener() {
+        @Override
+        public void onNanoStateChanged(int status, String modelName, String progress) {
+            if (!isFragmentSafe()) {
+                return;
+            }
+            boolean downloadingNow = service().isOnDevice() && OnDeviceNanoClient.isDownloading();
+            if (downloadingNow != lastKnownDownloading) {
+                lastKnownDownloading = downloadingNow;
+                rebuildRowsAndNotify();
+                return;
+            }
+            if (service().isOnDevice()) {
+                notifyRow(modelRow);
+                notifyRow(presetsRow);
+            }
+        }
+
+        @Override
+        public void onNanoDownloadCompleted(String modelName) {
+            if (!isFragmentSafe()) {
+                return;
+            }
+            lastKnownDownloading = false;
+            BulletinFactory.of(AiSettingsActivity.this).createSimpleBulletin(
+                    R.raw.contact_check, modelName + " \u00b7 " + getString(R.string.OEAiNanoReady)).show();
+            rebuildRowsAndNotify();
+        }
+
+        @Override
+        public void onNanoDownloadFailed(String error) {
+            if (!isFragmentSafe()) {
+                return;
+            }
+            lastKnownDownloading = false;
+            BulletinFactory.of(AiSettingsActivity.this).createErrorBulletin(error).show();
+            rebuildRowsAndNotify();
+        }
+
+        @Override
+        public void onNanoDownloadCancelled() {
+            if (!isFragmentSafe()) {
+                return;
+            }
+            lastKnownDownloading = false;
+            BulletinFactory.of(AiSettingsActivity.this).createSimpleBulletin(
+                    R.raw.info, getString(R.string.OEAiNanoDownloadCancelled)).show();
+            rebuildRowsAndNotify();
+        }
+    };
 
     @Override
     protected String getActionBarTitle() {
@@ -129,13 +182,19 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
         super.updateRows();
 
         boolean onDevice = service().isOnDevice();
+        boolean downloading = onDevice && OnDeviceNanoClient.isDownloading();
+        lastKnownDownloading = downloading;
+        boolean hasFallback = AiController.getFallbackCloudService() != null;
+
         serviceHeaderRow = addRow("serviceHeader");
         providerRow = addRow("provider");
         urlRow = onDevice ? -1 : addRow("url");
         modelRow = addRow("model");
+        cancelDownloadRow = downloading ? addRow("cancelDownload") : -1;
         keyRow = onDevice ? -1 : addRow("key");
         getKeyRow = (onDevice || keyUrl() == null) ? -1 : addRow("getKey");
         reasoningRow = onDevice ? -1 : addRow("reasoning");
+        fallbackRow = onDevice ? addRow("fallback") : -1;
         presetsRow = addRow("presets");
         testRow = addRow("test");
         serviceDividerRow = addRow();
@@ -145,7 +204,7 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
         temperatureRow = addRow("temperature");
         streamingRow = addRow("streaming");
         saveHistoryRow = addRow("saveHistory");
-        disableToolsRow = addRow("disableTools");
+        disableToolsRow = (onDevice && !hasFallback) ? -1 : addRow("disableTools");
         clearHistoryRow = addRow("clearHistory");
         generationDividerRow = addRow();
 
@@ -155,27 +214,32 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
         telegramDividerRow = addRow();
     }
 
-    @Override
-    public boolean onFragmentCreate() {
+    private boolean isFragmentSafe() {
+        return !isFinished && getParentActivity() != null;
+    }
+
+    private void ensureCatalogLoaded() {
         ModelsCatalog.load(loaded -> {
-            if (loaded && listAdapter != null) {
+            if (loaded && listAdapter != null && isFragmentSafe()) {
                 listAdapter.notifyDataSetChanged();
             }
         });
-        refreshNanoStatus();
+    }
+
+    @Override
+    public boolean onFragmentCreate() {
+        OnDeviceNanoClient.addListener(nanoListener);
+        if (service().isOnDevice()) {
+            refreshNanoStatus();
+            OnDeviceNanoClient.warmup();
+        } else {
+            ensureCatalogLoaded();
+        }
         return super.onFragmentCreate();
     }
 
     private void refreshNanoStatus() {
-        app.exteraless.ai.network.OnDeviceNanoClient.checkStatus((status, modelName) -> {
-            nanoStatus = status;
-            if (!TextUtils.isEmpty(modelName)) {
-                nanoModelName = modelName;
-            }
-            if (listAdapter != null && service().isOnDevice() && modelRow >= 0) {
-                listAdapter.notifyItemChanged(modelRow);
-            }
-        });
+        OnDeviceNanoClient.refreshStatus();
     }
 
     @Override
@@ -218,32 +282,20 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
                     });
         } else if (position == modelRow) {
             if (service().isOnDevice()) {
-                if (nanoStatus == com.google.mlkit.genai.common.FeatureStatus.DOWNLOADABLE) {
-                    nanoDownloadProgress = "0%";
-                    if (listAdapter != null && modelRow >= 0) {
-                        listAdapter.notifyItemChanged(modelRow);
-                    }
-                    app.exteraless.ai.network.OnDeviceNanoClient.downloadModel(
-                            progress -> {
-                                nanoDownloadProgress = progress;
-                                if (listAdapter != null && modelRow >= 0) {
-                                    listAdapter.notifyItemChanged(modelRow);
-                                }
-                            },
-                            () -> {
-                                nanoDownloadProgress = null;
-                                refreshNanoStatus();
-                                BulletinFactory.of(this).createSimpleBulletin(R.raw.contact_check,
-                                        nanoModelName + " READY").show();
-                            },
-                            err -> {
-                                nanoDownloadProgress = null;
-                                refreshNanoStatus();
-                                BulletinFactory.of(this).createErrorBulletin(err).show();
-                            }
-                    );
+                if (OnDeviceNanoClient.isDownloading()) {
+                    confirmCancelNanoDownload();
+                } else if (OnDeviceNanoClient.getCachedStatus() == OnDeviceNanoClient.STATUS_DOWNLOADABLE) {
+                    OnDeviceNanoClient.startDownload();
                 } else {
+                    if (OnDeviceNanoClient.getCachedStatus() == OnDeviceNanoClient.STATUS_UNAVAILABLE
+                            && isFragmentSafe()) {
+                        BulletinFactory.of(this).createErrorBulletin(
+                                OnDeviceNanoClient.getUnavailableMessage()).show();
+                    }
                     refreshNanoStatus();
+                    if (OnDeviceNanoClient.isReadyCached()) {
+                        OnDeviceNanoClient.warmup();
+                    }
                 }
             } else {
                 AiModelPicker.show(getParentActivity(), resourcesProvider, service().getModel(),
@@ -253,6 +305,8 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
                             store(service);
                         });
             }
+        } else if (position == cancelDownloadRow) {
+            confirmCancelNanoDownload();
         } else if (position == keyRow) {
             showInput(getString(R.string.OEAiKey), service().getKey(),
                     InputType.TYPE_CLASS_TEXT, value -> {
@@ -267,6 +321,8 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
             }
         } else if (position == reasoningRow) {
             showReasoningSelector();
+        } else if (position == fallbackRow) {
+            showFallbackSelector();
         } else if (position == presetsRow) {
             showPresets();
         } else if (position == testRow) {
@@ -296,19 +352,32 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
     }
 
     private void testConnection() {
-        if (testRequestId != null) {
+        if (testRequestId != null || !isFragmentSafe()) {
             return;
         }
-        if (!AiController.canUseAI()) {
+        if (service().isOnDevice()
+                && OnDeviceNanoClient.getCachedStatus() != OnDeviceNanoClient.STATUS_UNKNOWN
+                && !OnDeviceNanoClient.isReadyCached()) {
+            BulletinFactory.of(this).createErrorBulletin(
+                    OnDeviceNanoClient.getUnavailableMessage()).show();
+            refreshNanoStatus();
+            return;
+        }
+        if (!service().isOnDevice() && !AiController.canUseAI()) {
             BulletinFactory.of(this).createErrorBulletin(
                     getString(R.string.OEAiNotConfigured)).show();
             return;
         }
-        testClient = new Client.Builder().build();
+        testClient = new Client.Builder()
+                .roleOverride(new Role("test", ""))
+                .maxOutputTokens(64)
+                .allowCloudFallback(false)
+                .build();
         testRequestId = UUID.randomUUID().toString();
         testFailed = false;
         testStatus = null;
         notifyRow(testRow);
+        final long startMs = SystemClock.elapsedRealtime();
         ArrayList<Message> messages = new ArrayList<>();
         messages.add(new Message("user", "ping"));
         testClient.generate(testRequestId, messages, new GenerationCallback() {
@@ -320,17 +389,26 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
             public void onResponse(String response) {
                 testRequestId = null;
                 testFailed = false;
-                testStatus = getString(R.string.OEAiTestOk);
-                notifyRow(testRow);
+                long elapsed = Math.max(1, SystemClock.elapsedRealtime() - startMs);
+                testStatus = getString(R.string.OEAiTestOk) + " \u00b7 " + elapsed + " ms";
+                if (isFragmentSafe()) {
+                    notifyRow(testRow);
+                }
             }
 
             @Override
             public void onError(int code, String message) {
                 testRequestId = null;
                 testFailed = true;
-                testStatus = code == 0 ? getString(R.string.OEAiFailed)
-                        : getString(R.string.OEAiFailed) + " · " + code;
-                notifyRow(testRow);
+                if (code == 0 && !TextUtils.isEmpty(message)) {
+                    testStatus = message;
+                } else {
+                    testStatus = code == 0 ? getString(R.string.OEAiFailed)
+                            : getString(R.string.OEAiFailed) + " \u00b7 " + code;
+                }
+                if (isFragmentSafe()) {
+                    notifyRow(testRow);
+                }
             }
 
             @Override
@@ -354,10 +432,86 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
 
     @Override
     public void onFragmentDestroy() {
+        OnDeviceNanoClient.removeListener(nanoListener);
         if (testClient != null && testRequestId != null) {
             testClient.cancel(testRequestId);
+            testRequestId = null;
         }
         super.onFragmentDestroy();
+    }
+
+    private void confirmCancelNanoDownload() {
+        Context context = getParentActivity();
+        if (context == null) {
+            return;
+        }
+        AlertDialog.Builder builder = new AlertDialog.Builder(context, resourcesProvider);
+        builder.setTitle(getString(R.string.OEAiNanoCancelDownload));
+        builder.setMessage(getString(R.string.OEAiNanoCancelDownloadMessage));
+        builder.setPositiveButton(getString(R.string.OEAiStop), (dialog, which) -> OnDeviceNanoClient.cancelDownload());
+        builder.setNegativeButton(getString(R.string.Cancel), null);
+        showDialog(builder.create());
+    }
+
+    private void showFallbackSelector() {
+        Context context = getParentActivity();
+        if (context == null) {
+            return;
+        }
+        LinearLayout list = new LinearLayout(context);
+        list.setOrientation(LinearLayout.VERTICAL);
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(context, resourcesProvider);
+        builder.setTitle(getString(R.string.OEAiCloudFallback));
+        builder.makeCustomMaxHeight();
+        builder.setView(scrollable(context, list));
+        builder.setNegativeButton(getString(R.string.Cancel), null);
+        AlertDialog dialog = builder.create();
+
+        String configuredId = AiConfig.getFallbackServiceId();
+        boolean isOff = AiConfig.FALLBACK_NONE.equals(configuredId);
+        boolean isAuto = TextUtils.isEmpty(configuredId);
+
+        list.addView(optionRow(context, getString(R.string.OEAiCloudFallbackAuto), null, null, 0,
+                isAuto, v -> {
+                    dialog.dismiss();
+                    AiConfig.setFallbackServiceId(null);
+                    rebuildRowsAndNotify();
+                }, null), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 52));
+
+        for (Service candidate : AiController.getConfiguredCloudServices()) {
+            Provider provider = Provider.matching(candidate.getUrl());
+            boolean selected = !isOff && !isAuto && TextUtils.equals(candidate.getId(), configuredId);
+            list.addView(optionRow(context, candidate.getDisplayName(), describe(candidate),
+                    provider == null ? null : provider.getIconUrl(),
+                    provider == null ? 0 : provider.getIconRes(),
+                    selected, v -> {
+                        dialog.dismiss();
+                        AiConfig.setFallbackServiceId(candidate.getId());
+                        rebuildRowsAndNotify();
+                    }, null), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 52));
+        }
+
+        list.addView(optionRow(context, getString(R.string.OEAiCloudFallbackOff), null, null, 0,
+                isOff, v -> {
+                    dialog.dismiss();
+                    AiConfig.setFallbackServiceId(AiConfig.FALLBACK_NONE);
+                    rebuildRowsAndNotify();
+                }, null), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 52));
+
+        showDialog(dialog);
+    }
+
+    private String fallbackTitle() {
+        String configuredId = AiConfig.getFallbackServiceId();
+        if (AiConfig.FALLBACK_NONE.equals(configuredId)) {
+            return getString(R.string.OEAiCloudFallbackOff);
+        }
+        Service fallback = AiController.getFallbackCloudService();
+        if (fallback == null) {
+            return getString(R.string.OEAiCloudFallbackNone);
+        }
+        return fallback.getDisplayName() + " \u00b7 " + fallback.getShortModel();
     }
 
     private void showProviderSelector() {
@@ -377,35 +531,70 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
         Provider current = Provider.matching(service().getUrl());
         for (Provider provider : Provider.PRESETS) {
             list.addView(providerRow(context, provider.getTitle(), provider.getIconUrl(),
-                    provider == current, v -> {
+                    provider.getIconRes(), provider == current, v -> {
                         dialog.dismiss();
-                        Service service = service();
-                        service.setUrl(provider.getUrl());
-                        service.setModel(provider.getModel());
-                        store(service);
+                        Service currentSvc = service();
+                        boolean targetOnDevice = OnDeviceNanoClient.SCHEME.equals(provider.getUrl());
+                        if (targetOnDevice || currentSvc.isOnDevice()) {
+                            Service existing = null;
+                            for (Service candidate : AiConfig.getServices()) {
+                                if (targetOnDevice ? candidate.isOnDevice()
+                                        : provider == Provider.matching(candidate.getUrl())) {
+                                    existing = candidate;
+                                    break;
+                                }
+                            }
+                            if (existing != null) {
+                                AiConfig.setSelectedServices(existing);
+                                testStatus = null;
+                                testFailed = false;
+                                rebuildRowsAndNotify();
+                            } else {
+                                store(new Service(provider.getUrl(), provider.getModel(), null, false));
+                            }
+                        } else {
+                            if (current != provider && !TextUtils.isEmpty(currentSvc.getKey())) {
+                                currentSvc.setKey(null);
+                            }
+                            currentSvc.setUrl(provider.getUrl());
+                            currentSvc.setModel(provider.getModel());
+                            store(currentSvc);
+                        }
+                        if (targetOnDevice) {
+                            refreshNanoStatus();
+                            OnDeviceNanoClient.warmup();
+                        } else {
+                            ensureCatalogLoaded();
+                        }
                     }), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50));
         }
-        list.addView(providerRow(context, getString(R.string.OEAiProviderCustom), null,
+        list.addView(providerRow(context, getString(R.string.OEAiProviderCustom), null, 0,
                 current == null, v -> {
                     dialog.dismiss();
-                    showInput(getString(R.string.OEAiUrl), service().getUrl(),
+                    showInput(getString(R.string.OEAiUrl),
+                            service().isOnDevice() ? "" : service().getUrl(),
                             InputType.TYPE_TEXT_VARIATION_URI, value -> {
-                                Service service = service();
-                                service.setUrl(value);
-                                store(service);
+                                if (service().isOnDevice()) {
+                                    store(new Service(Service.normalizeUrl(value), "", null, false));
+                                } else {
+                                    Service service = service();
+                                    service.setUrl(value);
+                                    store(service);
+                                }
+                                ensureCatalogLoaded();
                             });
                 }), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50));
 
         showDialog(dialog);
     }
 
-    private View providerRow(Context context, String title, String iconUrl, boolean selected,
-                             View.OnClickListener listener) {
-        return optionRow(context, title, null, iconUrl, selected, listener, null);
+    private View providerRow(Context context, String title, String iconUrl, int iconRes,
+                             boolean selected, View.OnClickListener listener) {
+        return optionRow(context, title, null, iconUrl, iconRes, selected, listener, null);
     }
 
     private View optionRow(Context context, String title, String subtitle, String iconUrl,
-                           boolean selected, View.OnClickListener listener,
+                           int iconRes, boolean selected, View.OnClickListener listener,
                            View.OnClickListener onDelete) {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -414,7 +603,18 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
         row.setBackground(Theme.getSelectorDrawable(false));
         row.setOnClickListener(listener);
 
-        if (TextUtils.isEmpty(iconUrl)) {
+        if (iconRes != 0) {
+            ImageView icon = new ImageView(context);
+            icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            icon.setPadding(dp(6), dp(6), dp(6), dp(6));
+            icon.setImageResource(iconRes);
+            icon.setColorFilter(new PorterDuffColorFilter(
+                    getThemedColor(Theme.key_dialogTextBlue), PorterDuff.Mode.SRC_IN));
+            icon.setBackground(Theme.createRoundRectDrawable(dp(9), Theme.multAlpha(
+                    getThemedColor(Theme.key_dialogTextBlue), 0.12f)));
+            row.addView(icon, LayoutHelper.createLinear(32, 32, Gravity.CENTER_VERTICAL,
+                    0, 0, 14, 0));
+        } else if (TextUtils.isEmpty(iconUrl)) {
             TextView letter = new TextView(context);
             letter.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             letter.setTypeface(AndroidUtilities.bold());
@@ -502,19 +702,27 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
             Provider provider = Provider.matching(preset.getUrl());
             boolean selected = TextUtils.equals(preset.getId(), currentId);
             list.addView(optionRow(context, preset.getDisplayName(), describe(preset),
-                    provider == null ? null : provider.getIconUrl(), selected, v -> {
+                    provider == null ? null : provider.getIconUrl(),
+                    provider == null ? 0 : provider.getIconRes(),
+                    selected, v -> {
                         dialog.dismiss();
                         AiConfig.setSelectedServices(preset);
                         testStatus = null;
                         testFailed = false;
                         rebuildRowsAndNotify();
+                        if (preset.isOnDevice()) {
+                            refreshNanoStatus();
+                            OnDeviceNanoClient.warmup();
+                        } else {
+                            ensureCatalogLoaded();
+                        }
                     }, selected ? null : v -> {
                         dialog.dismiss();
                         AiController.removeService(preset);
                         rebuildRowsAndNotify();
                     }), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 52));
         }
-        list.addView(optionRow(context, getString(R.string.OEAiPresetSave), null, null, false,
+        list.addView(optionRow(context, getString(R.string.OEAiPresetSave), null, null, 0, false,
                 v -> {
                     dialog.dismiss();
                     savePresetAs();
@@ -524,6 +732,9 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
     }
 
     private String describe(Service service) {
+        if (service.isOnDevice()) {
+            return getString(R.string.OEAiNanoOnDevice) + " \u00b7 " + OnDeviceNanoClient.getCachedModelName();
+        }
         String host = AndroidUtilities.getHostAuthority(service.getUrl());
         if (TextUtils.isEmpty(host)) {
             host = service.getUrl();
@@ -617,7 +828,7 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
         String selected = AiController.getSelectedRole().getName();
         for (Role role : AiController.getAllRoles()) {
             boolean current = TextUtils.equals(role.getName(), selected);
-            list.addView(optionRow(context, role.getName(), role.getPrompt(), null, current,
+            list.addView(optionRow(context, role.getName(), role.getPrompt(), null, 0, current,
                     v -> {
                         dialog.dismiss();
                         AiConfig.setSelectedAiRole(role);
@@ -628,7 +839,7 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
                         notifyRow(roleRow);
                     }), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 56));
         }
-        list.addView(optionRow(context, getString(R.string.OEAiRoleAdd), null, null, false,
+        list.addView(optionRow(context, getString(R.string.OEAiRoleAdd), null, null, 0, false,
                 v -> {
                     dialog.dismiss();
                     showRoleEditor();
@@ -927,30 +1138,40 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
                         cell.setTextAndValue(getString(R.string.OEAiUrl), service().getUrl(), true);
                     } else if (position == modelRow) {
                         if (service().isOnDevice()) {
+                            String modelName = OnDeviceNanoClient.getCachedModelName();
+                            int nanoStatus = OnDeviceNanoClient.getCachedStatus();
+                            String progress = OnDeviceNanoClient.getDownloadProgress();
                             String statusLabel;
-                            if (nanoDownloadProgress != null) {
-                                statusLabel = nanoModelName + " · " + nanoDownloadProgress;
-                            } else if (nanoStatus == com.google.mlkit.genai.common.FeatureStatus.AVAILABLE) {
-                                statusLabel = nanoModelName + " · READY (On-device)";
-                                cell.setTextValueColor(getThemedColor(Theme.key_windowBackgroundWhiteGreenText));
-                            } else if (nanoStatus == com.google.mlkit.genai.common.FeatureStatus.DOWNLOADABLE) {
-                                statusLabel = nanoModelName + " · Tap to download";
+                            if (OnDeviceNanoClient.isDownloading()) {
+                                String downloadingText = getString(R.string.OEAiNanoDownloading);
+                                statusLabel = modelName + " \u00b7 " + (TextUtils.isEmpty(progress)
+                                        ? downloadingText : downloadingText + " " + progress);
                                 cell.setTextValueColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueText));
-                            } else if (nanoStatus == com.google.mlkit.genai.common.FeatureStatus.DOWNLOADING) {
-                                statusLabel = nanoModelName + " · Downloading...";
-                            } else if (nanoStatus == -1) {
-                                statusLabel = nanoModelName + " · Checking...";
+                            } else if (nanoStatus == OnDeviceNanoClient.STATUS_AVAILABLE) {
+                                statusLabel = modelName + " \u00b7 " + getString(R.string.OEAiNanoReady);
+                                cell.setTextValueColor(getThemedColor(Theme.key_windowBackgroundWhiteGreenText));
+                            } else if (nanoStatus == OnDeviceNanoClient.STATUS_DOWNLOADABLE) {
+                                statusLabel = modelName + " \u00b7 " + getString(R.string.OEAiNanoTapToDownload);
+                                cell.setTextValueColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueText));
+                            } else if (nanoStatus == OnDeviceNanoClient.STATUS_UNKNOWN) {
+                                statusLabel = modelName + " \u00b7 " + getString(R.string.OEAiNanoChecking);
                             } else {
-                                statusLabel = nanoModelName + " · Unavailable";
+                                statusLabel = modelName + " \u00b7 " + getString(R.string.OEAiNanoUnavailable);
                                 cell.setTextValueColor(getThemedColor(Theme.key_text_RedRegular));
                             }
                             cell.setTextAndValue(getString(R.string.OEAiModel), statusLabel, true);
                         } else {
                             cell.setTextAndValue(getString(R.string.OEAiModel), modelTitle(), true);
                         }
+                    } else if (position == cancelDownloadRow) {
+                        cell.setText(getString(R.string.OEAiNanoCancelDownloadBtn), true);
+                        cell.setTextColor(getThemedColor(Theme.key_text_RedRegular));
                     } else if (position == reasoningRow) {
                         cell.setTextAndValue(getString(R.string.OEAiReasoning),
                                 reasoningTitle(), true);
+                    } else if (position == fallbackRow) {
+                        cell.setTextAndValue(getString(R.string.OEAiCloudFallback),
+                                fallbackTitle(), true);
                     } else if (position == keyRow) {
                         cell.setTextAndValue(getString(R.string.OEAiKey),
                                 masked(service().getKey()), true);
@@ -982,7 +1203,8 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
                     TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
                     boolean bottom = position == telegramDividerRow;
                     if (position == serviceDividerRow) {
-                        cell.setText(getString(R.string.OEAiServiceInfo));
+                        cell.setText(getString(service().isOnDevice()
+                                ? R.string.OEAiNanoServiceInfo : R.string.OEAiServiceInfo));
                     } else if (position == generationDividerRow) {
                         cell.setText(getString(R.string.OEAiGenerationInfo));
                     } else if (position == telegramDividerRow) {

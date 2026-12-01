@@ -7,11 +7,12 @@ import org.telegram.messenger.FileLog;
 
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 import de.robv.android.xposed.XC_MethodHook;
 
@@ -26,38 +27,84 @@ import de.robv.android.xposed.XC_MethodHook;
  */
 final class HookFilter {
 
-    /** Маркер «класс не найден» для кэша (ConcurrentHashMap не хранит null). */
+    static final HookFilter[] EMPTY = new HookFilter[0];
+    private static final Parsed EMPTY_PARSED = new Parsed(EMPTY, EMPTY);
+    private static final int MAX_CACHE_ENTRIES = 512;
+
+    private static final int TYPE_UNKNOWN = 0;
+    private static final int TYPE_OR = 1;
+    private static final int TYPE_CONDITION = 2;
+    private static final int TYPE_ARG_IS_NULL = 3;
+    private static final int TYPE_ARG_NOT_NULL = 4;
+    private static final int TYPE_ARG_IS_TRUE = 5;
+    private static final int TYPE_ARG_IS_FALSE = 6;
+    private static final int TYPE_ARG_EQUAL = 7;
+    private static final int TYPE_ARG_NOT_EQUAL = 8;
+    private static final int TYPE_ARG_IS_INSTANCE_OF = 9;
+    private static final int TYPE_RESULT_IS_NULL = 10;
+    private static final int TYPE_RESULT_NOT_NULL = 11;
+    private static final int TYPE_RESULT_IS_TRUE = 12;
+    private static final int TYPE_RESULT_IS_FALSE = 13;
+    private static final int TYPE_RESULT_EQUAL = 14;
+    private static final int TYPE_RESULT_NOT_EQUAL = 15;
+    private static final int TYPE_RESULT_IS_INSTANCE_OF = 16;
+
+    /** Маркер «класс не найден» для кэша. */
     private static final class Unresolvable {
     }
 
-    /** fqcn -> Class (или Unresolvable.class). */
-    private static final ConcurrentHashMap<String, Class<?>> CLASS_CACHE = new ConcurrentHashMap<>();
-    /** MVEL-выражение -> скомпилированная форма (CompiledExpression потокобезопасен). */
-    private static final ConcurrentHashMap<String, Serializable> MVEL_CACHE = new ConcurrentHashMap<>();
+    /** fqcn -> Class (или Unresolvable.class), bounded LRU (accessed at parse time). */
+    private static final Map<String, Class<?>> CLASS_CACHE = Collections.synchronizedMap(
+            new LinkedHashMap<String, Class<?>>(64, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, Class<?>> eldest) {
+                    return size() > MAX_CACHE_ENTRIES;
+                }
+            });
+    /** MVEL-выражение -> скомпилированная форма (CompiledExpression потокобезопасен), bounded LRU. */
+    private static final Map<String, Serializable> MVEL_CACHE = Collections.synchronizedMap(
+            new LinkedHashMap<String, Serializable>(64, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, Serializable> eldest) {
+                    return size() > MAX_CACHE_ENTRIES;
+                }
+            });
 
     /** Аргумент с запрошенным индексом отсутствует — отличается от null-аргумента. */
     private static final Object MISSING = new Object();
 
     /** Распарсенные фильтры обеих фаз. */
     static final class Parsed {
-        final List<HookFilter> before;
-        final List<HookFilter> after;
+        final HookFilter[] before;
+        final HookFilter[] after;
 
-        Parsed(List<HookFilter> before, List<HookFilter> after) {
+        Parsed(HookFilter[] before, HookFilter[] after) {
             this.before = before;
             this.after = after;
         }
     }
 
+    static HookFilter[] toArray(List<HookFilter> list) {
+        if (list == null || list.isEmpty()) {
+            return EMPTY;
+        }
+        return list.toArray(new HookFilter[0]);
+    }
+
+    private int typeCode = TYPE_UNKNOWN;
     private String type = "";
-    private Integer index;
+    private int index = -1;
+    private boolean hasIndex;
     private Object value;                    // "value": JSON-литерал -> Java-объект
     private String className;                // "class" для *_is_instance_of
+    private Class<?> resolvedClass;          // pre-resolved Class<?> (zero map lookup on hot path)
+    private boolean classResolved;
     private String expr;                     // "expression" (или "expr") для condition (MVEL)
+    private Serializable compiledExpr;       // pre-compiled MVEL expression (zero map lookup on hot path)
     private Map<String, Object> objectVars;  // "object" -> переменные для MVEL (если Map)
     private Object objectVal;                // "object" -> произвольное значение для vars["object"]
     private boolean hasObject;               // true, если поле "object" присутствовало в JSON
-    private List<HookFilter> orFilters;      // "filters" для or
+    private HookFilter[] orFilters;          // "filters" для or (zero-alloc indexed loop)
     private boolean valid = true;            // false — фильтр заведомо сломан, никогда не проходит
 
     private HookFilter() {
@@ -65,41 +112,46 @@ final class HookFilter {
 
     // ---------- парсинг (один раз при регистрации хука) ----------
 
-    /** Никогда не бросает: битый JSON -> пустые списки + FileLog. */
+    /** Никогда не бросает: битый JSON -> пустые массивы + FileLog. */
     static Parsed parse(String filtersJson) {
-        List<HookFilter> before = new ArrayList<>();
-        List<HookFilter> after = new ArrayList<>();
-        if (filtersJson != null && !filtersJson.isEmpty()) {
-            try {
-                JSONObject root = new JSONObject(filtersJson);
-                parsePhase(root.optJSONArray("before"), before);
-                parsePhase(root.optJSONArray("after"), after);
-            } catch (Throwable t) {
-                FileLog.e("HookFilter: invalid filtersJson: " + filtersJson, t);
-                before.clear();
-                after.clear();
-            }
+        if (filtersJson == null || filtersJson.isEmpty()) {
+            return EMPTY_PARSED;
         }
-        return new Parsed(before, after);
+        try {
+            JSONObject root = new JSONObject(filtersJson);
+            HookFilter[] before = parsePhase(root.optJSONArray("before"));
+            HookFilter[] after = parsePhase(root.optJSONArray("after"));
+            if (before.length == 0 && after.length == 0) {
+                return EMPTY_PARSED;
+            }
+            return new Parsed(before, after);
+        } catch (Throwable t) {
+            FileLog.e("HookFilter: invalid filtersJson: " + filtersJson, t);
+            return EMPTY_PARSED;
+        }
     }
 
-    private static void parsePhase(JSONArray array, List<HookFilter> out) {
-        if (array == null) {
-            return;
+    private static HookFilter[] parsePhase(JSONArray array) {
+        if (array == null || array.length() == 0) {
+            return EMPTY;
         }
+        List<HookFilter> out = new ArrayList<>(array.length());
         for (int i = 0; i < array.length(); i++) {
             JSONObject json = array.optJSONObject(i);
             if (json != null) {
                 out.add(parseOne(json));
             }
         }
+        return out.isEmpty() ? EMPTY : out.toArray(new HookFilter[0]);
     }
 
     private static HookFilter parseOne(JSONObject json) {
         HookFilter f = new HookFilter();
         f.type = json.optString("type", "");
+        f.typeCode = parseTypeCode(f.type);
         if (json.has("index")) {
             f.index = json.optInt("index");
+            f.hasIndex = true;
         }
         if (json.has("value")) {
             f.value = jsonToJava(json.opt("value"));
@@ -121,67 +173,104 @@ final class HookFilter {
                 f.objectVars = asMap;
             }
         }
-        if ("or".equals(f.type)) {
-            f.orFilters = new ArrayList<>();
-            JSONArray subs = json.optJSONArray("filters");
-            if (subs != null) {
-                for (int i = 0; i < subs.length(); i++) {
-                    JSONObject sub = subs.optJSONObject(i);
-                    if (sub != null) {
-                        f.orFilters.add(parseOne(sub));
-                    }
-                }
-            }
-        } else if ("condition".equals(f.type)) {
+        if (f.typeCode == TYPE_OR) {
+            f.orFilters = parsePhase(json.optJSONArray("filters"));
+        } else if (f.typeCode == TYPE_CONDITION) {
             if (f.expr == null || f.expr.isEmpty()) {
                 FileLog.e("HookFilter: condition without expr, disabled");
                 f.valid = false;
             } else {
                 try {
-                    compiled(f.expr); // компилируем сразу — синтаксические ошибки видны при регистрации
+                    f.compiledExpr = compiled(f.expr); // компилируем сразу и сохраняем в поле
                 } catch (Throwable t) {
                     FileLog.e("HookFilter: bad MVEL expression: " + f.expr, t);
                     f.valid = false;
                 }
             }
-        } else if (!isKnownType(f.type)) {
+        } else if (f.typeCode == TYPE_ARG_IS_INSTANCE_OF || f.typeCode == TYPE_RESULT_IS_INSTANCE_OF) {
+            f.resolvedClass = resolveClass(f.className);
+            f.classResolved = true;
+        } else if (f.typeCode == TYPE_UNKNOWN) {
             FileLog.e("HookFilter: unknown filter type '" + f.type + "', disabled");
             f.valid = false;
         }
         return f;
     }
 
-    private static boolean isKnownType(String type) {
+    private static int parseTypeCode(String type) {
+        if (type == null) {
+            return TYPE_UNKNOWN;
+        }
         switch (type) {
+            case "or":
+                return TYPE_OR;
+            case "condition":
+                return TYPE_CONDITION;
             case "argument_is_null":
+                return TYPE_ARG_IS_NULL;
             case "argument_not_null":
+                return TYPE_ARG_NOT_NULL;
             case "argument_is_true":
+                return TYPE_ARG_IS_TRUE;
             case "argument_is_false":
+                return TYPE_ARG_IS_FALSE;
             case "argument_equal":
+                return TYPE_ARG_EQUAL;
             case "argument_not_equal":
+                return TYPE_ARG_NOT_EQUAL;
             case "argument_is_instance_of":
+                return TYPE_ARG_IS_INSTANCE_OF;
             case "result_is_null":
+                return TYPE_RESULT_IS_NULL;
             case "result_not_null":
+                return TYPE_RESULT_NOT_NULL;
             case "result_is_true":
+                return TYPE_RESULT_IS_TRUE;
             case "result_is_false":
+                return TYPE_RESULT_IS_FALSE;
             case "result_equal":
+                return TYPE_RESULT_EQUAL;
             case "result_not_equal":
+                return TYPE_RESULT_NOT_EQUAL;
             case "result_is_instance_of":
-                return true;
+                return TYPE_RESULT_IS_INSTANCE_OF;
             default:
-                return false;
+                return TYPE_UNKNOWN;
         }
     }
 
     // ---------- вычисление (на каждый вызов захуканного метода) ----------
 
-    /** AND по списку; пустой список — проходит. Ошибка одного фильтра — fail closed. */
+    /** AND по массиву (zero-alloc); пустой массив — проходит. Ошибка одного фильтра — fail closed. */
+    static boolean evaluateAll(HookFilter[] filters, XC_MethodHook.MethodHookParam param,
+                               boolean afterPhase) {
+        if (filters == null || filters.length == 0) {
+            return true;
+        }
+        for (int i = 0; i < filters.length; i++) {
+            HookFilter filter = filters[i];
+            boolean pass;
+            try {
+                pass = filter.evaluate(param, afterPhase);
+            } catch (Throwable t) {
+                FileLog.e("HookFilter: evaluation failed, type=" + filter.type, t);
+                pass = false;
+            }
+            if (!pass) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** AND по списку (zero-alloc indexed loop); пустой список — проходит. */
     static boolean evaluateAll(List<HookFilter> filters, XC_MethodHook.MethodHookParam param,
                                boolean afterPhase) {
         if (filters == null || filters.isEmpty()) {
             return true;
         }
-        for (HookFilter filter : filters) {
+        for (int i = 0, n = filters.size(); i < n; i++) {
+            HookFilter filter = filters.get(i);
             boolean pass;
             try {
                 pass = filter.evaluate(param, afterPhase);
@@ -200,51 +289,53 @@ final class HookFilter {
         if (!valid) {
             return false;
         }
-        switch (type) {
-            case "or":
-                if (orFilters != null) {
-                    for (HookFilter sub : orFilters) {
-                        if (sub.evaluate(param, afterPhase)) {
+        switch (typeCode) {
+            case TYPE_OR: {
+                HookFilter[] subs = orFilters;
+                if (subs != null) {
+                    for (int i = 0; i < subs.length; i++) {
+                        if (subs[i].evaluate(param, afterPhase)) {
                             return true;
                         }
                     }
                 }
                 return false;
-            case "condition":
+            }
+            case TYPE_CONDITION:
                 return evalCondition(param, afterPhase);
-            case "argument_is_null":
+            case TYPE_ARG_IS_NULL:
                 return arg(param) == null;
-            case "argument_not_null": {
+            case TYPE_ARG_NOT_NULL: {
                 Object a = arg(param);
                 return a != MISSING && a != null;
             }
-            case "argument_is_true": {
+            case TYPE_ARG_IS_TRUE: {
                 Object a = arg(param);
                 return a instanceof Boolean && (Boolean) a;
             }
-            case "argument_is_false": {
+            case TYPE_ARG_IS_FALSE: {
                 Object a = arg(param);
                 return a instanceof Boolean && !(Boolean) a;
             }
-            case "argument_equal": {
+            case TYPE_ARG_EQUAL: {
                 Object a = arg(param);
                 return a != MISSING && valuesEqual(a, value);
             }
-            case "argument_not_equal": {
+            case TYPE_ARG_NOT_EQUAL: {
                 Object a = arg(param);
                 return a != MISSING && !valuesEqual(a, value);
             }
-            case "argument_is_instance_of": {
+            case TYPE_ARG_IS_INSTANCE_OF: {
                 Object a = arg(param);
                 return a != MISSING && a != null && isInstanceOf(a);
             }
-            case "result_is_null":
-            case "result_not_null":
-            case "result_is_true":
-            case "result_is_false":
-            case "result_equal":
-            case "result_not_equal":
-            case "result_is_instance_of":
+            case TYPE_RESULT_IS_NULL:
+            case TYPE_RESULT_NOT_NULL:
+            case TYPE_RESULT_IS_TRUE:
+            case TYPE_RESULT_IS_FALSE:
+            case TYPE_RESULT_EQUAL:
+            case TYPE_RESULT_NOT_EQUAL:
+            case TYPE_RESULT_IS_INSTANCE_OF:
                 // result_* — только after-фаза (как в exteraGram)
                 return afterPhase && evalResult(param);
             default:
@@ -254,20 +345,20 @@ final class HookFilter {
 
     private boolean evalResult(XC_MethodHook.MethodHookParam param) {
         Object result = param.getResult();
-        switch (type) {
-            case "result_is_null":
+        switch (typeCode) {
+            case TYPE_RESULT_IS_NULL:
                 return result == null;
-            case "result_not_null":
+            case TYPE_RESULT_NOT_NULL:
                 return result != null;
-            case "result_is_true":
+            case TYPE_RESULT_IS_TRUE:
                 return result instanceof Boolean && (Boolean) result;
-            case "result_is_false":
+            case TYPE_RESULT_IS_FALSE:
                 return result instanceof Boolean && !(Boolean) result;
-            case "result_equal":
+            case TYPE_RESULT_EQUAL:
                 return valuesEqual(result, value);
-            case "result_not_equal":
+            case TYPE_RESULT_NOT_EQUAL:
                 return !valuesEqual(result, value);
-            case "result_is_instance_of":
+            case TYPE_RESULT_IS_INSTANCE_OF:
                 return result != null && isInstanceOf(result);
             default:
                 return false;
@@ -277,13 +368,16 @@ final class HookFilter {
     private static final ThreadLocal<HashMap<String, Object>> CONDITION_VARS = new ThreadLocal<>();
 
     private boolean evalCondition(XC_MethodHook.MethodHookParam param, boolean afterPhase) {
+        Serializable expression = compiledExpr;
+        if (expression == null) {
+            return false;
+        }
         HashMap<String, Object> vars = CONDITION_VARS.get();
-        boolean pooled = vars != null;
-        if (pooled) {
+        if (vars != null) {
             CONDITION_VARS.set(null);
             vars.clear();
         } else {
-            vars = new HashMap<>();
+            vars = new HashMap<>(8);
         }
         try {
             if (objectVars != null) {
@@ -297,7 +391,7 @@ final class HookFilter {
             vars.put("args", param.args);
             vars.put("result", afterPhase ? param.getResult() : null);
             // thisObject — ещё и MVEL-контекст: поля объекта доступны по имени (как в exteraGram).
-            return truthy(MVEL.executeExpression(compiled(expr), param.thisObject, vars));
+            return truthy(MVEL.executeExpression(expression, param.thisObject, vars));
         } finally {
             vars.clear();
             CONDITION_VARS.set(vars);
@@ -305,7 +399,7 @@ final class HookFilter {
     }
 
     private Object arg(XC_MethodHook.MethodHookParam param) {
-        if (index == null) {
+        if (!hasIndex) {
             return MISSING;
         }
         Object[] args = param.args;
@@ -316,7 +410,12 @@ final class HookFilter {
     }
 
     private boolean isInstanceOf(Object obj) {
-        Class<?> cls = resolveClass(className);
+        Class<?> cls = resolvedClass;
+        if (!classResolved) {
+            cls = resolveClass(className);
+            resolvedClass = cls;
+            classResolved = true;
+        }
         return cls != null && cls.isInstance(obj);
     }
 

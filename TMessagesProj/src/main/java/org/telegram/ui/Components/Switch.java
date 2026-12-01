@@ -36,9 +36,13 @@ import android.view.accessibility.AccessibilityNodeInfo;
 
 import androidx.annotation.Keep;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.ColorUtils;
 import androidx.dynamicanimation.animation.FloatPropertyCompat;
 import androidx.dynamicanimation.animation.SpringAnimation;
 import androidx.dynamicanimation.animation.SpringForce;
+
+import com.google.android.material.color.utilities.DynamicScheme;
+import com.google.android.material.color.utilities.Hct;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
@@ -66,8 +70,6 @@ public class Switch extends View implements Theme.Colorable {
     public static final int SWITCH_STYLE_EXPRESSIVE = 3;
     public static final int SWITCH_STYLE_M3 = SWITCH_STYLE_EXPRESSIVE;
     private final BoolAnimator animatorPressed = new BoolAnimator(this, new CubicBezierInterpolator(0.2, 0, 0, 1), 100L);
-    private final float[] iconLines = new float[8];
-    private Paint outlinePaint;
     private int separateTrackColorKey = -1;
     private int lastCheckColor = Integer.MIN_VALUE;
     private final Paint googleBorderPaint;
@@ -518,8 +520,8 @@ public class Switch extends View implements Theme.Colorable {
         int heightSize = MeasureSpec.getSize(heightMeasureSpec);
 
         float sizeScale = app.exteraless.appearance.AppearanceConfig.switchSize() / 100f;
-        int defaultWidth = AndroidUtilities.dp(sizeScale > 1f ? 56f * sizeScale : 56f);
-        int defaultHeight = AndroidUtilities.dp(sizeScale > 1f ? 34f * sizeScale : 34f);
+        int defaultWidth = AndroidUtilities.dp(Math.max(40f, 56f * sizeScale));
+        int defaultHeight = AndroidUtilities.dp(Math.max(24f, 34f * sizeScale));
 
         int measuredWidth;
         int measuredHeight;
@@ -702,7 +704,7 @@ public class Switch extends View implements Theme.Colorable {
         }
         float sizeScale = app.exteraless.appearance.AppearanceConfig.switchSize() / 100f;
         int scaleSave = -1;
-        if (Math.abs(sizeScale - 1f) > 0.001f) {
+        if ((!isExteraSwitchStyle() || solegramLiquid()) && Math.abs(sizeScale - 1f) > 0.001f) {
             scaleSave = canvas.save();
             canvas.scale(sizeScale, sizeScale, getMeasuredWidth() / 2f, getMeasuredHeight() / 2f);
         }
@@ -925,10 +927,6 @@ public class Switch extends View implements Theme.Colorable {
             drawExteraSwitch(canvas, switchStyle);
             return;
         }
-        if (switchStyle == SWITCH_STYLE_M3) {
-            drawMaterial3Switch(canvas);
-            return;
-        }
         int width = dp(36);
         int x = (getMeasuredWidth() - width) / 2;
         float y = (getMeasuredHeight() - dpf2(14)) / 2;
@@ -942,33 +940,14 @@ public class Switch extends View implements Theme.Colorable {
 
         int trackCheckedFillKey = trackCheckedColorKey;
         int thumbCheckedKey = thumbCheckedColorKey;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && MonetHelper.useMonetMd3Colors()) {
-            trackCheckedFillKey = Theme.key_dialogRoundCheckBox;
-            thumbCheckedKey = Theme.getActiveTheme().isMonetNight()
-                    ? Theme.key_statisticChartRipple // a1_800
-                    : Theme.key_chat_outInstant; // a1_10
-        }
 
-        boolean isMd3 = switchStyle == SWITCH_STYLE_MD3;
         boolean isModern = switchStyle == SWITCH_STYLE_MODERN;
         float iconVisibilityFactor = animatorIconVisibility.getFloatValue();
         boolean hasVisibleIcon = iconDrawable != null && iconVisibilityFactor > 0;
-        boolean isMd3PermissionStyle = isMd3 && trackColorKey == Theme.key_fill_RedNormal && (drawIconType == 1 || hasVisibleIcon);
         boolean isModernPermissionStyle = isModern && trackColorKey == Theme.key_fill_RedNormal && drawIconType == 1;
         boolean shouldDrawModernOffIcon = isModern && (hasVisibleIcon || isModernPermissionStyle);
 
         int trackColor = processColor(Theme.getColor(trackColorKey, resourcesProvider));
-        int md3PermissionTrackColor = trackColor;
-        if (isMd3PermissionStyle && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && MonetHelper.useMonetMd3Colors()) {
-            md3PermissionTrackColor = processColor(MonetHelper.harmonizeColor(md3PermissionTrackColor));
-        }
-        int md3OffTrackFillColor = 0;
-        if (isMd3) {
-            md3OffTrackFillColor = processColor(Theme.blendOver(
-                    Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider),
-                    Theme.multAlpha(Theme.getColor(trackColorKey, resourcesProvider), Theme.isCurrentThemeDay() ? 0.2f : 0.1f)
-            ));
-        }
 
         for (int a = 0; a < 2; a++) {
             if (a == 1 && overrideColorProgress == 0) {
@@ -984,15 +963,11 @@ public class Switch extends View implements Theme.Colorable {
             }
             float colorProgress = getLayerColorProgress(a);
 
-            int originalColor1;
-            color1 = originalColor1 = isMd3 && !isMd3PermissionStyle ? md3OffTrackFillColor : isMd3PermissionStyle ? md3PermissionTrackColor : trackColor;
+            int originalColor1 = trackColor;
+            color1 = separateTrackColorKey >= 0 ? processColor(Theme.getColor(separateTrackColorKey, resourcesProvider)) : Color.TRANSPARENT;
             color2 = processColor(Theme.getColor(trackCheckedFillKey, resourcesProvider));
 
-            if (!isMd3) {
-                color1 = separateTrackColorKey >= 0 ? processColor(Theme.getColor(separateTrackColorKey, resourcesProvider)) : Color.TRANSPARENT;
-            }
-
-            if (a == 0 && iconDrawable != null && !isMd3 && !shouldDrawModernOffIcon && lastIconColor != (isChecked ? color2 : color1)) {
+            if (a == 0 && iconDrawable != null && !shouldDrawModernOffIcon && lastIconColor != (isChecked ? color2 : color1)) {
                 iconDrawable.setColorFilter(new PorterDuffColorFilter(lastIconColor = (isChecked ? color2 : color1), PorterDuff.Mode.MULTIPLY));
             }
 
@@ -1003,9 +978,7 @@ public class Switch extends View implements Theme.Colorable {
             rectF.set(x, y - dpf2(3), x + width, y + dpf2(17));
             canvasToDraw.drawRoundRect(rectF, dpf2(15), dpf2(15), paint);
 
-            color1 = isMd3 ? (isMd3PermissionStyle ? md3PermissionTrackColor : processColor(Theme.getColor(trackColorKey, resourcesProvider))) : originalColor1;
-            googleBorderPaint.setColor(lerpColor(color1, color2, colorProgress));
-
+            googleBorderPaint.setColor(lerpColor(originalColor1, color2, colorProgress));
             canvasToDraw.drawRoundRect(rectF, dpf2(15), dpf2(15), googleBorderPaint);
 
             if (a == 0 && rippleDrawable != null) {
@@ -1030,60 +1003,29 @@ public class Switch extends View implements Theme.Colorable {
             }
             float colorProgress = getLayerColorProgress(a);
 
-            int thumbUncheckedKey = isMd3 ? (isMd3PermissionStyle ? thumbCheckedKey : trackColorKey) : trackColorKey;
-            color1 = Theme.getColor(thumbUncheckedKey, resourcesProvider);
+            color1 = Theme.getColor(trackColorKey, resourcesProvider);
             color2 = processColor(Theme.getColor(thumbCheckedKey, resourcesProvider));
             paint.setColor(lerpColor(color1, color2, colorProgress));
 
-            canvasToDraw.drawCircle(thumbTx, ty, dp(isMd3 ? 8 : shouldDrawModernOffIcon ? 7 + progress : 6 + 2 * progress), paint);
+            canvasToDraw.drawCircle(thumbTx, ty, dp(shouldDrawModernOffIcon ? 7 + progress : 6 + 2 * progress), paint);
 
-            if (isMd3 || shouldDrawModernOffIcon) {
-                if (isMd3) {
-                    int iconColor = isMd3PermissionStyle ? md3PermissionTrackColor : md3OffTrackFillColor;
-                    if (hasVisibleIcon) {
-                        if (lastIconColor != iconColor) {
-                            iconDrawable.setColorFilter(new PorterDuffColorFilter(lastIconColor = iconColor, PorterDuff.Mode.MULTIPLY));
-                        }
-                        final boolean needScale = iconVisibilityFactor < 1;
-                        if (needScale) {
-                            canvasToDraw.save();
-                            canvasToDraw.scale(iconVisibilityFactor, iconVisibilityFactor, thumbTx, ty);
-                        }
-                        drawCenteredDrawable(canvasToDraw, iconDrawable, thumbTx, ty, 0.8f, (int) (255 * (1.0f - progress)));
-                        if (needScale) {
-                            canvasToDraw.restore();
-                        }
-                    } else if (!isMd3) {
-                        drawCross(canvasToDraw, thumbTx, ty, iconColor, 1.0f - progress, 3);
+            if (shouldDrawModernOffIcon) {
+                int iconColor = Theme.getColor(thumbColorKey, resourcesProvider);
+                if (hasVisibleIcon) {
+                    if (lastIconColor != iconColor) {
+                        iconDrawable.setColorFilter(new PorterDuffColorFilter(lastIconColor = iconColor, PorterDuff.Mode.MULTIPLY));
                     }
-                    int checkColor = Theme.getColor(trackCheckedFillKey, resourcesProvider);
-                    if (lastCheckColor != checkColor) {
-                        checkDrawable.setColorFilter(new PorterDuffColorFilter(checkColor, PorterDuff.Mode.MULTIPLY));
-                        lastCheckColor = checkColor;
+                    final boolean needScale = iconVisibilityFactor < 1;
+                    if (needScale) {
+                        canvasToDraw.save();
+                        canvasToDraw.scale(iconVisibilityFactor, iconVisibilityFactor, thumbTx, ty);
                     }
-                    int iconWidth = checkDrawable.getIntrinsicWidth() / 2;
-                    int iconHeight = checkDrawable.getIntrinsicHeight() / 2;
-                    checkDrawable.setBounds(thumbTx - iconWidth / 2, ty - iconHeight / 2, thumbTx + iconWidth / 2, ty + iconHeight / 2);
-                    checkDrawable.setAlpha((int) (255 * progress));
-                    checkDrawable.draw(canvasToDraw);
+                    drawCenteredDrawable(canvasToDraw, iconDrawable, thumbTx, ty, 0.7f, (int) (255 * (1.0f - progress)));
+                    if (needScale) {
+                        canvasToDraw.restore();
+                    }
                 } else {
-                    int iconColor = Theme.getColor(thumbColorKey, resourcesProvider);
-                    if (hasVisibleIcon) {
-                        if (lastIconColor != iconColor) {
-                            iconDrawable.setColorFilter(new PorterDuffColorFilter(lastIconColor = iconColor, PorterDuff.Mode.MULTIPLY));
-                        }
-                        final boolean needScale = iconVisibilityFactor < 1;
-                        if (needScale) {
-                            canvasToDraw.save();
-                            canvasToDraw.scale(iconVisibilityFactor, iconVisibilityFactor, thumbTx, ty);
-                        }
-                        drawCenteredDrawable(canvasToDraw, iconDrawable, thumbTx, ty, 0.7f, (int) (255 * (1.0f - progress)));
-                        if (needScale) {
-                            canvasToDraw.restore();
-                        }
-                    } else {
-                        drawCross(canvasToDraw, thumbTx, ty, iconColor, 1.0f - progress, 2.5f);
-                    }
+                    drawCross(canvasToDraw, thumbTx, ty, iconColor, 1.0f - progress, 2.5f);
                 }
             }
             if (a == 1) {
@@ -1126,8 +1068,8 @@ public class Switch extends View implements Theme.Colorable {
         final float baseTrackW = dpf2(52f);
         final float baseTrackH = dpf2(32f);
 
-        // Render at standard 1:1 MD3 scale (52x32dp)
-        final float scale = 1f;
+        // Honor AppearanceConfig.switchSize() directly (70%..130%) without double canvas scaling.
+        final float scale = app.exteraless.appearance.AppearanceConfig.switchSize() / 100f;
 
         final float trackW = baseTrackW * scale;
         final float trackH = baseTrackH * scale;
@@ -1149,35 +1091,61 @@ public class Switch extends View implements Theme.Colorable {
         int surfaceBg = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
 
         int activeTrackColor = accentColor;
-        int activeThumbColor = surfaceBg;
-        int checkColor = accentColor;
-
-        if (app.exteraless.appearance.AppearanceConfig.switchExpressiveColors()) {
-            float[] hsl = new float[3];
-            androidx.core.graphics.ColorUtils.colorToHSL(accentColor, hsl);
-            if (isDark) {
-                // Dark theme: soft luminous pastel container for track, deep rich accent for thumb
-                float[] trackHsl = new float[]{hsl[0], Math.min(1f, hsl[1] * 0.95f), 0.84f};
-                activeTrackColor = androidx.core.graphics.ColorUtils.HSLToColor(trackHsl);
-
-                float[] thumbHsl = new float[]{hsl[0], Math.min(1f, hsl[1] * 1.0f), 0.20f};
-                activeThumbColor = androidx.core.graphics.ColorUtils.HSLToColor(thumbHsl);
-                checkColor = activeTrackColor;
-            } else {
-                // Light theme: soft pastel tonal container for track, saturated primary for thumb
-                float[] trackHsl = new float[]{hsl[0], Math.min(1f, hsl[1] * 0.65f), 0.88f};
-                activeTrackColor = androidx.core.graphics.ColorUtils.HSLToColor(trackHsl);
-
-                float[] thumbHsl = new float[]{hsl[0], Math.min(1f, hsl[1] * 1.0f), 0.35f};
-                activeThumbColor = androidx.core.graphics.ColorUtils.HSLToColor(thumbHsl);
-                checkColor = 0xFFFFFFFF;
-            }
-        }
-
+        int activeThumbColor = ColorUtils.calculateContrast(surfaceBg | 0xFF000000, accentColor | 0xFF000000) >= 3.0
+                ? surfaceBg
+                : app.exteraless.appearance.AppearanceConfig.contrastOnAccent(accentColor);
+        int checkColor = ColorUtils.calculateContrast(accentColor | 0xFF000000, activeThumbColor | 0xFF000000) >= 4.5
+                ? accentColor
+                : app.exteraless.appearance.AppearanceConfig.contrastOnAccent(activeThumbColor);
         int trackOffFill = processColor(Theme.blendOver(
                 surfaceBg,
-                Theme.multAlpha(outlineColor, Theme.isCurrentThemeDay() ? 0.08f : 0.20f)
+                Theme.multAlpha(outlineColor, isDark ? 0.20f : 0.08f)
         ));
+
+        if (app.exteraless.appearance.AppearanceConfig.switchExpressiveColors()) {
+            boolean resolvedFromMonet = false;
+            if (resourcesProvider == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && MonetHelper.useMonetMd3Colors()) {
+                String suffix = isDark ? "_dark" : "_light";
+                Integer mPrimary = MonetHelper.getColorOrNull("primary" + suffix);
+                Integer mOnPrimary = MonetHelper.getColorOrNull("on_primary" + suffix);
+                Integer mOnPrimaryContainer = MonetHelper.getColorOrNull("on_primary_container" + suffix);
+                Integer mSurfaceHighest = MonetHelper.getColorOrNull("surface_container_highest" + suffix);
+                Integer mOutline = MonetHelper.getColorOrNull("outline" + suffix);
+                if (mPrimary != null && mOnPrimary != null) {
+                    activeTrackColor = processColor(mPrimary | 0xFF000000);
+                    activeThumbColor = processColor(mOnPrimary | 0xFF000000);
+                    checkColor = isDark
+                            ? activeTrackColor
+                            : processColor((mOnPrimaryContainer != null ? mOnPrimaryContainer : mPrimary) | 0xFF000000);
+                    if (mSurfaceHighest != null) {
+                        trackOffFill = processColor(mSurfaceHighest | 0xFF000000);
+                    }
+                    if (mOutline != null) {
+                        outlineColor = processColor(mOutline | 0xFF000000);
+                    }
+                    resolvedFromMonet = true;
+                }
+            }
+            if (!resolvedFromMonet) {
+                // Real M3 Switch tokens via HCT DynamicScheme: primary ON track, onPrimary ON thumb,
+                // onPrimaryContainer/primary checkmark (>= 7:1 across amber, green, and all hues).
+                DynamicScheme scheme = app.exteraless.appearance.AppearanceConfig.createDynamicScheme(
+                        app.exteraless.appearance.AppearanceConfig.monetPaletteStyle(),
+                        Hct.fromInt(accentColor | 0xFF000000),
+                        isDark,
+                        0.0
+                );
+                activeTrackColor = processColor(scheme.getPrimary() | 0xFF000000);
+                activeThumbColor = processColor(scheme.getOnPrimary() | 0xFF000000);
+                checkColor = processColor((isDark ? scheme.getPrimary() : scheme.getOnPrimaryContainer()) | 0xFF000000);
+                boolean isAmoled = isDark && app.exteraless.appearance.AppearanceConfig.isCurrentThemeAmoled();
+                trackOffFill = processColor((isAmoled ? scheme.neutralPalette.tone(16) : scheme.getSurfaceContainerHighest()) | 0xFF000000);
+                outlineColor = processColor(scheme.getOutline() | 0xFF000000);
+            }
+            if (ColorUtils.calculateContrast(checkColor | 0xFF000000, activeThumbColor | 0xFF000000) < 4.5) {
+                checkColor = app.exteraless.appearance.AppearanceConfig.contrastOnAccent(activeThumbColor);
+            }
+        }
 
         // Track fill
         int currentTrackColor = lerpColor(trackOffFill, activeTrackColor, pp);
@@ -1201,9 +1169,10 @@ public class Switch extends View implements Theme.Colorable {
         // Thumb metrics:
         // OFF: 16dp diameter (8dp radius) centered inside 32dp track height (margin 8dp)
         // ON: 24dp diameter (12dp radius) - full height thumb leaving 4dp margin (expands when active)
+        final float pressedGrow = dpf2(1.5f) * scale * animatorPressed.getFloatValue();
         final float thumbOffR = dpf2(8f) * scale;
         final float thumbOnR = dpf2(12f) * scale;
-        final float thumbR = thumbOffR + (thumbOnR - thumbOffR) * pp;
+        final float thumbR = thumbOffR + (thumbOnR - thumbOffR) * pp + pressedGrow;
 
         final float marginOff = dpf2(8f) * scale;
         final float marginOn = dpf2(4f) * scale;
@@ -1279,124 +1248,6 @@ public class Switch extends View implements Theme.Colorable {
         paint2.setStrokeJoin(oldJoin);
         paint2.setStrokeWidth(oldStrokeWidth);
         paint2.setAlpha(oldAlpha);
-    }
-
-    private void drawMaterial3Switch(Canvas canvas) {
-        final int width = getMeasuredWidth();
-        final int height = getMeasuredHeight();
-        final int pad = getOverlayPadding();
-        final int stateLayer = app.exteraless.appearance.Material3SwitchHelper.stateLayerRadius();
-        final int alphaSave = overrideAlpha < 1f
-                ? canvas.saveLayerAlpha(-stateLayer, -stateLayer, width + stateLayer, height + stateLayer, (int) (255 * Utilities.clamp01(overrideAlpha)))
-                : -1;
-        if (outlinePaint == null) {
-            outlinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            outlinePaint.setStyle(Paint.Style.STROKE);
-        }
-        final float cx = app.exteraless.appearance.Material3SwitchHelper.thumbCenterX(width, progress);
-        final float cy = height / 2f;
-        final int trackOff = processColor(app.exteraless.appearance.Material3SwitchHelper.unselectedTrackColor(trackColorKey, resourcesProvider));
-        final int trackOn = processColor(Theme.getColor(trackCheckedColorKey, resourcesProvider));
-        final int thumbOff = processColor(app.exteraless.appearance.Material3SwitchHelper.unselectedThumbColor(trackColorKey, resourcesProvider));
-        final int thumbOn = processColor(app.exteraless.appearance.Material3SwitchHelper.selectedThumbColor(thumbCheckedColorKey, resourcesProvider));
-
-        for (int a = 0; a < 2; a++) {
-            if (a == 1 && overrideColorProgress == 0) {
-                continue;
-            }
-            final Canvas target = a == 0 ? canvas : overlayCanvas[0];
-            final int offset = a == 0 ? 0 : pad;
-            if (a == 1) {
-                overlayBitmap[0].eraseColor(0);
-                paint.setColor(0xff000000);
-                overlayMaskCanvas.drawRect(pad, pad, overlayMaskBitmap.getWidth() - pad, overlayMaskBitmap.getHeight() - pad, paint);
-                overlayMaskCanvas.drawCircle(overlayCx - getX() + pad, overlayCy - getY() + pad, overlayRad, overlayEraserPaint);
-            }
-            final float colorProgress = Utilities.clamp01(getLayerColorProgress(a));
-            if (a == 0 && iconDrawable != null && lastIconColor != (isChecked ? trackOn : trackOff)) {
-                iconDrawable.setColorFilter(new PorterDuffColorFilter(lastIconColor = (isChecked ? trackOn : trackOff), PorterDuff.Mode.MULTIPLY));
-            }
-            final int trackColor = lerpColor(trackOff, trackOn, colorProgress);
-            paint.setColor(trackColor);
-            paint2.setColor(trackColor);
-            app.exteraless.appearance.Material3SwitchHelper.setTrackBounds(rectF, width, height);
-            rectF.offset(offset, offset);
-            final float trackRadius = rectF.height() / 2f;
-            target.drawRoundRect(rectF, trackRadius, trackRadius, paint);
-            final float outlineAlpha = 1f - colorProgress;
-            if (outlineAlpha > 0f) {
-                final float stroke = app.exteraless.appearance.Material3SwitchHelper.trackOutlineWidth();
-                outlinePaint.setColor(Theme.multAlpha(thumbOff, outlineAlpha));
-                outlinePaint.setStrokeWidth(stroke);
-                rectF.inset(stroke / 2f, stroke / 2f);
-                target.drawRoundRect(rectF, trackRadius - stroke / 2f, trackRadius - stroke / 2f, outlinePaint);
-            }
-            if (a == 0 && rippleDrawable != null) {
-                rippleDrawable.setBounds((int) cx - stateLayer, (int) cy - stateLayer, (int) cx + stateLayer, (int) cy + stateLayer);
-                rippleDrawable.draw(target);
-            } else if (a == 1) {
-                target.drawBitmap(overlayMaskBitmap, -pad, -pad, overlayMaskPaint);
-            }
-        }
-        if (overrideColorProgress != 0) {
-            canvas.drawBitmap(overlayBitmap[0], -pad, -pad, null);
-        }
-
-        for (int a = 0; a < 2; a++) {
-            if (a == 1 && overrideColorProgress == 0) {
-                continue;
-            }
-            final Canvas target = a == 0 ? canvas : overlayCanvas[1];
-            final int offset = a == 0 ? 0 : pad;
-            if (a == 1) {
-                overlayBitmap[1].eraseColor(0);
-            }
-            final float colorProgress = Utilities.clamp01(getLayerColorProgress(a));
-            paint.setColor(lerpColor(thumbOff, thumbOn, colorProgress));
-            final float iconFactor = drawIconType == 1 || drawIconType == 2 || iconAnimator != null
-                    ? 1f
-                    : (iconDrawable != null ? animatorIconVisibility.getFloatValue() : 0f);
-            app.exteraless.appearance.Material3SwitchHelper.setThumbBounds(rectF, cx + offset, cy + offset, progress, isChecked, iconFactor, animatorPressed.getFloatValue());
-            final float thumbRadius = rectF.height() / 2f;
-            target.drawRoundRect(rectF, thumbRadius, thumbRadius, paint);
-            if (a == 0) {
-                if (iconDrawable != null) {
-                    final float visibility = animatorIconVisibility.getFloatValue();
-                    if (visibility > 0f) {
-                        final int iconWidth = iconDrawable.getIntrinsicWidth();
-                        final int iconHeight = iconDrawable.getIntrinsicHeight();
-                        final float scale = visibility * app.exteraless.appearance.Material3SwitchHelper.thumbIconScale(iconWidth, iconHeight);
-                        canvas.save();
-                        canvas.translate(cx - iconWidth / 2f, cy - iconHeight / 2f);
-                        canvas.scale(scale, scale, iconWidth / 2f, iconHeight / 2f);
-                        iconDrawable.setBounds(0, 0, iconWidth, iconHeight);
-                        iconDrawable.draw(canvas);
-                        canvas.restore();
-                    }
-                } else if (drawIconType == 1) {
-                    paint2.setStrokeWidth(app.exteraless.appearance.Material3SwitchHelper.iconStrokeWidth());
-                    app.exteraless.appearance.Material3SwitchHelper.setCheckIconLines(iconLines, cx, cy, progress);
-                    target.drawLines(iconLines, paint2);
-                } else if (drawIconType == 2 || iconAnimator != null) {
-                    paint2.setAlpha((int) (255 * (1f - iconProgress)));
-                    paint2.setStrokeWidth(app.exteraless.appearance.Material3SwitchHelper.iconStrokeWidth());
-                    target.drawLine(cx, cy, cx, cy - app.exteraless.appearance.Material3SwitchHelper.clockHandLength(true), paint2);
-                    target.save();
-                    target.rotate(-90f * iconProgress, cx, cy);
-                    target.drawLine(cx, cy, cx + app.exteraless.appearance.Material3SwitchHelper.clockHandLength(false), cy, paint2);
-                    target.restore();
-                }
-            }
-            if (a == 1) {
-                target.drawBitmap(overlayMaskBitmap, -pad, -pad, overlayMaskPaint);
-            }
-        }
-        if (overrideColorProgress != 0) {
-            canvas.drawBitmap(overlayBitmap[1], -pad, -pad, null);
-        }
-        if (alphaSave != -1) {
-            canvas.restoreToCount(alphaSave);
-        }
     }
 
     private float getLayerColorProgress(int layer) {

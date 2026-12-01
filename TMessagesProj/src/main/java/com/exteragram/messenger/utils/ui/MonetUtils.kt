@@ -45,6 +45,9 @@ object MonetUtils {
     @Volatile
     private var lastSystemSignature = 0L
 
+    @Volatile
+    private var lastPaletteStyle = Int.MIN_VALUE
+
     init {
         CONST_COLORS["mBlack"] = 0xFF000000.toInt()
         CONST_COLORS["black"] = 0xFF000000.toInt()
@@ -81,6 +84,7 @@ object MonetUtils {
     fun invalidateCache() {
         harmonizeContextColor = 0
         lastSystemSignature = 0L
+        lastPaletteStyle = Int.MIN_VALUE
         RESOLVED_CACHE.clear()
     }
 
@@ -91,10 +95,12 @@ object MonetUtils {
             val a = ctx.getColor(android.R.color.system_accent1_500)
             val n = ctx.getColor(android.R.color.system_neutral1_500)
             val sig = (a.toLong() shl 32) or (n.toLong() and 0xFFFFFFFFL)
-            if (sig != lastSystemSignature) {
+            val paletteStyle = app.exteraless.appearance.AppearanceConfig.monetPaletteStyle()
+            if (sig != lastSystemSignature || paletteStyle != lastPaletteStyle) {
                 harmonizeContextColor = 0
                 RESOLVED_CACHE.clear()
                 lastSystemSignature = sig
+                lastPaletteStyle = paletteStyle
             }
         } catch (_: Throwable) {
         }
@@ -193,12 +199,31 @@ object MonetUtils {
     }
 
     private fun resolveRawColor(colorKey: String): Int? {
+        CONST_COLORS[colorKey]?.let { return it }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val paletteStyle = app.exteraless.appearance.AppearanceConfig.monetPaletteStyle()
+            if (paletteStyle != app.exteraless.appearance.AppearanceConfig.MONET_PALETTE_FOLLOW_THEME) {
+                val dynamicColor = tw.nekomimi.nekogram.helpers.MonetHelper.resolvePaletteColor(colorKey, paletteStyle)
+                if (dynamicColor != null) {
+                    return dynamicColor
+                }
+            }
+        }
         val resId = RES_MAP[colorKey]
         if (resId != null && resId != 0) {
             val ctx = ApplicationLoader.applicationContext
             if (ctx != null) {
                 return try {
-                    ctx.getColor(resId)
+                    val color = ctx.getColor(resId)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                        && tw.nekomimi.nekogram.helpers.MonetHelper.isStaticBaselineFrameworkRole(color)
+                    ) {
+                        val fallback = tw.nekomimi.nekogram.helpers.MonetHelper.resolveFallbackShade(colorKey)
+                        if (fallback != null) {
+                            return fallback
+                        }
+                    }
+                    color
                 } catch (_: Throwable) {
                     CONST_COLORS[colorKey]
                 }
@@ -220,14 +245,27 @@ object MonetUtils {
     @JvmStatic
     @ColorInt
     fun getSecondaryContainerColor(isDark: Boolean): Int {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val paletteStyle = app.exteraless.appearance.AppearanceConfig.monetPaletteStyle()
+            if (paletteStyle != app.exteraless.appearance.AppearanceConfig.MONET_PALETTE_FOLLOW_THEME) {
+                val c = tw.nekomimi.nekogram.helpers.MonetHelper.resolvePaletteColor(
+                    if (isDark) "secondary_container_dark" else "secondary_container_light",
+                    paletteStyle
+                )
+                if (c != null && c != 0) return c
+            }
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             val ctx = ApplicationLoader.applicationContext
             if (ctx != null) {
                 try {
-                    return ctx.getColor(
+                    val c = ctx.getColor(
                         if (isDark) android.R.color.system_secondary_container_dark
                         else android.R.color.system_secondary_container_light
                     )
+                    if (!tw.nekomimi.nekogram.helpers.MonetHelper.isStaticBaselineFrameworkRole(c)) {
+                        return c
+                    }
                 } catch (_: Throwable) {
                 }
             }
@@ -238,14 +276,27 @@ object MonetUtils {
     @JvmStatic
     @ColorInt
     fun getOnSecondaryContainerColor(isDark: Boolean): Int {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val paletteStyle = app.exteraless.appearance.AppearanceConfig.monetPaletteStyle()
+            if (paletteStyle != app.exteraless.appearance.AppearanceConfig.MONET_PALETTE_FOLLOW_THEME) {
+                val c = tw.nekomimi.nekogram.helpers.MonetHelper.resolvePaletteColor(
+                    if (isDark) "on_secondary_container_dark" else "on_secondary_container_light",
+                    paletteStyle
+                )
+                if (c != null && c != 0) return c
+            }
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             val ctx = ApplicationLoader.applicationContext
             if (ctx != null) {
                 try {
-                    return ctx.getColor(
+                    val c = ctx.getColor(
                         if (isDark) android.R.color.system_on_secondary_container_dark
                         else android.R.color.system_on_secondary_container_light
                     )
+                    if (!tw.nekomimi.nekogram.helpers.MonetHelper.isStaticBaselineFrameworkRole(c)) {
+                        return c
+                    }
                 } catch (_: Throwable) {
                 }
             }
@@ -272,13 +323,16 @@ object MonetUtils {
         ensureCacheFresh()
         var color = harmonizeContextColor
         if (color == 0) {
-            val ctx = ApplicationLoader.applicationContext ?: return 0
-            try {
-                color = ctx.getColor(android.R.color.system_accent1_600)
-                harmonizeContextColor = color
-            } catch (_: Throwable) {
-                return 0
+            color = getColor("a1_600")
+            if (color == 0) {
+                val ctx = ApplicationLoader.applicationContext ?: return 0
+                try {
+                    color = ctx.getColor(android.R.color.system_accent1_600)
+                } catch (_: Throwable) {
+                    return 0
+                }
             }
+            harmonizeContextColor = color
         }
         return color
     }

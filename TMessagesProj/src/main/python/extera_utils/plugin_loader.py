@@ -2379,15 +2379,20 @@ _LOG_LEVELS = {10: "D", 20: "I", 30: "W", 40: "E", 50: "F"}
 
 
 def _forward_log(level: str, text: str) -> None:
+    if not text or not text.strip():
+        return
     java = _permissions()
-    if java is None or not text:
+    if java is None:
+        return
+    log_stream = getattr(java, "logStream", None)
+    if log_stream is None:
         return
     try:
         owner = caller_plugin_id()
     except Exception:
         owner = None
     try:
-        java.logStream(owner, level, text)
+        log_stream(owner, level, text)
     except Exception:
         pass
 
@@ -3850,35 +3855,8 @@ def start_dev_server() -> None:
     return None
 
 
-def _extract_native_assets() -> None:
-    try:
-        from java.android import importer
-        from pkgutil import get_importer
-        prefix = importer.ASSET_PREFIX
-    except Exception:
-        return
-    for entry in list(sys.path):
-        if not isinstance(entry, str) or not entry.startswith(prefix + os.sep):
-            continue
-        try:
-            finder = get_importer(entry)
-        except Exception:
-            continue
-        if not isinstance(finder, importer.AssetFinder) or finder.prefix:
-            continue
-        for zip_file in finder.zip_files:
-            for info in zip_file.infolist():
-                name = info.filename
-                if info.is_dir() or not name.endswith(".so") or name.startswith("debugpy/"):
-                    continue
-                try:
-                    zip_file.extract_if_changed(info, finder.extract_root)
-                except Exception as e:
-                    print(f"[exteraless:plugin_loader] extract {name} failed: {e}",
-                          file=sys.stderr)
-
-
-_extract_native_assets()
+# Native wheel `.so` files (pillow, lxml, PyYAML) are extracted lazily by
+# Chaquopy's AssetFinder on first import rather than eagerly on engine start.
 
 # Песочницу ставим на импорте модуля: враппер builtins.__import__ должен
 # оказаться в цепочке ДО того, как elyx_runtime.namespace захватит себе

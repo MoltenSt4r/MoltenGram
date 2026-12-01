@@ -27,6 +27,7 @@ public class CircularProgressDrawable extends Drawable implements Drawable.Callb
 
     // Стиль 1 рисует LoadingIndicator из com.google.android.material, как у exteraGram;
     // дуга с дорожкой (стили 2 и 3) считается вручную в M3CircularProgress.
+    private int requestedStyle = M3CircularProgress.STYLE_LEGACY;
     private int currentStyle = M3CircularProgress.STYLE_LEGACY;
     private int trackColor;
     private int currentColor;
@@ -59,7 +60,11 @@ public class CircularProgressDrawable extends Drawable implements Drawable.Callb
 
     /** Context нужен стилю 1: LoadingIndicator читает атрибуты темы. */
     public void setStyle(int style, Context context) {
-        style = M3CircularProgress.degradeStyle(style);
+        requestedStyle = style;
+        applyEffectiveStyle(M3CircularProgress.degradeStyle(style), context);
+    }
+
+    private void applyEffectiveStyle(int style, Context context) {
         if (currentStyle == style
                 && (style != M3CircularProgress.STYLE_LOADING_INDICATOR || m3Drawable != null)) {
             return;
@@ -146,6 +151,10 @@ public class CircularProgressDrawable extends Drawable implements Drawable.Callb
 
     @Override
     public void draw(@NonNull Canvas canvas) {
+        final int effectiveStyle = M3CircularProgress.degradeStyle(requestedStyle);
+        if (effectiveStyle != currentStyle) {
+            applyEffectiveStyle(effectiveStyle, effectiveStyle == M3CircularProgress.STYLE_LOADING_INDICATOR ? AndroidUtilities.getActivity() : null);
+        }
         if (start < 0) {
             start = SystemClock.elapsedRealtime();
         }

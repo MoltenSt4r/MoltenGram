@@ -45,7 +45,8 @@ import de.robv.android.xposed.XposedBridge;
  */
 public final class PluginSinkGate {
 
-    private static volatile boolean installed;
+    private static volatile boolean baseInstalled;
+    private static volatile boolean sandboxInstalled;
 
     /**
      * Защита от рекурсии. Проверка внутри хука сама трогает классы и настройки,
@@ -124,14 +125,54 @@ public final class PluginSinkGate {
      * остаётся Python-гейт.
      */
     public static synchronized void install() {
-        if (installed) {
+        installBase();
+        installSandbox();
+    }
+
+    /**
+     * Ленивая установка: базовые хуки (Python-колбэки и алиасы классов) ставятся
+     * всегда, а тяжёлые bootclasspath/sandbox-хуки — только когда загружен хотя бы
+     * один не-TRUSTED плагин (ISOLATED/GATED) и выключен unsafe mode.
+     */
+    public static synchronized void installForPlugin(String pluginId) {
+        installBase();
+        if (sandboxInstalled || pluginId == null) {
+            return;
+        }
+        if (PluginsController.getInstance().isUnsafeMode()) {
+            return;
+        }
+        if (PluginTrustLevel.getLevel(pluginId) < PluginTrustLevel.TRUSTED) {
+            installSandbox();
+        }
+    }
+
+    private static void installBase() {
+        if (baseInstalled) {
             return;
         }
         if (!app.exteraless.plugins.xposed.XposedHooks.ensureReady()) {
             FileLog.w("PluginSinkGate: Aliuhook unavailable, Java-side gate is off");
             return;
         }
-        installed = true;
+        baseInstalled = true;
+        int ok = 0;
+        ok += hookClassResolution();
+        ok += hookPythonCallbacks();
+        FileLog.d("PluginSinkGate: " + ok + " base hooks installed");
+    }
+
+    private static void installSandbox() {
+        if (sandboxInstalled) {
+            return;
+        }
+        if (!baseInstalled) {
+            installBase();
+            if (!baseInstalled) {
+                return;
+            }
+        }
+        sandboxInstalled = true;
         int ok = 0;
         ok += hookDeny(Runtime.class, "exec", "run a shell command", "process");
         ok += hookDeny(ProcessBuilder.class, "start", "start a process", "process");
@@ -140,12 +181,10 @@ public final class PluginSinkGate {
         ok += hookNetwork(URL.class, "openConnection", "open a network connection");
         ok += hookNetwork(Socket.class, "connect", "connect to the network");
         ok += hookOverlayWindows();
-        ok += hookClassResolution();
         ok += hookMessengerSinks();
         ok += hookGrantStore();
-        ok += hookPythonCallbacks();
         ok += hookFileSinks();
-        FileLog.d("PluginSinkGate: " + ok + " hooks installed");
+        FileLog.d("PluginSinkGate: " + ok + " sandbox hooks installed");
     }
 
     // ---------- стоки ----------
@@ -154,6 +193,9 @@ public final class PluginSinkGate {
         return hookAll(owner, methodName, new XC_MethodHook() {
             @Override
             public void beforeHookedMethod(MethodHookParam param) {
+                if (!PluginRuntime.isInPlugin()) {
+                    return;
+                }
                 String pluginId = enterCheck();
                 if (pluginId == null) {
                     return;
@@ -172,6 +214,9 @@ public final class PluginSinkGate {
         return hookAll(owner, methodName, new XC_MethodHook() {
             @Override
             public void beforeHookedMethod(MethodHookParam param) {
+                if (!PluginRuntime.isInPlugin()) {
+                    return;
+                }
                 String pluginId = enterCheck();
                 if (pluginId == null) {
                     return;
@@ -208,6 +253,9 @@ public final class PluginSinkGate {
         XC_MethodHook hook = new XC_MethodHook() {
             @Override
             public void beforeHookedMethod(MethodHookParam param) {
+                if (!PluginRuntime.isInPlugin()) {
+                    return;
+                }
                 if (param.args == null || param.args.length == 0
                         || !(param.args[0] instanceof String)) {
                     return;
@@ -306,6 +354,9 @@ public final class PluginSinkGate {
         XC_MethodHook hook = new XC_MethodHook() {
             @Override
             public void beforeHookedMethod(MethodHookParam param) {
+                if (!PluginRuntime.isInPlugin()) {
+                    return;
+                }
                 String pluginId = enterCheck();
                 if (pluginId == null) {
                     return;
@@ -442,11 +493,18 @@ public final class PluginSinkGate {
         XC_MethodHook hook = new XC_MethodHook() {
             @Override
             public void beforeHookedMethod(MethodHookParam param) {
+                if (!PluginRuntime.isInPlugin()) {
+                    return;
+                }
                 if (param.args == null || param.args.length == 0) {
                     return;
                 }
                 String settingsOwner = foreignSettingsOwner(param.args[0]);
-                if (!PluginGrantStore.isStore(param.args[0]) && settingsOwner == null) {
+                boolean isGrantStore = PluginGrantStore.isStore(param.args[0]);
+                Object sessionTarget = (!isGrantStore && settingsOwner == null
+                        && "getSharedPreferences".equals(param.method.getName()))
+                        ? sessionPrefs(param) : null;
+                if (!isGrantStore && settingsOwner == null && sessionTarget == null) {
                     return;
                 }
                 String pluginId = enterCheck();
@@ -460,10 +518,24 @@ public final class PluginSinkGate {
                             deny(pluginId, owner.getName() + "." + param.method.getName(), "settings",
                                     settingsOwner, "settings of other plugins are not available", param);
                         }
-                    } else if (!PluginGrantStore.isOwnCall()) {
-                        deny(pluginId, owner.getName() + "." + param.method.getName(), "settings",
-                                String.valueOf(param.args[0]),
-                                "plugin permissions are not available to plugins", param);
+                    } else if (isGrantStore) {
+                        if (!PluginGrantStore.isOwnCall()) {
+                            deny(pluginId, owner.getName() + "." + param.method.getName(), "settings",
+                                    String.valueOf(param.args[0]),
+                                    "plugin permissions are not available to plugins", param);
+                        }
+                    } else if (sessionTarget != null && directFromPython()) {
+                        String path = sessionTarget instanceof java.io.File
+                                ? ((java.io.File) sessionTarget).getAbsolutePath() : String.valueOf(sessionTarget);
+                        String permission = PythonPluginsEngine.getInstance().pathPermission(pluginId, path);
+                        if (permission != null) {
+                            if (PluginPermissions.check(pluginId, permission)) {
+                                PluginAuditJournal.record(pluginId, "ContextImpl.getSharedPreferences", "files", path, true);
+                            } else {
+                                deny(pluginId, "ContextImpl.getSharedPreferences", "files", path,
+                                        "read app settings outside its folder needs the '" + permission + "' permission", param);
+                            }
+                        }
                     }
                 } finally {
                     leaveCheck();
@@ -506,6 +578,9 @@ public final class PluginSinkGate {
                     XposedBridge.hookMethod(constructor, new XC_MethodHook() {
                         @Override
                         public void beforeHookedMethod(MethodHookParam param) {
+                            if (!PluginRuntime.isInPlugin()) {
+                                return;
+                            }
                             String pluginId = enterCheck();
                             if (pluginId == null) {
                                 return;
@@ -568,6 +643,9 @@ public final class PluginSinkGate {
         return hookMembers(targets, new XC_MethodHook() {
             @Override
             public void beforeHookedMethod(MethodHookParam param) {
+                if (!PluginRuntime.isInPlugin()) {
+                    return;
+                }
                 String pluginId = enterCheck();
                 if (pluginId == null) {
                     return;
@@ -607,6 +685,9 @@ public final class PluginSinkGate {
         XC_MethodHook hook = new XC_MethodHook() {
             @Override
             public void beforeHookedMethod(MethodHookParam param) {
+                if (!PluginRuntime.isInPlugin()) {
+                    return;
+                }
                 String pluginId = enterCheck();
                 if (pluginId == null) {
                     return;
@@ -642,6 +723,9 @@ public final class PluginSinkGate {
         return hookAll(owner, "addView", new XC_MethodHook() {
             @Override
             public void beforeHookedMethod(MethodHookParam param) {
+                if (!PluginRuntime.isInPlugin()) {
+                    return;
+                }
                 if (!isSystemWindow(param)) {
                     return;
                 }
@@ -698,6 +782,9 @@ public final class PluginSinkGate {
             count += hookAll(downloads, "enqueue", new XC_MethodHook() {
                 @Override
                 public void beforeHookedMethod(MethodHookParam param) {
+                    if (!PluginRuntime.isInPlugin()) {
+                        return;
+                    }
                     String pluginId = enterCheck();
                     if (pluginId == null) {
                         return;
@@ -731,6 +818,9 @@ public final class PluginSinkGate {
         return hookAll(owner, methodName, new XC_MethodHook() {
             @Override
             public void beforeHookedMethod(MethodHookParam param) {
+                if (!PluginRuntime.isInPlugin()) {
+                    return;
+                }
                 String pluginId = enterCheck();
                 if (pluginId == null) {
                     return;
@@ -859,6 +949,9 @@ public final class PluginSinkGate {
         return hookAll(owner, methodName, new XC_MethodHook() {
             @Override
             public void beforeHookedMethod(MethodHookParam param) {
+                if (!PluginRuntime.isInPlugin()) {
+                    return;
+                }
                 String pluginId = enterCheck();
                 if (pluginId == null) {
                     return;
@@ -967,7 +1060,6 @@ public final class PluginSinkGate {
             count += hookPathSink(context, "deleteFile", "delete a file", p -> contextFile(p));
             count += hookPathSink(context, "openFileInput", "open a file", p -> contextFile(p));
             count += hookPathSink(context, "openFileOutput", "open a file", p -> contextFile(p));
-            count += hookPathSink(context, "getSharedPreferences", "read app settings", p -> sessionPrefs(p));
         }
         return count;
     }
@@ -1012,6 +1104,9 @@ public final class PluginSinkGate {
         return new XC_MethodHook() {
             @Override
             public void beforeHookedMethod(MethodHookParam param) {
+                if (!PluginRuntime.isInPlugin()) {
+                    return;
+                }
                 String pluginId = enterCheck();
                 if (pluginId == null) {
                     return;
@@ -1156,7 +1251,7 @@ public final class PluginSinkGate {
     }
 
     public static boolean allowDatabaseAccess() {
-        if (!installed || (PluginRuntime.current() == null && !PluginRuntime.isPythonActive() && !calledFromNative())) {
+        if (!PluginRuntime.isInPlugin()) {
             return true;
         }
         String pluginId = enterCheck();
@@ -1182,7 +1277,7 @@ public final class PluginSinkGate {
     }
 
     public static String callingPlugin() {
-        if (PluginRuntime.current() == null && !PluginRuntime.isPythonActive() && !calledFromNative()) {
+        if (!PluginRuntime.isInPlugin()) {
             return null;
         }
         String pluginId = enterCheck();
@@ -1220,18 +1315,14 @@ public final class PluginSinkGate {
 
     /** id плагина, если проверять надо; null — приложение или мы уже внутри проверки. */
     private static String enterCheck() {
-        return enterCheck(true);
-    }
-
-    private static String enterCheck(boolean probeNative) {
+        if (!PluginRuntime.isInPlugin()) {
+            return null;
+        }
         if (Boolean.TRUE.equals(INSIDE.get())) {
             return null;
         }
         String pluginId = PluginRuntime.current();
         if (pluginId == null) {
-            if (!PluginRuntime.isPythonActive() && !(probeNative && calledFromNative())) {
-                return null;
-            }
             INSIDE.set(Boolean.TRUE);
             try {
                 pluginId = PythonPluginsEngine.getInstance().pluginFromPythonStack();
@@ -1250,24 +1341,6 @@ public final class PluginSinkGate {
 
     private static void leaveCheck() {
         INSIDE.remove();
-    }
-
-    private static boolean calledFromNative() {
-        Thread thread = Thread.currentThread();
-        if (thread.getClass() != Thread.class) {
-            return false;
-        }
-        android.os.Looper main = android.os.Looper.getMainLooper();
-        if (main != null && main.getThread() == thread) {
-            return false;
-        }
-        StackTraceElement[] stack = thread.getStackTrace();
-        for (StackTraceElement element : stack) {
-            if (!isInfrastructureFrame(element)) {
-                return false;
-            }
-        }
-        return true;
     }
 
     private static boolean isInfrastructureFrame(StackTraceElement element) {

@@ -1951,7 +1951,16 @@ public class ChatActivity extends BaseFragment implements
 
     MessagePreviewView forwardingPreviewView;
 
+    private boolean scrollCarouselOnNextPlace;
+
     private PhotoViewer.PhotoViewerProvider photoViewerProvider = new PhotoViewer.EmptyPhotoViewerProvider() {
+
+        @Override
+        public void willSwitchFromPhoto(MessageObject messageObject, TLRPC.FileLocation fileLocation, int index) {
+            if (messageObject != null || index >= 0) {
+                scrollCarouselOnNextPlace = true;
+            }
+        }
 
         @Override
         public PhotoViewer.PlaceProviderObject getPlaceForPhoto(MessageObject messageObject, TLRPC.FileLocation fileLocation, int index, boolean needPreview, boolean closing) {
@@ -1965,6 +1974,13 @@ public class ChatActivity extends BaseFragment implements
         }
     };
     private PhotoViewer.PhotoViewerProvider photoViewerPaidMediaProvider = new PhotoViewer.EmptyPhotoViewerProvider() {
+
+        @Override
+        public void willSwitchFromPhoto(MessageObject messageObject, TLRPC.FileLocation fileLocation, int index) {
+            if (messageObject != null || index >= 0) {
+                scrollCarouselOnNextPlace = true;
+            }
+        }
 
         @Override
         public PhotoViewer.PlaceProviderObject getPlaceForPhoto(MessageObject messageObject, TLRPC.FileLocation fileLocation, int index, boolean needPreview, boolean closing) {
@@ -6914,7 +6930,7 @@ public class ChatActivity extends BaseFragment implements
                                 continue;
                             }
 
-                            if (app.exteraless.appearance.AppearanceConfig.mediaGroupCarousel() && !group.isDocuments && group.messages.size() > 1) {
+                            if (ChatMessageCell.shouldUseCarousel(group)) {
                                 if (cell.isSiblingGroupCarouselMessage()) {
                                     continue;
                                 }
@@ -7823,7 +7839,7 @@ public class ChatActivity extends BaseFragment implements
                         MessageObject message = chatAdapter.getMessages().get(idx);
                         MessageObject.GroupedMessages groupedMessages = getValidGroupedMessage(message);
                         if (groupedMessages != null) {
-                            if (app.exteraless.appearance.AppearanceConfig.mediaGroupCarousel() && !groupedMessages.isDocuments && groupedMessages.messages.size() > 1) {
+                            if (ChatMessageCell.shouldUseCarousel(groupedMessages)) {
                                 return 1000;
                             }
                             return groupedMessages.getPosition(message).spanSize;
@@ -7846,7 +7862,7 @@ public class ChatActivity extends BaseFragment implements
                     }
                     MessageObject.GroupedMessages group = cell.getCurrentMessagesGroup();
                     if (group != null) {
-                        if (app.exteraless.appearance.AppearanceConfig.mediaGroupCarousel() && !group.isDocuments && group.messages.size() > 1) {
+                        if (ChatMessageCell.shouldUseCarousel(group)) {
                             outRect.bottom = AndroidUtilities.dp(4);
                             outRect.top = 0;
                             return;
@@ -15791,15 +15807,7 @@ public class ChatActivity extends BaseFragment implements
 
     private boolean isImagesAndVideoPermissionGranted() {
         final Activity activity = getParentActivity();
-        if (activity == null) {
-            return false;
-        }
-        if (Build.VERSION.SDK_INT >= 33) {
-            return activity.checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED;
-        } else if (Build.VERSION.SDK_INT >= 23) {
-            return activity.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
-        }
-        return true;
+        return activity != null && AndroidUtilities.hasGalleryMediaAccess(activity);
     }
 
     public boolean showQuickAttach(View anchor) {
@@ -15809,10 +15817,8 @@ public class ChatActivity extends BaseFragment implements
         if (!isImagesAndVideoPermissionGranted()) {
             quickAttachAnchor = anchor;
             try {
-                if (Build.VERSION.SDK_INT >= 33) {
-                    getParentActivity().requestPermissions(new String[]{Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO}, BasePermissionsActivity.REQUEST_CODE_EXTERNAL_STORAGE);
-                } else if (Build.VERSION.SDK_INT >= 23) {
-                    getParentActivity().requestPermissions(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE}, BasePermissionsActivity.REQUEST_CODE_EXTERNAL_STORAGE);
+                if (Build.VERSION.SDK_INT >= 23) {
+                    getParentActivity().requestPermissions(AndroidUtilities.getGalleryMediaPermissions(), BasePermissionsActivity.REQUEST_CODE_EXTERNAL_STORAGE);
                 }
             } catch (Throwable ignore) {}
             return true;
@@ -15833,12 +15839,12 @@ public class ChatActivity extends BaseFragment implements
 
             @Override
             public void sendPhoto(MediaController.PhotoEntry entry, boolean notify, int scheduleDate, int scheduleRepeatPeriod, boolean forceDocument) {
-                if (editingMessageObject != null || !allowSendPhotos()) {
+                if (editingMessageObject != null || !allowSendPhotos() || entry == null) {
                     return;
                 }
                 ArrayList<MediaController.PhotoEntry> entries = new ArrayList<>();
                 entries.add(entry);
-                AlertsCreator.ensurePaidMessageConfirmation(currentAccount, getDialogId(), 1, stars -> sendPhotosGroup(entries, notify, scheduleDate, forceDocument));
+                AlertsCreator.ensurePaidMessageConfirmation(currentAccount, getDialogId(), 1, stars -> sendPhotosGroup(entries, notify, scheduleDate, scheduleRepeatPeriod, forceDocument, stars));
             }
         });
         if (quickTilesMenu == null) {
@@ -16245,20 +16251,14 @@ public class ChatActivity extends BaseFragment implements
             }
         } else if (which == attach_gallery) {
             final Activity activity = getParentActivity();
-            if (Build.VERSION.SDK_INT >= 33) {
-                if (activity.checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED) {
-                    try {
-                        getParentActivity().requestPermissions(new String[]{Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO}, BasePermissionsActivity.REQUEST_CODE_EXTERNAL_STORAGE);
-                    } catch (Throwable ignore) {}
-                    return;
-                }
-            } else if (Build.VERSION.SDK_INT >= 23) {
-                if (activity.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-                    try {
-                        getParentActivity().requestPermissions(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE}, BasePermissionsActivity.REQUEST_CODE_EXTERNAL_STORAGE);
-                    } catch (Throwable ignore) {}
-                    return;
-                }
+            if (activity == null) {
+                return;
+            }
+            if (Build.VERSION.SDK_INT >= 23 && !AndroidUtilities.hasGalleryMediaAccess(activity)) {
+                try {
+                    activity.requestPermissions(AndroidUtilities.getGalleryMediaPermissions(), BasePermissionsActivity.REQUEST_CODE_EXTERNAL_STORAGE);
+                } catch (Throwable ignore) {}
+                return;
             }
             boolean allowGifs;
             if (ChatObject.isChannel(currentChat) && currentChat.banned_rights != null && currentChat.banned_rights.send_gifs) {
@@ -22710,7 +22710,7 @@ public class ChatActivity extends BaseFragment implements
                             entries.remove(i);
                         }
                     }
-                    sendPhotosGroup(entries, notify, scheduleDate, forceDocument);
+                    sendPhotosGroup(entries, notify, scheduleDate, scheduleRepeatPeriod, forceDocument, 0);
                 }
 
                 @Override
@@ -22730,24 +22730,29 @@ public class ChatActivity extends BaseFragment implements
             }, this);
         } else {
             fillEditingMediaWithCaption(caption, null);
-            sendPhotosGroup(entries, false, 0, false);
+            sendPhotosGroup(entries, false, 0, 0, false, 0);
             afterMessageSend();
         }
         return true;
     }
-    private void sendPhotosGroup(ArrayList<MediaController.PhotoEntry> entries, boolean notify, int scheduleDate, boolean forceDocument) {
+    private void sendPhotosGroup(ArrayList<MediaController.PhotoEntry> entries, boolean notify, int scheduleDate, int scheduleRepeatPeriod, boolean forceDocument, long payStars) {
         if (!entries.isEmpty()) {
-            beforeMessageSend(notify, scheduleDate, true, 0);
+            beforeMessageSend(notify, scheduleDate, true, payStars);
             ArrayList<SendMessagesHelper.SendingMediaInfo> photos = new ArrayList<>();
             for (MediaController.PhotoEntry entry : entries) {
                 SendMessagesHelper.SendingMediaInfo info = new SendMessagesHelper.SendingMediaInfo();
+                info.imagePath = entry.imagePath;
                 if (!entry.isVideo && entry.imagePath != null) {
                     info.path = entry.imagePath;
+                    if (entry.isHighQuality()) {
+                        info.originalPhotoEntry = entry.clone();
+                    }
                 } else if (entry.path != null) {
                     info.path = entry.path;
                 }
                 info.thumbPath = entry.thumbPath;
                 info.coverPath = entry.coverPath;
+                info.coverPhoto = entry.coverPhoto;
                 info.isLivePhoto = entry.isLivePhoto();
                 info.isVideo = entry.isVideo;
                 info.discardLivePhoto = entry.isUnalivePhoto();
@@ -22759,13 +22764,15 @@ public class ChatActivity extends BaseFragment implements
                 info.ttl = entry.ttl;
                 info.videoEditedInfo = entry.editedInfo;
                 info.canDeleteAfter = entry.canDeleteAfter;
-                info.highQuality = entry.isHighQuality();
+                info.updateStickersOrder = SendMessagesHelper.checkUpdateStickersOrder(entry.caption);
+                info.highQuality = entry.editedInfo == null && entry.isHighQuality();
                 info.hasMediaSpoilers = entry.hasSpoiler;
+                info.stars = entry.starsAmount;
                 photos.add(info);
                 entry.reset();
             }
             fillEditingMediaWithCaption(photos.get(0).caption, photos.get(0).entities);
-            SendMessagesHelper.prepareSendingMedia(getAccountInstance(), photos, dialog_id, replyingMessageObject, getThreadMessage(), null, replyingQuote, forceDocument, true, null, notify, scheduleDate, 0, chatMode, photos.get(0).updateStickersOrder, null, getMessageChatSendParams(), 0, false, 0, getSendMonoForumPeerId(), messageSuggestionParams);
+            SendMessagesHelper.prepareSendingMedia(getAccountInstance(), photos, dialog_id, replyingMessageObject, getThreadMessage(), null, replyingQuote, forceDocument, true, null, notify, scheduleDate, scheduleRepeatPeriod, chatMode, photos.get(0).updateStickersOrder, null, getMessageChatSendParams(), 0, false, payStars, getSendMonoForumPeerId(), messageSuggestionParams);
             afterMessageSend();
             if (chatActivityEnterView != null) {
                 chatActivityEnterView.setFieldText("");
@@ -22899,6 +22906,10 @@ public class ChatActivity extends BaseFragment implements
                             if (carouselIdx < 0) {
                                 continue;
                             }
+                            if (scrollCarouselOnNextPlace || cell.getCarouselImageView(carouselIdx) == null) {
+                                scrollCarouselOnNextPlace = false;
+                                cell.scrollCarouselToIndex(carouselIdx);
+                            }
                             imageReceiver = cell.getPhotoImage(carouselIdx);
                             if (imageReceiver == null) {
                                 continue;
@@ -22916,6 +22927,10 @@ public class ChatActivity extends BaseFragment implements
                     int carouselIdx = cell.getCarouselMessageIndex(fileLocation);
                     if (carouselIdx < 0) {
                         continue;
+                    }
+                    if (scrollCarouselOnNextPlace || cell.getCarouselImageView(carouselIdx) == null) {
+                        scrollCarouselOnNextPlace = false;
+                        cell.scrollCarouselToIndex(carouselIdx);
                     }
                     imageReceiver = cell.getPhotoImage(carouselIdx);
                     if (imageReceiver == null) {
@@ -22972,7 +22987,10 @@ public class ChatActivity extends BaseFragment implements
                 targetView.getLocationInWindow(coords);
                 if (onlyIfVisible) {
                     if (isCarousel) {
-                        if (!targetView.isShown() || coords[1] + targetView.getHeight() < chatListViewPaddingTop - AndroidUtilities.dp(4)) {
+                        int[] listCoords = new int[2];
+                        chatListView.getLocationInWindow(listCoords);
+                        int localBottom = coords[1] - listCoords[1] + targetView.getHeight();
+                        if (!targetView.isShown() || localBottom < chatListViewPaddingTop - AndroidUtilities.dp(4)) {
                             return null;
                         }
                     } else if (view.getY() + imageReceiver.getImageY2() < chatListViewPaddingTop - AndroidUtilities.dp(4)) {
@@ -22997,8 +23015,11 @@ public class ChatActivity extends BaseFragment implements
                         if (carouselItem instanceof com.google.android.material.carousel.MaskableFrameLayout) {
                             com.google.android.material.carousel.MaskableFrameLayout maskable = (com.google.android.material.carousel.MaskableFrameLayout) carouselItem;
                             android.graphics.RectF maskRect = maskable.getMaskRectF();
-                            if (maskRect != null && maskRect.width() > 0 && maskRect.width() < carouselItem.getWidth()) {
-                                object.clipHorizontalAddition = (int) ((carouselItem.getWidth() - maskRect.width()) / 2f);
+                            int itemWidth = carouselItem.getWidth();
+                            if (maskRect != null && itemWidth > 0 && maskRect.width() > 0 && maskRect.width() < itemWidth) {
+                                int clipAddition = (int) ((itemWidth - maskRect.width()) / 2f);
+                                object.clipHorizontalAddition = clipAddition;
+                                object.viewX = coords[0] + Math.round(maskRect.left) - clipAddition;
                             }
                         }
                     }
@@ -30328,7 +30349,7 @@ public class ChatActivity extends BaseFragment implements
                 } else {
                     groupedMessages.calculate();
                     boolean handledCarouselInPlace = false;
-                    if (!groupedMessages.isDocuments && groupedMessages.messages.size() > 1 && app.exteraless.appearance.AppearanceConfig.mediaGroupCarousel() && chatListView != null) {
+                    if (ChatMessageCell.shouldUseCarousel(groupedMessages) && chatListView != null) {
                         MessageObject carouselPrimary = ChatMessageCell.getCarouselPrimaryMessage(groupedMessages);
                         for (int ci = 0; ci < chatListView.getChildCount(); ci++) {
                             View cv = chatListView.getChildAt(ci);
@@ -36921,7 +36942,7 @@ public class ChatActivity extends BaseFragment implements
         int messageIdForCell = primaryMessage.getId();
         if (groupedMessagesMap.get(primaryMessage.getGroupId()) != null) {
             MessageObject.GroupedMessages group = groupedMessagesMap.get(primaryMessage.getGroupId());
-            if (app.exteraless.appearance.AppearanceConfig.mediaGroupCarousel()) {
+            if (ChatMessageCell.shouldUseCarousel(group)) {
                 MessageObject carouselPrimary = ChatMessageCell.getCarouselPrimaryMessage(group);
                 if (carouselPrimary != null) {
                     messageIdForCell = carouselPrimary.getId();
@@ -42016,8 +42037,7 @@ public class ChatActivity extends BaseFragment implements
         }
         MessageObject.GroupedMessages feedGroup = isFeedSearch() ? getValidGroupedMessage(message) : null;
         MessageObject.GroupedMessages carouselGroup = cell != null && cell.isMediaCarouselMessage() ? cell.getCurrentMessagesGroup() : null;
-        if (feedGroup == null && carouselGroup != null && carouselGroup.messages != null && carouselGroup.messages.size() > 1 && (message.isVideo() || message.type == MessageObject.TYPE_PHOTO)) {
-            PhotoViewer.getInstance().setParentChatActivity(ChatActivity.this);
+        if (feedGroup == null && carouselGroup != null && carouselGroup.messages != null && carouselGroup.messages.size() > 1 && chatMode != MODE_SCHEDULED && (message.isVideo() || message.type == MessageObject.TYPE_PHOTO)) {
             ArrayList<MessageObject> album = new ArrayList<>();
             if (carouselGroup.reversed) {
                 for (int a = carouselGroup.messages.size() - 1; a >= 0; a--) {
@@ -42034,14 +42054,20 @@ public class ChatActivity extends BaseFragment implements
                     }
                 }
             }
-            int index = -1;
-            for (int a = 0; a < album.size(); a++) {
-                if (album.get(a).getId() == message.getId()) {
-                    index = a;
-                    break;
+            MessageObject clickedMsg = message;
+            if (!album.isEmpty()) {
+                int index = -1;
+                for (int a = 0; a < album.size(); a++) {
+                    if (album.get(a).getId() == message.getId()) {
+                        index = a;
+                        break;
+                    }
                 }
+                clickedMsg = album.get(index < 0 ? 0 : index);
             }
-            PhotoViewer.getInstance().openPhoto(album, index < 0 ? 0 : index, dialog_id, mergeDialogId, getTopicId(), photoViewerProvider);
+            if (!PhotoViewer.getInstance().openPhoto(clickedMsg, ChatActivity.this, clickedMsg.type != 0 ? dialog_id : 0, clickedMsg.type != 0 ? mergeDialogId : 0, clickedMsg.type != 0 ? getTopicId() : 0, photoViewerProvider) && startStream) {
+                getFileLoader().cancelLoadFile(clickedMsg.getDocument());
+            }
         } else if (feedGroup != null && (message.isVideo() || message.type == MessageObject.TYPE_PHOTO)) {
             PhotoViewer.getInstance().setParentChatActivity(ChatActivity.this);
             ArrayList<MessageObject> album = new ArrayList<>();
@@ -42891,7 +42917,7 @@ public class ChatActivity extends BaseFragment implements
                     int prevPrevPosition = position + 2;;
                     int nextPosition;
                     if (groupedMessages != null) {
-                        if (app.exteraless.appearance.AppearanceConfig.mediaGroupCarousel() && !groupedMessages.isDocuments && groupedMessages.messages.size() > 1) {
+                        if (ChatMessageCell.shouldUseCarousel(groupedMessages)) {
                             int firstGroupPos = position;
                             while (firstGroupPos > messagesStartRow) {
                                 MessageObject prevM = messages.get(firstGroupPos - 1 - messagesStartRow);
@@ -43000,14 +43026,14 @@ public class ChatActivity extends BaseFragment implements
                             }
                         }
                     }
-                    if (groupedMessages != null && app.exteraless.appearance.AppearanceConfig.mediaGroupCarousel() && !groupedMessages.isDocuments && groupedMessages.messages.size() > 1) {
+                    if (ChatMessageCell.shouldUseCarousel(groupedMessages)) {
                         pinnedBottom = false;
                     }
                     if (nextType == holder.getItemViewType() && nextPosition - messagesStartRow >= 0 && nextPosition - messagesStartRow < messages.size()) {
                         MessageObject nextMessage = messages.get(nextPosition - messagesStartRow);
                         if (nextMessage != null && nextMessage.getGroupId() != 0) {
                             MessageObject.GroupedMessages nextGroup = getValidGroupedMessage(nextMessage);
-                            if (nextGroup != null && app.exteraless.appearance.AppearanceConfig.mediaGroupCarousel() && !nextGroup.isDocuments && nextGroup.messages.size() > 1) {
+                            if (ChatMessageCell.shouldUseCarousel(nextGroup)) {
                                 pinnedBottom = false;
                             }
                         }
@@ -43076,14 +43102,14 @@ public class ChatActivity extends BaseFragment implements
                             }
                         }
                     }
-                    if (groupedMessages != null && app.exteraless.appearance.AppearanceConfig.mediaGroupCarousel() && !groupedMessages.isDocuments && groupedMessages.messages.size() > 1) {
+                    if (ChatMessageCell.shouldUseCarousel(groupedMessages)) {
                         pinnedTop = false;
                     }
                     if (prevType == holder.getItemViewType() && prevPosition - messagesStartRow >= 0 && prevPosition - messagesStartRow < messages.size()) {
                         MessageObject prevMessage = messages.get(prevPosition - messagesStartRow);
                         if (prevMessage != null && prevMessage.getGroupId() != 0) {
                             MessageObject.GroupedMessages prevGroup = getValidGroupedMessage(prevMessage);
-                            if (prevGroup != null && app.exteraless.appearance.AppearanceConfig.mediaGroupCarousel() && !prevGroup.isDocuments && prevGroup.messages.size() > 1) {
+                            if (ChatMessageCell.shouldUseCarousel(prevGroup)) {
                                 pinnedTop = false;
                             }
                         }
@@ -46239,6 +46265,11 @@ public class ChatActivity extends BaseFragment implements
             }
             int idx = message.getDialogId() == dialog_id ? 0 : 1;
             return selectedMessagesIds[idx].indexOfKey(message.getId()) >= 0;
+        }
+
+        @Override
+        public boolean drawsCarouselTimeAfter() {
+            return true;
         }
 
         @Override

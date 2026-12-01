@@ -111,6 +111,7 @@ public class Camera2Session {
                             bestAspectRatio = cameraAspectRatio;
                             cameraId = id;
                             bestSize = size;
+                            break;
                         }
                     }
                 } else {
@@ -649,10 +650,30 @@ public class Camera2Session {
             CaptureRequest.Builder captureRequestBuilder = cameraDevice.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE);
             final int orientation = getJpegOrientation();
             captureRequestBuilder.set(CaptureRequest.JPEG_ORIENTATION, orientation);
+            captureRequestBuilder.set(CaptureRequest.CONTROL_AF_TRIGGER, CameraMetadata.CONTROL_AF_TRIGGER_IDLE);
+            captureRequestBuilder.set(CaptureRequest.FLASH_MODE, flashing ? CaptureRequest.FLASH_MODE_SINGLE : CaptureRequest.FLASH_MODE_OFF);
+            if (zoomRatioRange != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                captureRequestBuilder.set(CaptureRequest.CONTROL_ZOOM_RATIO, currentZoom);
+            } else if (sensorSize != null && Math.abs(currentZoom - 1f) >= 0.01f) {
+                final int centerX = sensorSize.width() / 2;
+                final int centerY = sensorSize.height() / 2;
+                final int deltaX = (int) ((0.5f * sensorSize.width()) / currentZoom);
+                final int deltaY = (int) ((0.5f * sensorSize.height()) / currentZoom);
+                cropRegion.set(
+                        centerX - deltaX,
+                        centerY - deltaY,
+                        centerX + deltaX,
+                        centerY + deltaY
+                );
+                captureRequestBuilder.set(CaptureRequest.SCALER_CROP_REGION, cropRegion);
+            }
             imageReader.setOnImageAvailableListener(new ImageReader.OnImageAvailableListener() {
                 @Override
                 public void onImageAvailable(ImageReader reader) {
                     Image image = reader.acquireLatestImage();
+                    if (image == null) {
+                        return;
+                    }
                     ByteBuffer buffer = image.getPlanes()[0].getBuffer();
                     byte[] bytes = new byte[buffer.remaining()];
                     buffer.get(bytes);

@@ -162,20 +162,32 @@ public final class AiController {
     }
 
     public static void showErrorBulletin(BaseFragment fragment, int code) {
+        showErrorBulletin(fragment, code, null);
+    }
+
+    public static void showErrorBulletin(BaseFragment fragment, int code, String message) {
         if (fragment != null) {
-            BulletinFactory.of(fragment).createErrorBulletin(errorText(code)).show();
+            BulletinFactory.of(fragment).createErrorBulletin(errorText(code, message)).show();
         }
     }
 
     public static void showErrorBulletin(ViewGroup container, Theme.ResourcesProvider provider,
                                          int code) {
+        showErrorBulletin(container, provider, code, null);
+    }
+
+    public static void showErrorBulletin(ViewGroup container, Theme.ResourcesProvider provider,
+                                         int code, String message) {
         if (container instanceof FrameLayout) {
             BulletinFactory.of((FrameLayout) container, provider)
-                    .createErrorBulletin(errorText(code)).show();
+                    .createErrorBulletin(errorText(code, message)).show();
         }
     }
 
-    private static String errorText(int code) {
+    private static String errorText(int code, String message) {
+        if (code == 0 && !TextUtils.isEmpty(message)) {
+            return message;
+        }
         final String failed = LocaleController.getString(R.string.OEAiFailed);
         return code == 0 ? failed : failed + " \u00b7 " + code;
     }

@@ -56,7 +56,14 @@ public class BasePermissionsActivity extends FragmentActivity {
                 showPermissionErrorAlert(R.raw.permission_request_camera, LocaleController.getString(R.string.VoipNeedCameraPermission));
             }
         } else if (requestCode == REQUEST_CODE_EXTERNAL_STORAGE || requestCode == REQUEST_CODE_EXTERNAL_STORAGE_FOR_AVATAR) {
-            if (granted) {
+            boolean anyGranted = false;
+            for (int result : grantResults) {
+                if (result == PackageManager.PERMISSION_GRANTED) {
+                    anyGranted = true;
+                    break;
+                }
+            }
+            if (anyGranted) {
                 ImageLoader.getInstance().checkMediaPaths();
             }
         } else if (requestCode == REQUEST_CODE_ATTACH_CONTACT) {

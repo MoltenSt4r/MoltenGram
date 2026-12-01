@@ -284,11 +284,11 @@ public class PhotoCropActivity extends BaseFragment {
             float percX = (rectX - bitmapX) / bitmapWidth;
             float percY = (rectY - bitmapY) / bitmapHeight;
             float percSizeX = rectSizeX / bitmapWidth;
-            float percSizeY = rectSizeY / bitmapWidth;
+            float percSizeY = rectSizeY / bitmapHeight;
             int x = (int) (percX * imageToCrop.getWidth());
             int y = (int) (percY * imageToCrop.getHeight());
             int sizeX = (int) (percSizeX * imageToCrop.getWidth());
-            int sizeY = (int) (percSizeY * imageToCrop.getWidth());
+            int sizeY = (int) (percSizeY * imageToCrop.getHeight());
             if (x < 0) {
                 x = 0;
             }

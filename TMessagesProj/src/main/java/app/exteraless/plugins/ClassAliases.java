@@ -1,12 +1,14 @@
 package app.exteraless.plugins;
 
+import java.util.HashMap;
+
 public final class ClassAliases {
 
     public static final String ROOT = "com.exteragram.messenger";
 
     public static final String MEDIA_ROOT = "com.google.android.exoplayer2";
 
-    private static final String[] ROOTS = {ROOT, MEDIA_ROOT};
+    private static final String[] ROOT_DOTS = {ROOT + ".", MEDIA_ROOT + "."};
 
     private static final String[][] EXACT = {
             {"com.exteragram.messenger.utils.chats.ChatUtils", "com.exteragram.messenger.utils.chats.ChatUtils"},
@@ -75,6 +77,14 @@ public final class ClassAliases {
             {"com.exteragram.messenger.utils.", "app.exteraless.utils."},
     };
 
+    private static final HashMap<String, String> EXACT_MAP = new HashMap<>(EXACT.length * 2);
+
+    static {
+        for (String[] pair : EXACT) {
+            EXACT_MAP.put(pair[0], pair[1]);
+        }
+    }
+
     private ClassAliases() {
     }
 
@@ -82,7 +92,7 @@ public final class ClassAliases {
         if (name == null) {
             return null;
         }
-        String exact = lookup(name);
+        String exact = EXACT_MAP.get(name);
         if (exact != null) {
             return exact;
         }
@@ -90,11 +100,18 @@ public final class ClassAliases {
             return name;
         }
         int dollar = name.indexOf('$');
-        String outer = dollar < 0 ? name : name.substring(0, dollar);
-        String nested = dollar < 0 ? "" : name.substring(dollar);
-        exact = lookup(outer);
-        if (exact != null) {
-            return exact + nested;
+        String outer;
+        String nested;
+        if (dollar < 0) {
+            outer = name;
+            nested = "";
+        } else {
+            outer = name.substring(0, dollar);
+            nested = name.substring(dollar);
+            exact = EXACT_MAP.get(outer);
+            if (exact != null) {
+                return exact + nested;
+            }
         }
         for (String[] pair : PREFIXES) {
             if (outer.startsWith(pair[0])) {
@@ -105,20 +122,11 @@ public final class ClassAliases {
     }
 
     private static boolean underRoot(String name) {
-        for (String root : ROOTS) {
-            if (name.startsWith(root + ".")) {
+        for (String prefix : ROOT_DOTS) {
+            if (name.startsWith(prefix)) {
                 return true;
             }
         }
         return false;
-    }
-
-    private static String lookup(String name) {
-        for (String[] pair : EXACT) {
-            if (pair[0].equals(name)) {
-                return pair[1];
-            }
-        }
-        return null;
     }
 }

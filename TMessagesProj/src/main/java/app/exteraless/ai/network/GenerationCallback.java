@@ -1,5 +1,7 @@
 package app.exteraless.ai.network;
 
+import app.exteraless.ai.data.Service;
+
 public interface GenerationCallback {
 
     void onChunk(String chunk);
@@ -12,5 +14,8 @@ public interface GenerationCallback {
     }
 
     default void onReasoning(String chunk) {
+    }
+
+    default void onFallbackService(Service service) {
     }
 }

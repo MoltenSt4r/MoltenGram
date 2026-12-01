@@ -96,10 +96,14 @@ public class PhotoAttachPhotoCell extends FrameLayout {
     private AnimatorSet animator;
     private final Theme.ResourcesProvider resourcesProvider;
 
+    private static final int QUALITY_BADGE_NONE = 0;
+    private static final int QUALITY_BADGE_HD = 1;
+    private static final int QUALITY_BADGE_SD = 2;
+
     private SpoilerEffect spoilerEffect;
     private SpoilerEffect2 spoilerEffect2;
     private boolean hasSpoiler;
-    private boolean highQuality;
+    private int qualityBadgeState = QUALITY_BADGE_NONE;
 
     private long stars;
     private boolean starsSelectedMultiple;
@@ -324,36 +328,49 @@ public class PhotoAttachPhotoCell extends FrameLayout {
         animator.start();
     }
 
-    public void setHighQuality(boolean highQuality) {
-        highQuality = highQuality && isChecked();
-        if (this.highQuality != highQuality) {
-            this.highQuality = highQuality;
-
-            if (photoEntry != null) {
-                if (photoEntry.isVideo && !photoEntry.isLivePhoto()) {
-                    imageView.setOrientation(0, true);
-                    videoInfoContainer.setVisibility(VISIBLE);
-                    videoPlayImageView.setVisibility(VISIBLE);
-                    ((LayoutParams) videoTextView.getLayoutParams()).leftMargin = dp(13);
-                    videoTextView.setText(AndroidUtilities.formatShortDuration(photoEntry.duration));
-                } else if (photoEntry.isHighQuality() && !app.exteraless.chats.ChatsConfig.alwaysSendInHD.Bool()) {
-                    videoInfoContainer.setVisibility(VISIBLE);
-                    videoPlayImageView.setVisibility(GONE);
-                    ((LayoutParams) videoTextView.getLayoutParams()).leftMargin = dp(0);
-                    videoTextView.setText(getString(R.string.ShortHighQuality));
-                } else if (photoEntry.isHighQuality() || !app.exteraless.chats.ChatsConfig.alwaysSendInHD.Bool()) {
-                    videoPlayImageView.setVisibility(GONE);
-                    videoInfoContainer.setVisibility(INVISIBLE);
-                } else {
-                    // Бейдж инвертирован: HD включён по умолчанию, поэтому помечаем
-                    // те кадры, которые уйдут в обычном качестве.
-                    videoInfoContainer.setVisibility(VISIBLE);
-                    videoPlayImageView.setVisibility(GONE);
-                    ((LayoutParams) videoTextView.getLayoutParams()).leftMargin = dp(0);
-                    videoTextView.setText(getString(R.string.ShortStandardQuality));
-                }
-            }
+    private int resolveQualityBadgeState(boolean highQuality) {
+        if (photoEntry == null || (photoEntry.isVideo && !photoEntry.isLivePhoto()) || !isChecked()) {
+            return QUALITY_BADGE_NONE;
         }
+        if (app.exteraless.chats.ChatsConfig.alwaysSendInHD.Bool()) {
+            // Бейдж инвертирован: HD включён по умолчанию, поэтому помечаем
+            // те кадры, которые уйдут в обычном качестве.
+            return highQuality ? QUALITY_BADGE_NONE : QUALITY_BADGE_SD;
+        }
+        return highQuality ? QUALITY_BADGE_HD : QUALITY_BADGE_NONE;
+    }
+
+    private void applyQualityBadge(int newState, boolean force) {
+        if (!force && qualityBadgeState == newState) {
+            return;
+        }
+        qualityBadgeState = newState;
+        if (photoEntry != null && photoEntry.isVideo && !photoEntry.isLivePhoto()) {
+            imageView.setOrientation(0, true);
+            videoInfoContainer.setVisibility(VISIBLE);
+            videoPlayImageView.setVisibility(VISIBLE);
+            ((LayoutParams) videoTextView.getLayoutParams()).leftMargin = dp(13);
+            videoTextView.setText(AndroidUtilities.formatShortDuration(photoEntry.duration));
+            return;
+        }
+        if (newState == QUALITY_BADGE_HD) {
+            videoInfoContainer.setVisibility(VISIBLE);
+            videoPlayImageView.setVisibility(GONE);
+            ((LayoutParams) videoTextView.getLayoutParams()).leftMargin = dp(0);
+            videoTextView.setText(getString(R.string.ShortHighQuality));
+        } else if (newState == QUALITY_BADGE_SD) {
+            videoInfoContainer.setVisibility(VISIBLE);
+            videoPlayImageView.setVisibility(GONE);
+            ((LayoutParams) videoTextView.getLayoutParams()).leftMargin = dp(0);
+            videoTextView.setText(getString(R.string.ShortStandardQuality));
+        } else {
+            videoPlayImageView.setVisibility(GONE);
+            videoInfoContainer.setVisibility(INVISIBLE);
+        }
+    }
+
+    public void setHighQuality(boolean highQuality) {
+        applyQualityBadge(resolveQualityBadgeState(highQuality), false);
     }
 
     public void setHasSpoiler(boolean hasSpoiler) {
@@ -521,31 +538,13 @@ public class PhotoAttachPhotoCell extends FrameLayout {
     public void setPhotoEntry(MediaController.PhotoEntry entry, boolean selectedMultiple, boolean needCheckShow, boolean last, boolean allowLivePhotos) {
         pressed = false;
         photoEntry = entry;
+        searchEntry = null;
         isLast = last;
         this.allowLivePhotos = allowLivePhotos;
         if (allowLivePhotos) {
             photoEntry.loadLivePhoto(onLivePhotoLoaded);
         }
-        if (photoEntry.isVideo && !photoEntry.isLivePhoto()) {
-            imageView.setOrientation(0, true);
-            videoInfoContainer.setVisibility(VISIBLE);
-            videoPlayImageView.setVisibility(VISIBLE);
-            ((LayoutParams) videoTextView.getLayoutParams()).leftMargin = dp(13);
-            videoTextView.setText(AndroidUtilities.formatShortDuration(photoEntry.duration));
-        } else if (photoEntry.isHighQuality() && isChecked() && !app.exteraless.chats.ChatsConfig.alwaysSendInHD.Bool()) {
-            videoInfoContainer.setVisibility(VISIBLE);
-            videoPlayImageView.setVisibility(GONE);
-            ((LayoutParams) videoTextView.getLayoutParams()).leftMargin = dp(0);
-            videoTextView.setText(getString(R.string.ShortHighQuality));
-        } else if (photoEntry.isHighQuality() || !isChecked() || !app.exteraless.chats.ChatsConfig.alwaysSendInHD.Bool()) {
-            videoPlayImageView.setVisibility(GONE);
-            videoInfoContainer.setVisibility(INVISIBLE);
-        } else {
-            videoInfoContainer.setVisibility(VISIBLE);
-            videoPlayImageView.setVisibility(GONE);
-            ((LayoutParams) videoTextView.getLayoutParams()).leftMargin = dp(0);
-            videoTextView.setText(getString(R.string.ShortStandardQuality));
-        }
+        applyQualityBadge(resolveQualityBadgeState(photoEntry.isHighQuality()), true);
         if (photoEntry.coverPath != null) {
             imageView.setImage(photoEntry.coverPath, null, Theme.chat_attachEmptyDrawable);
         } else if (photoEntry.thumbPath != null) {
@@ -572,6 +571,7 @@ public class PhotoAttachPhotoCell extends FrameLayout {
 
     public void setPhotoEntry(MediaController.SearchImage searchImage, boolean needCheckShow, boolean last) {
         pressed = false;
+        photoEntry = null;
         searchEntry = searchImage;
         isLast = last;
 
@@ -607,7 +607,7 @@ public class PhotoAttachPhotoCell extends FrameLayout {
         videoInfoContainer.setAlpha(showing ? 0.0f : 1.0f);
         requestLayout();
         setHasSpoiler(false);
-        setHighQuality(false);
+        applyQualityBadge(QUALITY_BADGE_NONE, true);
         setStarsPrice(0, false);
     }
 

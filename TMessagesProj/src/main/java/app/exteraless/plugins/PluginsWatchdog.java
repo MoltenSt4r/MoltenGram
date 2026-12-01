@@ -19,8 +19,9 @@ import org.telegram.ui.LaunchActivity;
 import java.io.File;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -37,7 +38,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * {@code com.exteragram.messenger.plugins.utils.PluginsWatchdog} exteraGram.
  *
  * <h3>Детект зависаний (основная функция)</h3>
- * Вход в код плагина кладёт {@link ExecutionInfo} в {@link #executingPlugins}
+ * Вход в код плагина обновляет {@link ExecutionInfo} в {@link #activeThreads}
  * по текущему потоку и ставит отложенную проверку на {@link #FREEZE_TIMEOUT_SECONDS}
  * секунд. Если к моменту проверки в мапе лежит тот же самый объект — плагин
  * не вернул управление: он помечается «не отвечает», уезжает в
@@ -108,12 +109,15 @@ public class PluginsWatchdog {
     private static final String ELYX_NAMESPACE = "ElyxPlugins.";
     private static final String FALLBACK_MODULE_PREFIX = "extera_plugin_";
 
-    /** Один заход в код плагина. Сравнивается по ссылке — так проверка узнаёт «тот же самый». */
+    /** Один заход в код плагина. */
     public static final class ExecutionInfo {
-        final String pluginId;
-        final long mainEnterNanos;
-        final long startNanos;
+        volatile String pluginId;
+        volatile long mainEnterNanos;
+        volatile long startNanos;
         volatile boolean markerWritten;
+
+        ExecutionInfo() {
+        }
 
         ExecutionInfo(String pluginId, long mainEnterNanos, long startNanos) {
             this.pluginId = pluginId;
@@ -126,25 +130,43 @@ public class PluginsWatchdog {
         }
     }
 
-    /** Кадр стека вызовов плагинов в одном потоке. Трогает только сам поток. */
-    private static final class Frame {
-        final String pluginId;
-        final long mainEnterNanos;
+    /**
+     * Reusable per-thread mutable state. Owned by its own thread (zero Frame/ExecutionInfo
+     * allocations and zero ConcurrentHashMap mutations on the hot path); observed lock-free
+     * by {@link #sweepExecutions()} via volatile {@code active} + {@code activeGeneration}.
+     */
+    private static final class ThreadState {
+        final Thread thread;
+        final boolean isMainThread;
+        final ExecutionInfo info = new ExecutionInfo();
 
-        Frame(String pluginId, long mainEnterNanos) {
-            this.pluginId = pluginId;
-            this.mainEnterNanos = mainEnterNanos;
+        String[] stackIds = new String[8];
+        long[] stackMainEnterNanos = new long[8];
+        int depth;
+
+        String lastMainPluginId;
+        AtomicLong lastMainCounter;
+
+        volatile long activeGeneration;
+        volatile boolean active;
+        volatile boolean registered;
+
+        ThreadState(Thread thread, boolean isMainThread) {
+            this.thread = thread;
+            this.isMainThread = isMainThread;
         }
     }
 
     private final SharedPreferences preferences;
 
-    /** Поток -> что он сейчас исполняет. */
-    private final ConcurrentHashMap<Thread, ExecutionInfo> executingPlugins = new ConcurrentHashMap<>();
+    /** Потоки, хотя бы раз входившие в плагин; очищаются от мёртвых потоков при обходе. */
+    private final ConcurrentHashMap<Thread, ThreadState> activeThreads = new ConcurrentHashMap<>();
     /** Поток -> заход, признанный зависшим. */
     private final ConcurrentHashMap<Thread, ExecutionInfo> frozenExecutions = new ConcurrentHashMap<>();
-    /** Стек заходов текущего потока: внешний кадр остаётся владельцем потока. */
-    private final ThreadLocal<ArrayDeque<Frame>> frames = ThreadLocal.withInitial(ArrayDeque::new);
+    /** Счётчик зависших потоков: пока 0, горячий путь вообще не трогает frozenExecutions. */
+    private final AtomicInteger frozenCount = new AtomicInteger();
+    /** Переиспользуемое состояние текущего потока (без аллокаций Frame/ExecutionInfo). */
+    private final ThreadLocal<ThreadState> threadState = new ThreadLocal<>();
 
     private final ConcurrentHashMap<String, AtomicLong> mainThreadNanos = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, AtomicInteger> overBudgetWindows = new ConcurrentHashMap<>();
@@ -201,8 +223,17 @@ public class PluginsWatchdog {
         }
     }
 
+    private boolean hasActiveExecutions() {
+        for (ThreadState state : activeThreads.values()) {
+            if (state.active) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private synchronized void stopSweepingIfIdle(long now) {
-        if (!executingPlugins.isEmpty() || now - lastActivityNanos < IDLE_STOP_NANOS) {
+        if (hasActiveExecutions() || now - lastActivityNanos < IDLE_STOP_NANOS) {
             return;
         }
         ScheduledFuture<?> sweep = budgetSweep;
@@ -239,7 +270,12 @@ public class PluginsWatchdog {
         }
         scheduler = null;
         frozenExecutions.clear();
-        executingPlugins.clear();
+        frozenCount.set(0);
+        for (ThreadState state : activeThreads.values()) {
+            state.active = false;
+            state.registered = false;
+        }
+        activeThreads.clear();
         clearMarkerNow();
     }
 
@@ -265,39 +301,60 @@ public class PluginsWatchdog {
         if (pluginId == null) {
             return;
         }
-        Thread thread = Thread.currentThread();
-        final long now = System.nanoTime();
-        final long mainEnter = thread == mainThread ? now : 0L;
+        ThreadState state = threadState.get();
+        if (state == null) {
+            Thread thread = Thread.currentThread();
+            state = new ThreadState(thread, thread == mainThread);
+            threadState.set(state);
+        }
+        final int depth = state.depth;
+        final long now = (depth == 0 || state.isMainThread) ? System.nanoTime() : 0L;
+        final long mainEnter = state.isMainThread ? now : 0L;
 
-        ArrayDeque<Frame> stack = frames.get();
-        stack.push(new Frame(pluginId, mainEnter));
+        if (depth == state.stackIds.length) {
+            int nextSize = depth * 2;
+            state.stackIds = Arrays.copyOf(state.stackIds, nextSize);
+            state.stackMainEnterNanos = Arrays.copyOf(state.stackMainEnterNanos, nextSize);
+        }
+        state.stackIds[depth] = pluginId;
+        state.stackMainEnterNanos[depth] = mainEnter;
+        state.depth = depth + 1;
 
-        if (stack.size() == 1) {
-            ExecutionInfo info = new ExecutionInfo(pluginId, mainEnter, now);
-            executingPlugins.put(thread, info);
+        if (depth == 0) {
+            ExecutionInfo info = state.info;
+            info.pluginId = pluginId;
+            info.mainEnterNanos = mainEnter;
+            info.startNanos = now;
+            info.markerWritten = false;
+            state.activeGeneration++;
+            state.active = true;
+            if (!state.registered) {
+                activeThreads.put(state.thread, state);
+                state.registered = true;
+            }
             lastActivityNanos = now;
             if (budgetSweep == null && scheduler != null) {
                 ensureSweeping();
             }
 
             // Этот поток раньше висел — значит, отвис.
-            ExecutionInfo wasFrozen = frozenExecutions.remove(thread);
-            if (wasFrozen != null) {
-                if (wasFrozen.pluginId.equals(pluginId)) {
-                    // Тот же плагин снова в работе: считаем, что он всё ещё висит.
-                    frozenExecutions.put(thread, info);
-                } else {
-                    notifyRecoveredIfLastFrozen(wasFrozen.pluginId);
+            if (frozenCount.get() > 0) {
+                ExecutionInfo wasFrozen = frozenExecutions.remove(state.thread);
+                if (wasFrozen != null) {
+                    if (pluginId.equals(wasFrozen.pluginId)) {
+                        // Тот же плагин снова в работе: считаем, что он всё ещё висит.
+                        frozenExecutions.put(state.thread, new ExecutionInfo(pluginId, mainEnter, now));
+                    } else {
+                        frozenCount.decrementAndGet();
+                        notifyRecoveredIfLastFrozen(wasFrozen.pluginId);
+                    }
                 }
             }
         }
 
         if (risky) {
             noteMarker(pluginId);
-            ExecutionInfo outer = executingPlugins.get(thread);
-            if (outer != null) {
-                outer.markerWritten = true;
-            }
+            state.info.markerWritten = true;
         }
     }
 
@@ -326,29 +383,48 @@ public class PluginsWatchdog {
         if (pluginId == null) {
             return;
         }
-        ArrayDeque<Frame> stack = frames.get();
-        Frame frame = stack.peek();
-        if (frame == null || !frame.pluginId.equals(pluginId)) {
+        ThreadState state = threadState.get();
+        if (state == null || state.depth == 0) {
             return;
         }
-        stack.pop();
-
-        if (frame.mainEnterNanos != 0L) {
-            mainThreadNanos.computeIfAbsent(pluginId, id -> new AtomicLong())
-                    .addAndGet(System.nanoTime() - frame.mainEnterNanos);
+        int top = state.depth - 1;
+        if (!pluginId.equals(state.stackIds[top])) {
+            return;
         }
-        if (!stack.isEmpty()) {
+        long mainEnter = state.stackMainEnterNanos[top];
+        state.stackIds[top] = null;
+        state.depth = top;
+
+        long now = 0L;
+        if (mainEnter != 0L) {
+            now = System.nanoTime();
+            AtomicLong counter;
+            if (pluginId.equals(state.lastMainPluginId) && state.lastMainCounter != null) {
+                counter = state.lastMainCounter;
+            } else {
+                counter = mainThreadNanos.computeIfAbsent(pluginId, id -> new AtomicLong());
+                state.lastMainPluginId = pluginId;
+                state.lastMainCounter = counter;
+            }
+            counter.addAndGet(now - mainEnter);
+        }
+        if (top > 0) {
             return;
         }
 
-        Thread thread = Thread.currentThread();
-        executingPlugins.remove(thread);
-        lastActivityNanos = System.nanoTime();
-        ExecutionInfo wasFrozen = frozenExecutions.remove(thread);
-        if (wasFrozen != null) {
-            notifyRecoveredIfLastFrozen(wasFrozen.pluginId);
+        state.active = false;
+        state.activeGeneration++;
+        lastActivityNanos = now != 0L ? now : System.nanoTime();
+        if (frozenCount.get() > 0) {
+            ExecutionInfo wasFrozen = frozenExecutions.remove(state.thread);
+            if (wasFrozen != null) {
+                frozenCount.decrementAndGet();
+                notifyRecoveredIfLastFrozen(wasFrozen.pluginId);
+            }
         }
-        scheduleMarkerClear();
+        if (persistedMarker != null) {
+            scheduleMarkerClear();
+        }
     }
 
     private void sweepMainThreadBudget() {
@@ -385,26 +461,53 @@ public class PluginsWatchdog {
      */
     private void sweepExecutions() {
         final long now = System.nanoTime();
-        for (Map.Entry<Thread, ExecutionInfo> entry : executingPlugins.entrySet()) {
+        for (Map.Entry<Thread, ThreadState> entry : activeThreads.entrySet()) {
             final Thread thread = entry.getKey();
-            final ExecutionInfo info = entry.getValue();
-            final long ageMs = (now - info.startNanos) / 1_000_000L;
+            final ThreadState state = entry.getValue();
+            if (!state.active) {
+                if (!thread.isAlive()) {
+                    activeThreads.remove(thread, state);
+                    state.registered = false;
+                }
+                continue;
+            }
+            final long genBefore = state.activeGeneration;
+            final ExecutionInfo info = state.info;
+            final String pluginId = info.pluginId;
+            final long startNanos = info.startNanos;
+            if (!state.active || state.activeGeneration != genBefore || pluginId == null) {
+                continue;
+            }
+            final long ageMs = (now - startNanos) / 1_000_000L;
 
             if (!info.markerWritten && ageMs >= MARKER_AFTER_MS) {
-                info.markerWritten = true;
-                noteMarker(info.pluginId);
+                if (state.active && state.activeGeneration == genBefore) {
+                    info.markerWritten = true;
+                    noteMarker(pluginId);
+                }
             }
             if (ageMs < FREEZE_TIMEOUT_SECONDS * 1000L) {
                 continue;
             }
-            if (frozenExecutions.putIfAbsent(thread, info) != null) {
+            if (!state.active || state.activeGeneration != genBefore) {
                 continue;
             }
-            FileLog.e("PluginsWatchdog: plugin " + info.pluginId + " is not responding on "
+            ExecutionInfo frozenSnapshot = new ExecutionInfo(pluginId, info.mainEnterNanos, startNanos);
+            if (frozenExecutions.putIfAbsent(thread, frozenSnapshot) != null) {
+                continue;
+            }
+            frozenCount.incrementAndGet();
+            if (!state.active || state.activeGeneration != genBefore) {
+                if (frozenExecutions.remove(thread, frozenSnapshot)) {
+                    frozenCount.decrementAndGet();
+                }
+                continue;
+            }
+            FileLog.e("PluginsWatchdog: plugin " + pluginId + " is not responding on "
                     + thread.getName());
             NotificationCenter.getGlobalInstance()
-                    .postNotificationNameOnUIThread(NotificationCenter.pluginIsNotResponding, info.pluginId);
-            showNotRespondingAlert(info.pluginId, currentActivity());
+                    .postNotificationNameOnUIThread(NotificationCenter.pluginIsNotResponding, pluginId);
+            showNotRespondingAlert(pluginId, currentActivity());
         }
         stopSweepingIfIdle(now);
     }
@@ -433,11 +536,11 @@ public class PluginsWatchdog {
 
     /** Висит ли плагин прямо сейчас (для UI). */
     public boolean isNotResponding(String pluginId) {
-        if (pluginId == null) {
+        if (pluginId == null || frozenCount.get() == 0) {
             return false;
         }
         for (ExecutionInfo info : frozenExecutions.values()) {
-            if (info.pluginId.equals(pluginId)) {
+            if (pluginId.equals(info.pluginId)) {
                 return true;
             }
         }
@@ -502,7 +605,7 @@ public class PluginsWatchdog {
         }
         try {
             pendingMarkerClear = executor.schedule(() -> {
-                if (executingPlugins.isEmpty()) {
+                if (!hasActiveExecutions()) {
                     clearMarkerNow();
                 }
             }, IDLE_CLEAR_DELAY_MS, TimeUnit.MILLISECONDS);
@@ -595,8 +698,9 @@ public class PluginsWatchdog {
      * повторными смертями процесса ({@link #recoverAfterCrash()}).
      */
     public void handlePluginError(String pluginId, Throwable t) {
+        // Only log here: callers always pair notePluginEnter with notePluginExit in finally.
+        // Calling notePluginExit here would double-pop an outer frame on nested plugin exceptions.
         FileLog.e("PluginsWatchdog: plugin " + pluginId + " threw", t);
-        notePluginExit(pluginId);
     }
 
     private void disablePluginPref(String pluginId) {
@@ -618,12 +722,19 @@ public class PluginsWatchdog {
         }
         AndroidUtilities.runOnUIThread(() -> {
             try {
-                ApplicationLoader.applicationContext.startActivity(
-                        ApplicationLoader.applicationContext.getPackageManager()
-                                .getLaunchIntentForPackage(
-                                        ApplicationLoader.applicationContext.getPackageName())
-                                .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
-                                        | android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+                android.content.Intent launch = ApplicationLoader.applicationContext
+                        .getPackageManager()
+                        .getLaunchIntentForPackage(
+                                ApplicationLoader.applicationContext.getPackageName());
+                if (launch != null) {
+                    launch.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
+                            | android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                    if (!activity.isFinishing() && !activity.isDestroyed()) {
+                        activity.startActivity(launch);
+                    } else {
+                        ApplicationLoader.applicationContext.startActivity(launch);
+                    }
+                }
             } catch (Throwable t) {
                 FileLog.e("PluginsWatchdog: restart failed", t);
             }
@@ -846,6 +957,17 @@ public class PluginsWatchdog {
 
     /** Снимок текущих исполняющихся плагинов (диагностика). */
     public Map<Thread, ExecutionInfo> getExecutingPlugins() {
-        return executingPlugins;
+        Map<Thread, ExecutionInfo> snapshot = new HashMap<>();
+        for (Map.Entry<Thread, ThreadState> entry : activeThreads.entrySet()) {
+            ThreadState state = entry.getValue();
+            if (state.active) {
+                String id = state.info.pluginId;
+                if (id != null) {
+                    snapshot.put(entry.getKey(),
+                            new ExecutionInfo(id, state.info.mainEnterNanos, state.info.startNanos));
+                }
+            }
+        }
+        return snapshot;
     }
 }

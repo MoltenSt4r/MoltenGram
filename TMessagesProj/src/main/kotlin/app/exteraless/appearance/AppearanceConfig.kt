@@ -2,8 +2,11 @@ package app.exteraless.appearance
 
 import android.content.SharedPreferences
 import android.os.Build
+import androidx.core.graphics.ColorUtils
+import com.google.android.material.color.utilities.Contrast
 import com.google.android.material.color.utilities.DynamicScheme
 import com.google.android.material.color.utilities.Hct
+import com.google.android.material.color.utilities.MathUtils
 import com.google.android.material.color.utilities.SchemeContent
 import com.google.android.material.color.utilities.SchemeExpressive
 import com.google.android.material.color.utilities.SchemeFidelity
@@ -13,6 +16,8 @@ import com.google.android.material.color.utilities.SchemeNeutral
 import com.google.android.material.color.utilities.SchemeRainbow
 import com.google.android.material.color.utilities.SchemeTonalSpot
 import com.google.android.material.color.utilities.SchemeVibrant
+import com.google.android.material.color.utilities.TonalPalette
+import com.google.android.material.color.utilities.Variant
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.ApplicationLoader
 import org.telegram.messenger.FileLog
@@ -162,7 +167,18 @@ object AppearanceConfig {
      */
     @JvmField
     val monetPaletteStyle =
-        addConfig("OEAppearanceMonetPaletteStyle", ConfigItem.configTypeInt, MONET_PALETTE_FOLLOW_THEME)
+        addConfig(object : ConfigItem("OEAppearanceMonetPaletteStyle", ConfigItem.configTypeInt, MONET_PALETTE_FOLLOW_THEME) {
+            override fun setConfigInt(v: Int) {
+                val changed = Int() != v
+                super.setConfigInt(v)
+                if (changed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    try {
+                        MonetHelper.invalidateCache()
+                    } catch (_: Throwable) {
+                    }
+                }
+            }
+        })
 
     @JvmStatic
     fun monetPaletteStyle(): Int {
@@ -171,6 +187,15 @@ object AppearanceConfig {
         return if (p in -1..8) p else MONET_PALETTE_FOLLOW_THEME
     }
 
+    private val EXPRESSIVE_2025_HUES = doubleArrayOf(0.0, 21.0, 51.0, 121.0, 151.0, 191.0, 271.0, 321.0, 360.0)
+    private val EXPRESSIVE_2025_SECONDARY_ROT = doubleArrayOf(45.0, 95.0, 45.0, 20.0, 45.0, 90.0, 45.0, 45.0, 45.0)
+    private val EXPRESSIVE_2025_TERTIARY_ROT = doubleArrayOf(120.0, 120.0, 20.0, 45.0, 20.0, 15.0, 20.0, 120.0, 120.0)
+
+    /**
+     * M3 Expressive (SPEC_2025) DynamicScheme factory built on material:1.14.0 utilities.
+     * Note: material:1.14.0 ships the 3-arg Scheme* constructors (without ColorSpec.SpecVersion),
+     * so Expressive applies 2025 chromatic neutral/primary refinements via DynamicScheme palettes.
+     */
     @JvmStatic
     fun createDynamicScheme(style: Int, hct: Hct, isDark: Boolean, contrastLevel: Double = 0.0): DynamicScheme {
         return try {
@@ -178,18 +203,69 @@ object AppearanceConfig {
                 MONET_PALETTE_TONAL_SPOT -> SchemeTonalSpot(hct, isDark, contrastLevel)
                 MONET_PALETTE_NEUTRAL -> SchemeNeutral(hct, isDark, contrastLevel)
                 MONET_PALETTE_VIBRANT -> SchemeVibrant(hct, isDark, contrastLevel)
-                MONET_PALETTE_EXPRESSIVE -> SchemeExpressive(hct, isDark, contrastLevel)
+                MONET_PALETTE_EXPRESSIVE -> createExpressive2025Scheme(hct, isDark, contrastLevel)
                 MONET_PALETTE_RAINBOW -> SchemeRainbow(hct, isDark, contrastLevel)
                 MONET_PALETTE_FRUIT_SALAD -> SchemeFruitSalad(hct, isDark, contrastLevel)
                 MONET_PALETTE_MONOCHROME -> SchemeMonochrome(hct, isDark, contrastLevel)
                 MONET_PALETTE_FIDELITY -> SchemeFidelity(hct, isDark, contrastLevel)
                 MONET_PALETTE_CONTENT -> SchemeContent(hct, isDark, contrastLevel)
-                else -> SchemeVibrant(hct, isDark, contrastLevel)
+                else -> SchemeTonalSpot(hct, isDark, contrastLevel)
             }
         } catch (t: Throwable) {
             FileLog.e(t)
             SchemeTonalSpot(hct, isDark, contrastLevel)
         }
+    }
+
+    private fun createExpressive2025Scheme(hct: Hct, isDark: Boolean, contrastLevel: Double): DynamicScheme {
+        return try {
+            val base = SchemeExpressive(hct, isDark, contrastLevel)
+            val neutralHue = MathUtils.sanitizeDegreesDouble(hct.hue + 15.0)
+            val primaryHue = MathUtils.sanitizeDegreesDouble(hct.hue + 240.0)
+            val secondaryHue = DynamicScheme.getRotatedHue(hct, EXPRESSIVE_2025_HUES, EXPRESSIVE_2025_SECONDARY_ROT)
+            val tertiaryHue = DynamicScheme.getRotatedHue(hct, EXPRESSIVE_2025_HUES, EXPRESSIVE_2025_TERTIARY_ROT)
+            // SPEC_2025 Expressive boosts primary/secondary/tertiary chroma slightly while keeping neutral surfaces crisp.
+            val primaryChroma = if (isDark) 44.0 else 48.0
+            val secondaryChroma = 26.0
+            val tertiaryChroma = 36.0
+            val neutralChroma = 8.0
+            val neutralVariantChroma = 12.0
+            if (hct.chroma < 8.0) {
+                base
+            } else {
+                DynamicScheme(
+                    hct,
+                    Variant.EXPRESSIVE,
+                    isDark,
+                    contrastLevel,
+                    TonalPalette.fromHueAndChroma(primaryHue, primaryChroma),
+                    TonalPalette.fromHueAndChroma(secondaryHue, secondaryChroma),
+                    TonalPalette.fromHueAndChroma(tertiaryHue, tertiaryChroma),
+                    TonalPalette.fromHueAndChroma(neutralHue, neutralChroma),
+                    TonalPalette.fromHueAndChroma(neutralHue, neutralVariantChroma)
+                )
+            }
+        } catch (_: Throwable) {
+            SchemeExpressive(hct, isDark, contrastLevel)
+        }
+    }
+
+    @JvmStatic
+    fun isCurrentThemeAmoled(): Boolean {
+        if (!Theme.isCurrentThemeDark()) return false
+        val active = Theme.getActiveTheme()
+        if (active != null) {
+            val name = active.name ?: ""
+            val asset = active.assetName ?: ""
+            if (name.contains("AMOLED", ignoreCase = true) || asset.contains("amoled", ignoreCase = true)) {
+                return true
+            }
+        }
+        val bg = Theme.getColor(Theme.key_windowBackgroundWhite)
+        val gray = Theme.getColor(Theme.key_windowBackgroundGray)
+        val opaqueBg = bg or 0xFF000000.toInt()
+        val opaqueGray = gray or 0xFF000000.toInt()
+        return ColorUtils.calculateLuminance(opaqueBg) < 0.005 || ColorUtils.calculateLuminance(opaqueGray) < 0.002
     }
 
     // ---- Только UI: аналогов в NagramX нет, визуальный эффект пока не подключён ----
@@ -2119,9 +2195,6 @@ object AppearanceConfig {
         if (NaConfig.switchStyle.Int() == 1) {
             NaConfig.switchStyle.setConfigInt(2)
         }
-        if (NaConfig.sliderStyle.Int() == 1) {
-            NaConfig.sliderStyle.setConfigInt(2)
-        }
     }
 
     private fun migrateDecorations() {
@@ -2160,12 +2233,146 @@ object AppearanceConfig {
         preferences.edit().putBoolean(TITLE_TEXT_MIGRATED, true).apply()
     }
 
-    /** Возвращает тёмный или светлый контраст в оттенке фона (HCT tone 18 / 96). */
+    /** Возвращает контрастный цвет текста/иконки поверх bgColor с гарантией WCAG AA >= 4.5:1 в HCT. */
     @JvmStatic
     fun contrastOnAccent(bgColor: Int): Int {
-        val hct = Hct.fromInt(bgColor)
-        hct.tone = if (AndroidUtilities.computePerceivedBrightness(bgColor) > 0.55f) 18.0 else 96.0
-        return hct.toInt()
+        val opaqueBg = bgColor or 0xFF000000.toInt()
+        val bgHct = Hct.fromInt(opaqueBg)
+        val bgTone = bgHct.tone
+        val preferDark = bgTone >= 55.0
+        val targetTone = if (preferDark) {
+            val d = Contrast.darker(bgTone, Contrast.RATIO_70)
+            if (d >= 0.0) d else {
+                val d45 = Contrast.darker(bgTone, Contrast.RATIO_45)
+                if (d45 >= 0.0) d45 else 0.0
+            }
+        } else {
+            val l = Contrast.lighter(bgTone, Contrast.RATIO_70)
+            if (l >= 0.0) l else {
+                val l45 = Contrast.lighter(bgTone, Contrast.RATIO_45)
+                if (l45 >= 0.0) l45 else 100.0
+            }
+        }
+        val candidate = Hct.from(bgHct.hue, bgHct.chroma.coerceAtMost(24.0), targetTone).toInt() or 0xFF000000.toInt()
+        if (ColorUtils.calculateContrast(candidate, opaqueBg) >= 4.5) {
+            return candidate
+        }
+        val whiteContrast = ColorUtils.calculateContrast(0xFFFFFFFF.toInt(), opaqueBg)
+        val blackContrast = ColorUtils.calculateContrast(0xFF000000.toInt(), opaqueBg)
+        return if (whiteContrast >= blackContrast) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()
+    }
+
+    private fun shadeToTone(shade: Int): Int? = when (shade) {
+        0 -> 100
+        10 -> 99
+        50 -> 95
+        100 -> 90
+        200 -> 80
+        300 -> 70
+        400 -> 60
+        500 -> 50
+        600 -> 40
+        700 -> 30
+        800 -> 20
+        900 -> 10
+        1000 -> 0
+        else -> null
+    }
+
+    /**
+     * Resolves any M3 semantic role, fixed role, tonal role (e.g. primary_70), or legacy Monet shade
+     * (e.g. a1_600, n1_900) directly from a [DynamicScheme], with monotonic AMOLED surface elevation.
+     */
+    @JvmStatic
+    fun resolveSchemeToken(scheme: DynamicScheme, token: String, isAmoled: Boolean): Int? {
+        val base = when {
+            token.endsWith("_light") -> token.removeSuffix("_light")
+            token.endsWith("_dark") -> token.removeSuffix("_dark")
+            else -> token
+        }
+        val amoledDark = isAmoled && scheme.isDark
+        val resolved: Int? = when (base) {
+            "primary" -> scheme.primary
+            "on_primary" -> scheme.onPrimary
+            "primary_container" -> scheme.primaryContainer
+            "on_primary_container" -> scheme.onPrimaryContainer
+            "inverse_primary" -> scheme.inversePrimary
+            "surface_tint" -> scheme.surfaceTint
+            "secondary" -> scheme.secondary
+            "on_secondary" -> scheme.onSecondary
+            "secondary_container" -> scheme.secondaryContainer
+            "on_secondary_container" -> scheme.onSecondaryContainer
+            "tertiary" -> scheme.tertiary
+            "on_tertiary" -> scheme.onTertiary
+            "tertiary_container" -> scheme.tertiaryContainer
+            "on_tertiary_container" -> scheme.onTertiaryContainer
+            "error" -> scheme.error
+            "on_error" -> scheme.onError
+            "error_container" -> scheme.errorContainer
+            "on_error_container" -> scheme.onErrorContainer
+            "background" -> if (amoledDark) 0xFF000000.toInt() else scheme.background
+            "on_background" -> scheme.onBackground
+            "surface" -> if (amoledDark) 0xFF000000.toInt() else scheme.surface
+            "on_surface" -> scheme.onSurface
+            "surface_variant" -> scheme.surfaceVariant
+            "on_surface_variant" -> scheme.onSurfaceVariant
+            "surface_dim" -> if (amoledDark) 0xFF000000.toInt() else scheme.surfaceDim
+            "surface_bright" -> if (amoledDark) scheme.neutralPalette.tone(22) else scheme.surfaceBright
+            "surface_container_lowest" -> if (amoledDark) 0xFF000000.toInt() else scheme.surfaceContainerLowest
+            "surface_container_low" -> if (amoledDark) scheme.neutralPalette.tone(6) else scheme.surfaceContainerLow
+            "surface_container" -> if (amoledDark) scheme.neutralPalette.tone(10) else scheme.surfaceContainer
+            "surface_container_high" -> if (amoledDark) scheme.neutralPalette.tone(15) else scheme.surfaceContainerHigh
+            "surface_container_highest" -> if (amoledDark) scheme.neutralPalette.tone(20) else scheme.surfaceContainerHighest
+            "outline" -> scheme.outline
+            "outline_variant" -> scheme.outlineVariant
+            "inverse_surface" -> scheme.inverseSurface
+            "inverse_on_surface" -> scheme.inverseOnSurface
+            "scrim" -> scheme.scrim
+            "shadow" -> scheme.shadow
+            "primary_fixed" -> scheme.primaryFixed
+            "primary_fixed_dim" -> scheme.primaryFixedDim
+            "on_primary_fixed" -> scheme.onPrimaryFixed
+            "on_primary_fixed_variant", "on_primary_fixed_dim" -> scheme.onPrimaryFixedVariant
+            "secondary_fixed" -> scheme.secondaryFixed
+            "secondary_fixed_dim" -> scheme.secondaryFixedDim
+            "on_secondary_fixed" -> scheme.onSecondaryFixed
+            "on_secondary_fixed_variant", "on_secondary_fixed_dim" -> scheme.onSecondaryFixedVariant
+            "tertiary_fixed" -> scheme.tertiaryFixed
+            "tertiary_fixed_dim" -> scheme.tertiaryFixedDim
+            "on_tertiary_fixed" -> scheme.onTertiaryFixed
+            "on_tertiary_fixed_variant", "on_tertiary_fixed_dim" -> scheme.onTertiaryFixedVariant
+            else -> null
+        }
+        if (resolved != null) return resolved
+
+        val idx = base.lastIndexOf('_')
+        if (idx <= 0 || idx >= base.length - 1) return null
+        val prefix = base.substring(0, idx)
+        val num = base.substring(idx + 1).toIntOrNull() ?: return null
+        val shadePalette: TonalPalette? = when (prefix) {
+            "a1" -> scheme.primaryPalette
+            "a2" -> scheme.secondaryPalette
+            "a3" -> scheme.tertiaryPalette
+            "n1" -> scheme.neutralPalette
+            "n2" -> scheme.neutralVariantPalette
+            else -> null
+        }
+        if (shadePalette != null) {
+            val tone = shadeToTone(num) ?: return null
+            return shadePalette.tone(tone)
+        }
+        val tonePalette: TonalPalette? = when (prefix) {
+            "primary" -> scheme.primaryPalette
+            "secondary" -> scheme.secondaryPalette
+            "tertiary" -> scheme.tertiaryPalette
+            "neutral" -> scheme.neutralPalette
+            "neutral_variant" -> scheme.neutralVariantPalette
+            else -> null
+        }
+        if (tonePalette != null && num in 0..100) {
+            return tonePalette.tone(num)
+        }
+        return null
     }
 
     /** Возвращает цвет из Monet (если активна Monet-тема) либо из текущей активной темы через выбранную палитру MD3 DynamicScheme. */
@@ -2179,31 +2386,14 @@ object AppearanceConfig {
         var seed = Theme.getColor(Theme.key_featuredStickers_addButton)
         if (seed == 0) seed = Theme.getColor(Theme.key_chats_actionBackground)
         if (seed == 0) seed = if (defaultColor != 0) defaultColor else 0xFF4285F4.toInt()
-        val scheme = createDynamicScheme(monetPaletteStyle(), Hct.fromInt(seed), Theme.isCurrentThemeDark(), 0.0)
-        return when (token) {
-            "primary" -> scheme.primary
-            "on_primary" -> scheme.onPrimary
-            "primary_container" -> scheme.primaryContainer
-            "on_primary_container" -> scheme.onPrimaryContainer
-            "secondary" -> scheme.secondary
-            "on_secondary" -> scheme.onSecondary
-            "secondary_container" -> scheme.secondaryContainer
-            "on_secondary_container" -> scheme.onSecondaryContainer
-            "tertiary" -> scheme.tertiary
-            "on_tertiary" -> scheme.onTertiary
-            "tertiary_container" -> scheme.tertiaryContainer
-            "on_tertiary_container" -> scheme.onTertiaryContainer
-            "surface_container_high" -> scheme.surfaceContainerHigh
-            "surface" -> scheme.surface
-            "on_surface" -> scheme.onSurface
-            "a1_600" -> seed
-            "a1_400" -> { val h = Hct.fromInt(seed); h.tone = 60.0; h.toInt() }
-            "a1_800" -> { val h = Hct.fromInt(seed); h.tone = 24.0; h.toInt() }
-            "a1_900" -> { val h = Hct.fromInt(seed); h.tone = 14.0; h.toInt() }
-            "a2_600" -> scheme.secondary
-            "a3_600" -> scheme.tertiary
-            else -> if (defaultColor != 0) defaultColor else seed
+        val isDark = when {
+            token.endsWith("_light") -> false
+            token.endsWith("_dark") -> true
+            else -> Theme.isCurrentThemeDark()
         }
+        val scheme = createDynamicScheme(monetPaletteStyle(), Hct.fromInt(seed or 0xFF000000.toInt()), isDark, 0.0)
+        val resolved = resolveSchemeToken(scheme, token, isDark && isCurrentThemeAmoled())
+        return resolved ?: (if (defaultColor != 0) defaultColor else seed)
     }
 
     /** Сбрасывает настройки экрана Appearance к значениям по умолчанию. */

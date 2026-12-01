@@ -221,4 +221,7 @@
 <string name="BlockedRequests_many">%1$d заблокировано</string>
 <string name="BlockedRequests_other">%1$d заблокировано</string>
 <string name="AdBlockFiltersLoading">Загрузка фильтров…</string>
+    <string name="OEGeneralPushToken">Токен</string>
+    <string name="OEGeneralPushTokenChars">Есть (%1$d симв.)</string>
+    <string name="OEGeneralPushLast">Последний пуш</string>
 </resources>

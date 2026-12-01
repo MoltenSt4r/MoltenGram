@@ -10,6 +10,9 @@ import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
 import android.text.TextUtils;
 
+import androidx.core.graphics.ColorUtils;
+
+import com.google.android.material.color.utilities.DynamicScheme;
 import com.google.android.material.color.utilities.Hct;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -95,6 +98,8 @@ public final class ThemeKeyCatalog {
             }
             boolean isDark = Color.alpha(rawBg) >= 128 && AndroidUtilities.computePerceivedBrightness(rawBg) < 0.5f;
             int rawOpaqueBg = Color.alpha(rawBg) >= 128 ? (0xFF000000 | rawBg) : (isDark ? 0xFF141218 : 0xFFF7F7FA);
+            boolean isAmoled = isDark && (ColorUtils.calculateLuminance(rawOpaqueBg) < 0.005
+                    || app.exteraless.appearance.AppearanceConfig.isCurrentThemeAmoled());
 
             int rawAccent = Theme.getColor(Theme.key_featuredStickers_addButton);
             if (Color.alpha(rawAccent) < 180) {
@@ -104,12 +109,13 @@ public final class ThemeKeyCatalog {
 
             Hct bgHct = Hct.fromInt(rawOpaqueBg);
             Hct accentSeedHct = hasAccent ? Hct.fromInt(0xFF000000 | rawAccent) : bgHct;
-            double accentHue = accentSeedHct.getChroma() >= 8.0 ? accentSeedHct.getHue() : 215.0;
-            double accentChroma = accentSeedHct.getChroma() >= 8.0 ? accentSeedHct.getChroma() : 42.0;
+            if (accentSeedHct.getChroma() < 8.0) {
+                accentSeedHct = Hct.from(215.0, 42.0, isDark ? 80.0 : 40.0);
+            }
 
-            // Keep surface chroma low (M3 neutral/neutral-variant) so dark-tinted themes never collapse into one flat slab.
-            double neutralHue = bgHct.getChroma() >= 4.0 ? bgHct.getHue() : accentHue;
-            double neutralChroma = Math.min(6.0, Math.max(2.0, bgHct.getChroma() * 0.18));
+            int paletteStyle = app.exteraless.appearance.AppearanceConfig.monetPaletteStyle();
+            DynamicScheme scheme = app.exteraless.appearance.AppearanceConfig.createDynamicScheme(
+                    paletteStyle, accentSeedHct, isDark, 0.0);
 
             int background;
             int cardBg;
@@ -118,48 +124,49 @@ public final class ThemeKeyCatalog {
             int textPrimary;
             int textSecondary;
             int textMuted;
-            int accent;
-            int onAccent;
-            int secondaryContainer;
-            int onSecondaryContainer;
-            int outlineVariant;
+            int accent = 0xFF000000 | scheme.getPrimary();
+            int onAccent = 0xFF000000 | scheme.getOnPrimary();
+            int secondaryContainer = 0xFF000000 | scheme.getSecondaryContainer();
+            int onSecondaryContainer = 0xFF000000 | scheme.getOnSecondaryContainer();
+            int outlineVariant = 0xFF000000 | scheme.getOutlineVariant();
 
             if (isDark) {
-                background = 0xFF000000 | Hct.from(neutralHue, neutralChroma, 9.5).toInt();          // surfaceContainerLow
-                cardBg = 0xFF000000 | Hct.from(neutralHue, neutralChroma, 14.5).toInt();             // surfaceContainer
-                surfaceElevated = 0xFF000000 | Hct.from(neutralHue, neutralChroma, 19.5).toInt();    // surfaceContainerHigh
-                surfaceStrong = 0xFF000000 | Hct.from(neutralHue, neutralChroma, 24.5).toInt();      // surfaceContainerHighest
+                if (isAmoled) {
+                    background = 0xFF000000;
+                    cardBg = 0xFF000000 | scheme.neutralPalette.tone(6);
+                    surfaceElevated = 0xFF000000 | scheme.neutralPalette.tone(11);
+                    surfaceStrong = 0xFF000000 | scheme.neutralPalette.tone(16);
+                } else {
+                    background = 0xFF000000 | scheme.getSurfaceContainerLow();
+                    cardBg = 0xFF000000 | scheme.getSurfaceContainer();
+                    surfaceElevated = 0xFF000000 | scheme.getSurfaceContainerHigh();
+                    surfaceStrong = 0xFF000000 | scheme.getSurfaceContainerHighest();
+                }
 
-                textPrimary = 0xFF000000 | Hct.from(neutralHue, 3.0, 92.0).toInt();
-                textSecondary = 0xFF000000 | Hct.from(neutralHue, 5.0, 74.0).toInt();
-                textMuted = 0xFF000000 | Hct.from(neutralHue, 5.0, 56.0).toInt();
-
-                accent = 0xFF000000 | Hct.from(accentHue, Math.max(36.0, Math.min(64.0, accentChroma)), 80.0).toInt();
-                onAccent = 0xFF000000 | Hct.from(accentHue, Math.max(20.0, Math.min(44.0, accentChroma * 0.7)), 20.0).toInt();
-                secondaryContainer = 0xFF000000 | Hct.from(accentHue, Math.min(28.0, Math.max(16.0, accentChroma * 0.45)), 30.0).toInt();
-                onSecondaryContainer = 0xFF000000 | Hct.from(accentHue, Math.min(24.0, Math.max(14.0, accentChroma * 0.4)), 90.0).toInt();
-                outlineVariant = 0x1FFFFFFF;
+                textPrimary = 0xFF000000 | scheme.getOnSurface();
+                textSecondary = 0xFF000000 | scheme.getOnSurfaceVariant();
+                // Tone 72 on surfaceStrong (<= tone 22) guarantees >= 7:1 contrast (WCAG AA/AAA).
+                textMuted = 0xFF000000 | scheme.neutralVariantPalette.tone(72);
             } else {
-                background = 0xFF000000 | Hct.from(neutralHue, neutralChroma, 95.0).toInt();         // surfaceContainerLow
-                cardBg = 0xFF000000 | Hct.from(neutralHue, Math.min(2.0, neutralChroma), 99.5).toInt(); // surfaceContainer
-                surfaceElevated = 0xFF000000 | Hct.from(neutralHue, neutralChroma, 92.0).toInt();    // surfaceContainerHigh
-                surfaceStrong = 0xFF000000 | Hct.from(neutralHue, neutralChroma, 89.0).toInt();      // surfaceContainerHighest
+                background = 0xFF000000 | scheme.getSurfaceContainer();
+                cardBg = 0xFF000000 | scheme.getSurfaceContainerLowest();
+                surfaceElevated = 0xFF000000 | scheme.getSurfaceContainerHigh();
+                surfaceStrong = 0xFF000000 | scheme.getSurfaceContainerHighest();
 
-                textPrimary = 0xFF000000 | Hct.from(neutralHue, 4.0, 12.0).toInt();
-                textSecondary = 0xFF000000 | Hct.from(neutralHue, 6.0, 36.0).toInt();
-                textMuted = 0xFF000000 | Hct.from(neutralHue, 6.0, 52.0).toInt();
-
-                accent = 0xFF000000 | Hct.from(accentHue, Math.max(40.0, Math.min(68.0, accentChroma)), 40.0).toInt();
-                onAccent = 0xFFFFFFFF;
-                secondaryContainer = 0xFF000000 | Hct.from(accentHue, Math.min(30.0, Math.max(18.0, accentChroma * 0.45)), 90.0).toInt();
-                onSecondaryContainer = 0xFF000000 | Hct.from(accentHue, Math.min(32.0, Math.max(16.0, accentChroma * 0.5)), 14.0).toInt();
-                outlineVariant = 0x17000000;
+                textPrimary = 0xFF000000 | scheme.getOnSurface();
+                textSecondary = 0xFF000000 | scheme.getOnSurfaceVariant();
+                // Tone 38 on surfaceStrong (tone 90) guarantees >= 6.5:1 contrast (WCAG AA).
+                textMuted = 0xFF000000 | scheme.neutralVariantPalette.tone(38);
             }
 
             int hexPillBg = surfaceStrong;
             int hexPillText = isDark
-                    ? (0xFF000000 | Hct.from(neutralHue, 4.0, 82.0).toInt())
-                    : (0xFF000000 | Hct.from(neutralHue, 5.0, 30.0).toInt());
+                    ? (0xFF000000 | scheme.neutralPalette.tone(86))
+                    : (0xFF000000 | scheme.neutralPalette.tone(24));
+
+            int dividerColor = ColorUtils.setAlphaComponent(outlineVariant, isDark ? 0x66 : 0x55);
+            int handleColor = ColorUtils.setAlphaComponent(textSecondary, 0x66);
+            int selectorColor = ColorUtils.setAlphaComponent(textPrimary, isDark ? 0x1A : 0x12);
 
             return new EditorPalette(
                     isDark,
@@ -180,10 +187,10 @@ public final class ThemeKeyCatalog {
                     secondaryContainer,
                     textSecondary,
                     onSecondaryContainer,
-                    isDark ? 0x18FFFFFF : 0x12000000,
+                    dividerColor,
                     outlineVariant,
-                    isDark ? 0x4DFFFFFF : 0x33000000,
-                    isDark ? 0x1AFFFFFF : 0x10000000,
+                    handleColor,
+                    selectorColor,
                     surfaceElevated
             );
         }

@@ -69,11 +69,24 @@ public class Md3MediaCarouselView extends FrameLayout implements NotificationCen
     private ChatMessageCell parentCell;
     private long currentGroupId = 0;
     private boolean isHorizontalDrag;
+    private int targetItemWidth = AndroidUtilities.dp(200);
     private final ArrayList<CarouselItemObserver> fileObservers = new ArrayList<>();
     private int observedAccount = -1;
 
     public boolean isScrollingOrDragging() {
         return isHorizontalDrag || recyclerView.getScrollState() != RecyclerView.SCROLL_STATE_IDLE;
+    }
+
+    public boolean canScrollCarouselHorizontally(int direction) {
+        return recyclerView != null && recyclerView.canScrollHorizontally(direction);
+    }
+
+    public void scrollToPosition(int index) {
+        if (recyclerView != null && index >= 0 && index < messages.size()) {
+            try {
+                recyclerView.scrollToPosition(index);
+            } catch (Throwable ignore) {}
+        }
     }
 
     public Md3MediaCarouselView(@NonNull Context context) {
@@ -82,6 +95,7 @@ public class Md3MediaCarouselView extends FrameLayout implements NotificationCen
         recyclerView = new RecyclerView(context) {
             private float startX;
             private float startY;
+            private boolean dragDecided;
 
             @Override
             public boolean onInterceptTouchEvent(MotionEvent e) {
@@ -90,34 +104,36 @@ public class Md3MediaCarouselView extends FrameLayout implements NotificationCen
                     startX = e.getX();
                     startY = e.getY();
                     isHorizontalDrag = false;
-                    ViewParent p = getParent();
-                    if (p != null && (canScrollHorizontally(1) || canScrollHorizontally(-1))) {
-                        p.requestDisallowInterceptTouchEvent(true);
-                    }
+                    dragDecided = false;
                 } else if (action == MotionEvent.ACTION_MOVE) {
-                    float dx = Math.abs(e.getX() - startX);
+                    float rawDx = e.getX() - startX;
+                    float dx = Math.abs(rawDx);
                     float dy = Math.abs(e.getY() - startY);
-                    if (dx > dy && dx > AndroidUtilities.touchSlop) {
-                        if (canScrollHorizontally(1) || canScrollHorizontally(-1)) {
+                    if (!dragDecided && (dx > AndroidUtilities.touchSlop || dy > AndroidUtilities.touchSlop)) {
+                        dragDecided = true;
+                        int scrollDir = rawDx < 0 ? 1 : -1;
+                        if (dx > dy && rawDx != 0 && canScrollHorizontally(scrollDir)) {
                             isHorizontalDrag = true;
                             ViewParent p = getParent();
                             if (p != null) {
                                 p.requestDisallowInterceptTouchEvent(true);
                             }
                         } else {
+                            isHorizontalDrag = false;
                             ViewParent p = getParent();
                             if (p != null) {
                                 p.requestDisallowInterceptTouchEvent(false);
                             }
+                            if (dx > dy) {
+                                return false;
+                            }
                         }
-                    } else if (dy > dx && dy > AndroidUtilities.touchSlop && !isHorizontalDrag) {
-                        ViewParent p = getParent();
-                        if (p != null) {
-                            p.requestDisallowInterceptTouchEvent(false);
-                        }
+                    } else if (dragDecided && !isHorizontalDrag) {
+                        return false;
                     }
                 } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                     isHorizontalDrag = false;
+                    dragDecided = false;
                     ViewParent p = getParent();
                     if (p != null) {
                         p.requestDisallowInterceptTouchEvent(false);
@@ -129,20 +145,40 @@ public class Md3MediaCarouselView extends FrameLayout implements NotificationCen
             @Override
             public boolean onTouchEvent(MotionEvent e) {
                 int action = e.getActionMasked();
-                if (action == MotionEvent.ACTION_MOVE) {
-                    float dx = Math.abs(e.getX() - startX);
+                if (action == MotionEvent.ACTION_DOWN) {
+                    startX = e.getX();
+                    startY = e.getY();
+                    isHorizontalDrag = false;
+                    dragDecided = false;
+                } else if (action == MotionEvent.ACTION_MOVE) {
+                    float rawDx = e.getX() - startX;
+                    float dx = Math.abs(rawDx);
                     float dy = Math.abs(e.getY() - startY);
-                    if (dx > dy && dx > AndroidUtilities.touchSlop) {
-                        if (canScrollHorizontally(1) || canScrollHorizontally(-1)) {
+                    if (!dragDecided && (dx > AndroidUtilities.touchSlop || dy > AndroidUtilities.touchSlop)) {
+                        dragDecided = true;
+                        int scrollDir = rawDx < 0 ? 1 : -1;
+                        if (dx > dy && rawDx != 0 && canScrollHorizontally(scrollDir)) {
                             isHorizontalDrag = true;
                             ViewParent p = getParent();
                             if (p != null) {
                                 p.requestDisallowInterceptTouchEvent(true);
                             }
+                        } else {
+                            isHorizontalDrag = false;
+                            ViewParent p = getParent();
+                            if (p != null) {
+                                p.requestDisallowInterceptTouchEvent(false);
+                            }
+                            if (dx > dy) {
+                                return false;
+                            }
                         }
+                    } else if (dragDecided && !isHorizontalDrag) {
+                        return false;
                     }
                 } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                     isHorizontalDrag = false;
+                    dragDecided = false;
                     ViewParent p = getParent();
                     if (p != null) {
                         p.requestDisallowInterceptTouchEvent(false);
@@ -363,6 +399,25 @@ public class Md3MediaCarouselView extends FrameLayout implements NotificationCen
         boolean sameGroup = currentGroupId == group.groupId && messages.size() == nextMessages.size();
         boolean sameConfirmedAlbum = !sameGroup && currentGroupId != 0 && isSameAlbumOrder(nextMessages);
         boolean structureChanged = !sameGroup && !sameConfirmedAlbum;
+
+        float sumAspect = 0f;
+        int aspectCount = 0;
+        if (group.posArray != null) {
+            for (int i = 0; i < group.posArray.size(); i++) {
+                float ar = group.posArray.get(i).aspectRatio;
+                if (ar > 0f && !Float.isNaN(ar) && !Float.isInfinite(ar)) {
+                    sumAspect += Math.max(0.55f, Math.min(2.0f, ar));
+                    aspectCount++;
+                }
+            }
+        }
+        float avgAspect = aspectCount > 0 ? (sumAspect / aspectCount) : 1.0f;
+        int nextItemWidth = Math.round(AndroidUtilities.dp(200) * Math.max(0.88f, Math.min(1.2f, avgAspect)));
+        if (targetItemWidth != nextItemWidth) {
+            targetItemWidth = nextItemWidth;
+            structureChanged = true;
+        }
+
         currentGroupId = group.groupId;
         messages.clear();
         messages.addAll(nextMessages);
@@ -710,7 +765,7 @@ public class Md3MediaCarouselView extends FrameLayout implements NotificationCen
         @Override
         public CarouselViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
             MaskableFrameLayout frameLayout = new MaskableFrameLayout(parent.getContext());
-            int itemWidth = AndroidUtilities.dp(200);
+            int itemWidth = targetItemWidth;
             int itemHeight = ViewGroup.LayoutParams.MATCH_PARENT;
             RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(itemWidth, itemHeight);
             params.setMargins(AndroidUtilities.dp(4), AndroidUtilities.dp(4), AndroidUtilities.dp(4), AndroidUtilities.dp(4));
@@ -785,6 +840,11 @@ public class Md3MediaCarouselView extends FrameLayout implements NotificationCen
         @Override
         public void onBindViewHolder(@NonNull CarouselViewHolder holder, int position) {
             if (position < 0 || position >= messages.size()) return;
+            ViewGroup.LayoutParams lp = holder.itemView.getLayoutParams();
+            if (lp != null && lp.width != targetItemWidth) {
+                lp.width = targetItemWidth;
+                holder.itemView.setLayoutParams(lp);
+            }
             MessageObject message = messages.get(position);
             holder.bind(message, true);
         }

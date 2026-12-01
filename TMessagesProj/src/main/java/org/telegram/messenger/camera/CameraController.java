@@ -408,6 +408,10 @@ public class CameraController implements MediaRecorder.OnInfoListener {
             final boolean flipFront = session.isFlipFront();
             Camera camera = info.camera;
             try {
+                try {
+                    camera.cancelAutoFocus();
+                } catch (Throwable ignore) {
+                }
                 camera.takePicture(null, null, (data, camera1) -> {
                     Bitmap bitmap = null;
                     int orientation = 0;

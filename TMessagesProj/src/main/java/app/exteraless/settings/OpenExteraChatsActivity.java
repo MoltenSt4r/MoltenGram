@@ -808,9 +808,9 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
     private static final int UNLIMITED_TOTAL = 2;
     private static final int QUICK_TRANSITIONS_TOTAL = 2;
     private static final int CHAT_MENU_TOTAL = 13;
-    private static final int MESSAGE_MENU_TOTAL = 24;
+    private static final int MESSAGE_MENU_TOTAL = 25;
     private static final int MEDIA_VIEWER_MENU_TOTAL = 6;
-    private static final int ACTION_BAR_BUTTONS_TOTAL = 5;
+    private static final int ACTION_BAR_BUTTONS_TOTAL = 6;
     private static final int PAUSE_TOTAL = 3;
 
     private static int repliesSelectedCount() {
@@ -856,7 +856,8 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
                 NekoConfig.showRepeat.Bool(), NaConfig.INSTANCE.getShowRepeatAsCopy().Bool(),
                 NekoConfig.showDeleteDownloadedFile.Bool(), NekoConfig.showViewHistory.Bool(),
                 NekoConfig.showTranslate.Bool(), NaConfig.INSTANCE.getShowTranslateMessageLLM().Bool(),
-                NekoConfig.showShareMessages.Bool(), NekoConfig.showMessageHide.Bool(),
+                NekoConfig.showShareMessages.Bool(), ChatsConfig.showRepostToStory.Bool(),
+                NekoConfig.showMessageHide.Bool(),
                 NekoConfig.showReport.Bool(), NekoConfig.showAdminActions.Bool(),
                 NekoConfig.showChangePermissions.Bool(), NekoConfig.showMessageDetails.Bool());
     }
@@ -987,6 +988,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         NekoConfig.showTranslate.setConfigBool(enable);
         NaConfig.INSTANCE.getShowTranslateMessageLLM().setConfigBool(enable);
         NekoConfig.showShareMessages.setConfigBool(enable);
+        ChatsConfig.showRepostToStory.setConfigBool(enable);
         NekoConfig.showMessageHide.setConfigBool(enable);
         NekoConfig.showReport.setConfigBool(enable);
         NekoConfig.showAdminActions.setConfigBool(enable);
@@ -1025,6 +1027,10 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         setSeamlessSwitching(enable && isSeamlessSwitchingAvailable());
         ChatsConfig.extendedFramesPerSecond.setConfigBool(enable);
         ChatsConfig.cameraStabilization.setConfigBool(enable);
+        ChatsConfig.startWithWideAngleCamera.setConfigBool(enable);
+        if (ChatsConfig.cameraType() == CAMERA_TYPE_CAMERA_X || !enable) {
+            ChatsConfig.cameraMirrorMode.setConfigBool(enable && ChatsConfig.cameraType() == CAMERA_TYPE_CAMERA_X);
+        }
         reloadList();
     }
 
@@ -1511,6 +1517,20 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
     @Override
     protected java.util.List<CollapsibleGroup> collapsibleGroups() {
         return java.util.Arrays.asList(
+                new CollapsibleGroup(() -> repliesExpanded, expanded -> repliesExpanded = expanded),
+                new CollapsibleGroup(() -> hideReactionsExpanded, expanded -> hideReactionsExpanded = expanded),
+                new CollapsibleGroup(() -> unlimitedExpanded, expanded -> unlimitedExpanded = expanded),
+                new CollapsibleGroup(() -> quickTransitionExpanded, expanded -> quickTransitionExpanded = expanded),
+                new CollapsibleGroup(() -> chatMenuExpanded, expanded -> chatMenuExpanded = expanded),
+                new CollapsibleGroup(() -> messageMenuExpanded, expanded -> messageMenuExpanded = expanded),
+                new CollapsibleGroup(() -> mediaViewerMenuExpanded, expanded -> mediaViewerMenuExpanded = expanded),
+                new CollapsibleGroup(() -> actionBarButtonsExpanded, expanded -> actionBarButtonsExpanded = expanded),
+                new CollapsibleGroup(() -> extendedSettingsExpanded, expanded -> extendedSettingsExpanded = expanded),
+                new CollapsibleGroup(() -> pauseExpanded, expanded -> pauseExpanded = expanded),
+                new CollapsibleGroup(() -> premiumElementsExpanded, expanded -> premiumElementsExpanded = expanded),
+                new CollapsibleGroup(() -> deleteMenuExpanded, expanded -> deleteMenuExpanded = expanded),
+                new CollapsibleGroup(() -> askWhenExpanded, expanded -> askWhenExpanded = expanded),
+                new CollapsibleGroup(() -> stripTrackingExpanded, expanded -> stripTrackingExpanded = expanded),
                 new CollapsibleGroup(() -> chatsMoreExpanded, expanded -> chatsMoreExpanded = expanded),
                 new CollapsibleGroup(() -> messagesMoreExpanded, expanded -> messagesMoreExpanded = expanded));
     }

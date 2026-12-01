@@ -1031,11 +1031,15 @@ public class TranslateController extends BaseController {
                 loadingSummarizations.remove(id);
                 callback.run(text);
             }, (code, error) -> {
+                if (!app.exteraless.ai.TelegramAiReplacement.replacesSummaries(currentAccount)) {
+                    sendNativeSummarize(id, message, language, callback);
+                    return;
+                }
                 final BaseFragment lastFragment = LaunchActivity.getSafeLastFragment();
                 final long now = System.currentTimeMillis();
                 if (lastFragment != null && now - lastSummaryErrorBulletinTime > 5000) {
                     lastSummaryErrorBulletinTime = now;
-                    com.exteragram.messenger.ai.AiController.showErrorBulletin(lastFragment, code);
+                    com.exteragram.messenger.ai.AiController.showErrorBulletin(lastFragment, code, error);
                 }
                 loadingSummarizations.remove(id);
                 callback.run(null);
@@ -1043,6 +1047,15 @@ public class TranslateController extends BaseController {
             return;
         }
 
+        sendNativeSummarize(id, message, language, callback);
+    }
+
+    private void sendNativeSummarize(
+        int id,
+        MessageObject message,
+        @Nullable String language,
+        Utilities.Callback<TLRPC.TL_textWithEntities> callback
+    ) {
         final TLRPC.TL_messages_summarizeText req = new TLRPC.TL_messages_summarizeText();
         req.peer = MessagesController.getInstance(currentAccount).getInputPeer(message.getDialogId());
         req.id = message.getId();

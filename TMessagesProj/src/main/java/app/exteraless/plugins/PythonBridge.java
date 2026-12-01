@@ -51,6 +51,10 @@ public final class PythonBridge {
         FileLog.d("[plugin:" + pluginId + "] " + message);
     }
 
+    public static void logStream(String pluginId, String level, String message) {
+        PluginLog.append(pluginId, level, message);
+    }
+
     // ---------- регистрация хуков ----------
 
     public static void addRequestHook(String pluginId, String requestName, boolean matchSubstring, int priority) {

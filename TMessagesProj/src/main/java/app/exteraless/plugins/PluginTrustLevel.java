@@ -6,6 +6,7 @@ import org.telegram.messenger.FileLog;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Уровень доступа плагина — один рычаг вместо семи не связанных тумблеров.
@@ -39,6 +40,8 @@ public final class PluginTrustLevel {
     /** Уровень новых установок. По умолчанию плагинам доверяем, как в Telegram/extera. */
     public static final int DEFAULT = TRUSTED;
 
+    private static final ConcurrentHashMap<String, Integer> LEVEL_CACHE = new ConcurrentHashMap<>();
+
     private PluginTrustLevel() {
     }
 
@@ -47,6 +50,10 @@ public final class PluginTrustLevel {
     }
 
     private static SharedPreferences prefs() {
+        SharedPreferences grants = PluginGrantStore.get();
+        if (grants != null) {
+            return grants;
+        }
         return PluginsController.getInstance().getPreferences();
     }
 
@@ -57,17 +64,27 @@ public final class PluginTrustLevel {
      * как «после обновления всё сломалось».
      */
     public static int getLevel(String pluginId) {
+        if (pluginId == null) {
+            return DEFAULT;
+        }
+        Integer cached = LEVEL_CACHE.get(pluginId);
+        if (cached != null) {
+            return cached;
+        }
         SharedPreferences p = prefs();
-        if (p == null || pluginId == null) {
+        if (p == null) {
             return DEFAULT;
         }
         String key = prefsKey(pluginId);
+        int level;
         if (p.contains(key)) {
-            return clamp(p.getInt(key, DEFAULT));
+            level = clamp(p.getInt(key, DEFAULT));
+        } else {
+            level = migrate(pluginId);
+            p.edit().putInt(key, level).apply();
         }
-        int migrated = migrate(pluginId);
-        p.edit().putInt(key, migrated).apply();
-        return migrated;
+        LEVEL_CACHE.put(pluginId, level);
+        return level;
     }
 
     /** Уровень для плагина, установленного до появления рычага. */
@@ -97,7 +114,15 @@ public final class PluginTrustLevel {
         }
         int value = clamp(level);
         p.edit().putInt(prefsKey(pluginId), value).apply();
+        LEVEL_CACHE.put(pluginId, value);
         PluginPermissions.invalidateCache();
+        if (value < TRUSTED && app.exteraless.plugins.xposed.XposedHooks.isReady()) {
+            try {
+                PluginSinkGate.installForPlugin(pluginId);
+            } catch (Throwable t) {
+                FileLog.e("PluginTrustLevel: sink gate upgrade failed", t);
+            }
+        }
         if (value == ISOLATED) {
             PluginPermissions.setGranted(pluginId, new ArrayList<>());
         } else if (value == GATED) {
@@ -132,6 +157,7 @@ public final class PluginTrustLevel {
         SharedPreferences p = prefs();
         if (p != null && pluginId != null) {
             p.edit().remove(prefsKey(pluginId)).apply();
+            LEVEL_CACHE.remove(pluginId);
             PluginPermissions.invalidateCache();
         }
     }

@@ -348,7 +348,8 @@ public class SlideChooseView extends View {
         }
         final float trackHeight = AndroidUtilities.dp(thicknessDp);
         final float thumbWidth = AndroidUtilities.dp(Math.max(3, Math.round(thicknessDp * 0.25f)));
-        final float thumbHeight = Math.min(getMeasuredHeight(), AndroidUtilities.dp(Math.max(20, thicknessDp + 28)));
+        final float maxThumbHeight = Math.max(trackHeight + AndroidUtilities.dp(8), getMeasuredHeight() - AndroidUtilities.dp(6));
+        final float thumbHeight = Math.min(maxThumbHeight, Math.max(trackHeight + AndroidUtilities.dp(12), AndroidUtilities.dp(Math.max(20, thicknessDp + 16))));
         final float gap = AndroidUtilities.dp(Math.max(2, Math.round(thicknessDp * 0.25f)));
         final float radius = trackHeight / 2f;
         final float thumbRadius = thumbWidth / 2f;
@@ -366,28 +367,52 @@ public class SlideChooseView extends View {
         }
 
         int accent = getThemedColor(Theme.key_switchTrackChecked);
-        boolean isDark = !Theme.isCurrentThemeDay();
+        boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : !Theme.isCurrentThemeDay();
 
         int activeColor, inactiveColor, thumbColor, activeDotColor, inactiveDotColor;
-        if (app.exteraless.appearance.AppearanceConfig.switchExpressiveColors() || NaConfig.INSTANCE.getSliderStyle().Int() == SeekBarView.SLIDER_STYLE_MD3) {
-            float[] hsl = new float[3];
-            androidx.core.graphics.ColorUtils.colorToHSL(accent, hsl);
-            if (isDark) {
-                float[] actHsl = new float[]{hsl[0], Math.min(1f, hsl[1] * 0.95f), 0.84f};
-                activeColor = androidx.core.graphics.ColorUtils.HSLToColor(actHsl);
-                float[] inactHsl = new float[]{hsl[0], Math.min(1f, hsl[1] * 0.65f), 0.22f};
-                inactiveColor = androidx.core.graphics.ColorUtils.HSLToColor(inactHsl);
-                thumbColor = activeColor;
-                activeDotColor = inactiveColor;
-                inactiveDotColor = activeColor;
+        if (app.exteraless.appearance.AppearanceConfig.switchExpressiveColors()) {
+            boolean resolvedFromMonet = false;
+            if (resourcesProvider == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                    && Theme.getActiveTheme() != null && Theme.getActiveTheme().isMonet()) {
+                String suffix = isDark ? "_dark" : "_light";
+                Integer mPrimary = tw.nekomimi.nekogram.helpers.MonetHelper.getColorOrNull("primary" + suffix);
+                Integer mOnPrimary = tw.nekomimi.nekogram.helpers.MonetHelper.getColorOrNull("on_primary" + suffix);
+                Integer mSecContainer = tw.nekomimi.nekogram.helpers.MonetHelper.getColorOrNull("secondary_container" + suffix);
+                Integer mOnSecContainer = tw.nekomimi.nekogram.helpers.MonetHelper.getColorOrNull("on_secondary_container" + suffix);
+                if (mPrimary != null && mSecContainer != null) {
+                    activeColor = mPrimary | 0xFF000000;
+                    inactiveColor = mSecContainer | 0xFF000000;
+                    thumbColor = activeColor;
+                    activeDotColor = mOnPrimary != null ? (mOnPrimary | 0xFF000000) : inactiveColor;
+                    inactiveDotColor = mOnSecContainer != null ? (mOnSecContainer | 0xFF000000) : activeColor;
+                    resolvedFromMonet = true;
+                } else {
+                    activeColor = accent;
+                    inactiveColor = getThemedColor(Theme.key_switchTrack);
+                    thumbColor = accent;
+                    activeDotColor = inactiveColor;
+                    inactiveDotColor = activeColor;
+                }
             } else {
-                float[] actHsl = new float[]{hsl[0], Math.min(1f, hsl[1] * 1.0f), 0.38f};
-                activeColor = androidx.core.graphics.ColorUtils.HSLToColor(actHsl);
-                float[] inactHsl = new float[]{hsl[0], Math.min(1f, hsl[1] * 0.55f), 0.88f};
-                inactiveColor = androidx.core.graphics.ColorUtils.HSLToColor(inactHsl);
-                thumbColor = activeColor;
+                activeColor = accent;
+                inactiveColor = getThemedColor(Theme.key_switchTrack);
+                thumbColor = accent;
                 activeDotColor = inactiveColor;
                 inactiveDotColor = activeColor;
+            }
+            if (!resolvedFromMonet) {
+                com.google.android.material.color.utilities.DynamicScheme scheme =
+                        app.exteraless.appearance.AppearanceConfig.createDynamicScheme(
+                                app.exteraless.appearance.AppearanceConfig.monetPaletteStyle(),
+                                com.google.android.material.color.utilities.Hct.fromInt(accent | 0xFF000000),
+                                isDark,
+                                0.0
+                        );
+                activeColor = scheme.getPrimary() | 0xFF000000;
+                inactiveColor = scheme.getSecondaryContainer() | 0xFF000000;
+                thumbColor = activeColor;
+                activeDotColor = scheme.getOnPrimary() | 0xFF000000;
+                inactiveDotColor = scheme.getOnSecondaryContainer() | 0xFF000000;
             }
         } else {
             activeColor = accent;

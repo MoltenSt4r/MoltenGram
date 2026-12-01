@@ -1,5 +1,6 @@
 package app.exteraless.ai;
 
+import android.os.Build;
 import android.text.TextUtils;
 
 import java.util.ArrayList;
@@ -9,6 +10,7 @@ import java.util.Objects;
 import app.exteraless.ai.data.Role;
 import app.exteraless.ai.data.Service;
 import app.exteraless.ai.data.Suggestions;
+import app.exteraless.ai.network.OnDeviceNanoClient;
 
 public final class AiController {
 
@@ -21,10 +23,52 @@ public final class AiController {
             return false;
         }
         if (service.isOnDevice()) {
-            return true;
+            if (Build.VERSION.SDK_INT >= 26 && OnDeviceNanoClient.isReadyCached()) {
+                return true;
+            }
+            return getFallbackCloudService() != null;
         }
-        return !TextUtils.isEmpty(service.getKey())
-                && !TextUtils.isEmpty(service.getUrl()) && !TextUtils.isEmpty(service.getModel());
+        return isConfiguredCloudService(service);
+    }
+
+    public static boolean isConfiguredCloudService(Service service) {
+        return service != null
+                && !service.isOnDevice()
+                && !TextUtils.isEmpty(service.getKey())
+                && !TextUtils.isEmpty(service.getUrl())
+                && !TextUtils.isEmpty(service.getModel());
+    }
+
+    public static Service getFallbackCloudService() {
+        String configuredId = AiConfig.getFallbackServiceId();
+        if (AiConfig.FALLBACK_NONE.equals(configuredId)) {
+            return null;
+        }
+        ArrayList<Service> services = AiConfig.getServices();
+        if (!TextUtils.isEmpty(configuredId)) {
+            for (Service candidate : services) {
+                if (Objects.equals(candidate.getId(), configuredId)
+                        && isConfiguredCloudService(candidate)) {
+                    return candidate;
+                }
+            }
+        }
+        for (Service candidate : services) {
+            if (isConfiguredCloudService(candidate)) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    public static List<Service> getConfiguredCloudServices() {
+        ArrayList<Service> out = new ArrayList<>();
+        for (Service candidate : AiConfig.getServices()) {
+            if (isConfiguredCloudService(candidate)) {
+                out.add(candidate);
+            }
+        }
+        return out;
     }
 
     public static Service getSelected() {
@@ -54,6 +98,9 @@ public final class AiController {
     public static void removeService(Service service) {
         if (service == null) {
             return;
+        }
+        if (Objects.equals(AiConfig.getFallbackServiceId(), service.getId())) {
+            AiConfig.setFallbackServiceId(null);
         }
         ArrayList<Service> services = AiConfig.getServices();
         services.removeIf(item -> Objects.equals(item.getId(), service.getId()));

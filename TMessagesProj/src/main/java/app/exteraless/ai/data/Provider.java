@@ -2,6 +2,8 @@ package app.exteraless.ai.data;
 
 import android.text.TextUtils;
 
+import org.telegram.messenger.R;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -11,11 +13,6 @@ public final class Provider {
     private static final String FAVICON = "https://www.google.com/s2/favicons?domain=%s&sz=64";
 
     public static final List<Provider> PRESETS = new ArrayList<>(Arrays.asList(
-            new Provider("gemini-nano", "Gemini Nano (On-device)",
-                    app.exteraless.ai.network.OnDeviceNanoClient.SCHEME,
-                    app.exteraless.ai.network.OnDeviceNanoClient.DEFAULT_MODEL,
-                    null,
-                    "gemini.google.com"),
             new Provider("gemini", "Gemini",
                     "https://generativelanguage.googleapis.com/v1beta/openai",
                     "gemini-3.5-flash",
@@ -45,7 +42,13 @@ public final class Provider {
                     "https://api.perplexity.ai",
                     "sonar",
                     "https://www.perplexity.ai/settings/api",
-                    "perplexity.ai")));
+                    "perplexity.ai"),
+            new Provider("gemini-nano", "Gemini Nano (On-device)",
+                    app.exteraless.ai.network.OnDeviceNanoClient.SCHEME,
+                    app.exteraless.ai.network.OnDeviceNanoClient.DEFAULT_MODEL,
+                    null,
+                    null,
+                    R.drawable.ai_chat)));
 
     private final String id;
     private final String title;
@@ -53,15 +56,22 @@ public final class Provider {
     private final String model;
     private final String keyUrl;
     private final String iconDomain;
+    private final int iconRes;
 
     private Provider(String id, String title, String url, String model, String keyUrl,
                      String iconDomain) {
+        this(id, title, url, model, keyUrl, iconDomain, 0);
+    }
+
+    private Provider(String id, String title, String url, String model, String keyUrl,
+                     String iconDomain, int iconRes) {
         this.id = id;
         this.title = title;
         this.url = url;
         this.model = model;
         this.keyUrl = keyUrl;
         this.iconDomain = iconDomain;
+        this.iconRes = iconRes;
     }
 
     public String getId() {
@@ -86,6 +96,10 @@ public final class Provider {
 
     public String getIconUrl() {
         return TextUtils.isEmpty(iconDomain) ? null : String.format(FAVICON, iconDomain);
+    }
+
+    public int getIconRes() {
+        return iconRes;
     }
 
     public static Provider matching(String url) {

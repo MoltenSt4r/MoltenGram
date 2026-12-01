@@ -77,4 +77,13 @@ public final class PluginRuntime {
         int[] depth = PYTHON_DEPTH.get();
         return depth != null && depth[0] > 0;
     }
+
+    /** Ultra-fast check (~5 ns): true iff this thread is inside plugin or Python callback code. */
+    public static boolean isInPlugin() {
+        if (CURRENT.get() != null) {
+            return true;
+        }
+        int[] depth = PYTHON_DEPTH.get();
+        return depth != null && depth[0] > 0;
+    }
 }

@@ -1213,8 +1213,10 @@ public class StickerMakerView extends FrameLayout implements NotificationCenter.
             if (selectedObject.orientation / 90 % 2 != 0) {
                 float dxy = (selectedObject.getImage().getHeight() - selectedObject.getImage().getWidth()) / 2f;
                 matrix.postTranslate(dxy, -dxy);
+                matrix.postScale(filteredBitmap.getWidth() / (float) selectedObject.getDarkMaskImage().getHeight(), filteredBitmap.getHeight() / (float) selectedObject.getDarkMaskImage().getWidth());
+            } else {
+                matrix.postScale(filteredBitmap.getWidth() / (float) selectedObject.getDarkMaskImage().getWidth(), filteredBitmap.getHeight() / (float) selectedObject.getDarkMaskImage().getHeight());
             }
-            matrix.postScale(filteredBitmap.getWidth() / (float) selectedObject.getDarkMaskImage().getHeight(), filteredBitmap.getHeight() / (float) selectedObject.getDarkMaskImage().getWidth());
             canvas.drawBitmap(selectedObject.getDarkMaskImage(), matrix, maskPaint);
         } else {
             canvas.drawBitmap(selectedObject.getDarkMaskImage(), null, dstRect, maskPaint);

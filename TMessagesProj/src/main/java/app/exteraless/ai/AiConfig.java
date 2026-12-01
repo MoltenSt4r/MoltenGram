@@ -25,6 +25,8 @@ public final class AiConfig {
     public static final Service DEFAULT_SERVICE = new Service("default",
             Provider.PRESETS.get(0).getUrl(), Provider.PRESETS.get(0).getModel(), null);
 
+    public static final String FALLBACK_NONE = "none";
+
     private static final String KEY_HISTORY = "history";
     private static final String KEY_ROLES = "roles";
     private static final String KEY_SERVICES = "services";
@@ -36,9 +38,11 @@ public final class AiConfig {
     private static final String KEY_DISABLE_TOOLS = "disableTools";
     private static final String KEY_SELECTED_SERVICE_ID = "selectedServiceId";
     private static final String KEY_SELECTED_SERVICE_HASH = "selectedService";
+    private static final String KEY_FALLBACK_SERVICE_ID = "fallbackServiceId";
     private static final String KEY_SELECTED_ROLE = "selectedRole";
     private static final String KEY_REPLACE_TELEGRAM_EDITOR = "replaceTelegramEditor";
     private static final String KEY_REPLACE_TELEGRAM_SUMMARIES = "replaceTelegramSummaries";
+    private static final String KEY_NANO_AVAILABLE_CACHED = "nanoAvailableCached";
 
     private static final Gson GSON = new Gson();
 
@@ -118,6 +122,26 @@ public final class AiConfig {
         getEditor().putBoolean(KEY_REPLACE_TELEGRAM_SUMMARIES, value).apply();
     }
 
+    public static boolean getNanoAvailableCached() {
+        return getPreferences().getBoolean(KEY_NANO_AVAILABLE_CACHED, false);
+    }
+
+    public static void setNanoAvailableCached(boolean value) {
+        getEditor().putBoolean(KEY_NANO_AVAILABLE_CACHED, value).apply();
+    }
+
+    public static String getFallbackServiceId() {
+        return getPreferences().getString(KEY_FALLBACK_SERVICE_ID, null);
+    }
+
+    public static void setFallbackServiceId(String value) {
+        if (value == null) {
+            getEditor().remove(KEY_FALLBACK_SERVICE_ID).apply();
+        } else {
+            getEditor().putString(KEY_FALLBACK_SERVICE_ID, value).apply();
+        }
+    }
+
     public static String getSelectedServiceId() {
         return getPreferences().getString(KEY_SELECTED_SERVICE_ID, null);
     }
@@ -154,6 +178,14 @@ public final class AiConfig {
         for (Service service : services) {
             if (service.ensureId()) {
                 changed = true;
+            }
+            if (service.isOnDevice()) {
+                String canonical = app.exteraless.ai.network.OnDeviceNanoClient.SCHEME;
+                if (!canonical.equals(Service.normalizeUrl(service.getUrl()))
+                        || "https://gemini-nano".equalsIgnoreCase(service.getUrl())) {
+                    service.setUrl(canonical);
+                    changed = true;
+                }
             }
         }
         if (changed) {
@@ -198,7 +230,7 @@ public final class AiConfig {
     public static Service getSelectedService() {
         ArrayList<Service> services = getServices();
         if (services.isEmpty()) {
-            return DEFAULT_SERVICE;
+            return DEFAULT_SERVICE.copy();
         }
         String selectedId = getSelectedServiceId();
         if (!TextUtils.isEmpty(selectedId)) {

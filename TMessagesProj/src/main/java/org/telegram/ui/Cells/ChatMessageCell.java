@@ -661,6 +661,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             return false;
         }
 
+        default boolean drawsCarouselTimeAfter() {
+            return false;
+        }
+
         default void didToggleCarouselItemSelection(ChatMessageCell cell, MessageObject message) {
         }
 
@@ -1107,6 +1111,30 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private boolean groupPhotoInvisible;
     private app.exteraless.appearance.Md3MediaCarouselView md3MediaCarouselView;
 
+    public static boolean shouldUseCarousel(MessageObject.GroupedMessages group) {
+        if (group == null || group.isDocuments || group.messages == null || group.messages.size() <= 1 || !app.exteraless.appearance.AppearanceConfig.mediaGroupCarousel()) {
+            return false;
+        }
+        for (int i = 0; i < group.messages.size(); i++) {
+            MessageObject m = group.messages.get(i);
+            if (m == null) {
+                continue;
+            }
+            if (m.hasMediaSpoilers()
+                    || m.hasExtendedMedia()
+                    || m.hasExtendedMediaPreview()
+                    || m.hasPaidMediaPreview()
+                    || m.type == MessageObject.TYPE_PAID_MEDIA
+                    || m.type == MessageObject.TYPE_EXTENDED_MEDIA_PREVIEW
+                    || m.isSecretMedia()
+                    || m.needDrawBluredPreview()
+                    || (m.messageOwner != null && (m.messageOwner.ttl > 0 || (getMedia(m.messageOwner) != null && getMedia(m.messageOwner).ttl_seconds > 0)))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public static MessageObject getCarouselPrimaryMessage(MessageObject.GroupedMessages group) {
         if (group == null || group.messages == null || group.messages.isEmpty()) {
             return null;
@@ -1126,7 +1154,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (md3MediaCarouselView != null && md3MediaCarouselView.getVisibility() == VISIBLE) {
             return false;
         }
-        if (currentMessagesGroup != null && !currentMessagesGroup.isDocuments && currentMessagesGroup.messages.size() > 1 && app.exteraless.appearance.AppearanceConfig.mediaGroupCarousel()) {
+        if (shouldUseCarousel(currentMessagesGroup)) {
             MessageObject primary = getCarouselPrimaryMessage(currentMessagesGroup);
             if (primary != null && currentMessageObject != null) {
                 return primary.getId() != currentMessageObject.getId();
@@ -1140,7 +1168,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (md3MediaCarouselView != null && md3MediaCarouselView.getVisibility() == VISIBLE) {
             return true;
         }
-        return currentMessagesGroup != null && !currentMessagesGroup.isDocuments && currentMessagesGroup.messages.size() > 1 && app.exteraless.appearance.AppearanceConfig.mediaGroupCarousel() && !isSiblingGroupCarouselMessage();
+        return shouldUseCarousel(currentMessagesGroup) && !isSiblingGroupCarouselMessage();
     }
 
     public boolean isCarouselSelectionActive() {
@@ -1299,7 +1327,21 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     @Override
+    public boolean onInterceptTouchEvent(MotionEvent ev) {
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            lastTouchX = getEventX(ev);
+            lastTouchY = getEventY(ev);
+        }
+        return super.onInterceptTouchEvent(ev);
+    }
+
+    @Override
     public boolean canScrollHorizontally(int direction) {
+        if (isMediaCarouselMessage() && md3MediaCarouselView != null && md3MediaCarouselView.getVisibility() == VISIBLE
+                && lastTouchX >= md3MediaCarouselView.getLeft() && lastTouchX <= md3MediaCarouselView.getRight()
+                && lastTouchY >= md3MediaCarouselView.getTop() && lastTouchY <= md3MediaCarouselView.getBottom()) {
+            return md3MediaCarouselView.canScrollCarouselHorizontally(direction);
+        }
         if (currentMessageObject != null && currentMessageObject.type == MessageObject.TYPE_ARTICLE && currentMessageObject.richLayout != null
                 && currentMessageObject.richLayout.canScrollHorizontallyAt(lastTouchY - textY)) {
             return true;
@@ -6228,6 +6270,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return null;
     }
 
+    public void scrollCarouselToIndex(int index) {
+        if (isMediaCarouselMessage() && md3MediaCarouselView != null) {
+            md3MediaCarouselView.scrollToPosition(index);
+        }
+    }
+
     public ImageReceiver getBlurredPhotoImage() {
         return blurredPhotoImage;
     }
@@ -6690,7 +6738,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     public MultiLayoutTypingAnimator botDraftTypingAnimator;
 
     private void setMessageContent(MessageObject messageObject, MessageObject.GroupedMessages groupedMessages, boolean bottomNear, boolean topNear, boolean firstInChat, boolean lastInChatList) {
-        if (md3MediaCarouselView != null && (groupedMessages == null || groupedMessages.messages.size() <= 1 || groupedMessages.isDocuments || !app.exteraless.appearance.AppearanceConfig.mediaGroupCarousel())) {
+        if (md3MediaCarouselView != null && !shouldUseCarousel(groupedMessages)) {
             md3MediaCarouselView.setVisibility(GONE);
         }
         if (groupedMessages != null) {
@@ -6852,7 +6900,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 currentMessagesGroup = null;
                 currentPosition = null;
             }
-            if (currentMessagesGroup != null && !currentMessagesGroup.isDocuments && currentMessagesGroup.messages.size() > 1 && app.exteraless.appearance.AppearanceConfig.mediaGroupCarousel()) {
+            if (shouldUseCarousel(currentMessagesGroup)) {
                 MessageObject primary = getCarouselPrimaryMessage(currentMessagesGroup);
                 boolean isPrimary = primary != null && currentMessageObject != null && primary.getId() == currentMessageObject.getId();
                 if (isPrimary) {
@@ -10046,24 +10094,32 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                                 backgroundWidth = availableWidth;
                                 photoWidth = backgroundWidth - dp(20);
                             }
-                            photoHeight = AndroidUtilities.dp(220);
+                            float sumAspect = 0f;
+                            int aspectCount = 0;
+                            if (currentMessagesGroup != null && currentMessagesGroup.posArray != null) {
+                                for (int i = 0; i < currentMessagesGroup.posArray.size(); i++) {
+                                    float ar = currentMessagesGroup.posArray.get(i).aspectRatio;
+                                    if (ar > 0f && !Float.isNaN(ar) && !Float.isInfinite(ar)) {
+                                        sumAspect += Math.max(0.55f, Math.min(2.0f, ar));
+                                        aspectCount++;
+                                    }
+                                }
+                            }
+                            float avgAspect = aspectCount > 0 ? (sumAspect / aspectCount) : 1.0f;
+                            int heroWidth;
+                            if (currentMessagesGroup != null && currentMessagesGroup.messages != null && currentMessagesGroup.messages.size() == 2) {
+                                heroWidth = Math.max(dp(140), Math.round((photoWidth - dp(8)) * 0.78f));
+                            } else {
+                                heroWidth = Math.round(dp(200) * Math.max(0.88f, Math.min(1.2f, avgAspect)));
+                            }
+                            photoHeight = Math.max(dp(140), Math.min(dp(280), Math.round(heroWidth / avgAspect)));
                             mediaBackground = false;
 
                             captionOffsetX = 0;
                             widthForCaption = photoWidth - dp(10);
                             if (currentMessagesGroup != null) {
                                 MessageObject captionMsg = currentMessagesGroup.findCaptionMessageObject();
-                                if (captionMsg != null && captionMsg.caption != null) {
-                                    currentCaption = captionMsg.caption;
-                                } else {
-                                    for (int i = 0; i < currentMessagesGroup.messages.size(); i++) {
-                                        MessageObject m = currentMessagesGroup.messages.get(i);
-                                        if (m.caption != null) {
-                                            currentCaption = m.caption;
-                                            break;
-                                        }
-                                    }
-                                }
+                                currentCaption = captionMsg != null ? captionMsg.caption : null;
                             }
                         } else if (isCompactAlbum()) {
                             layoutCompactAlbumItem(h, dWidth);
@@ -13713,7 +13769,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             radialProgress.setProgressRect((int) buttonX, (int) buttonY, (int) buttonX + dp(44), (int) buttonY + dp(44));
         }
         updateSeekBarWaveformWidth(canvas);
-        forceNotDrawTime = currentMessagesGroup != null || delegate != null && delegate.getChatMode() == ChatActivity.MODE_WELCOME_MESSAGES;
+        forceNotDrawTime = (currentMessagesGroup != null && (!isMediaCarouselMessage() || delegate != null && delegate.drawsCarouselTimeAfter())) || delegate != null && delegate.getChatMode() == ChatActivity.MODE_WELCOME_MESSAGES;
         photoImage.setPressed((isHighlightedAnimated || isHighlighted) && currentPosition != null ? 2 : 0);
         photoImage.setVisible(!PhotoViewer.isShowingImage(currentMessageObject) && !SecretMediaViewer.getInstance().isShowingImage(currentMessageObject) && !StoryViewer.isShowingImage(currentMessageObject), false);
         blurredPhotoImage.setVisible(fitPhotoImage || !PhotoViewer.isShowingImage(currentMessageObject) && !SecretMediaViewer.getInstance().isShowingImage(currentMessageObject) && !StoryViewer.isShowingImage(currentMessageObject), false);
@@ -18544,6 +18600,15 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             return;
         }
         super.dispatchDraw(canvas);
+        if (isMediaCarouselMessage()
+                && (delegate == null || !delegate.drawsCarouselTimeAfter())
+                && (drawTime || !mediaBackground)
+                && !forceNotDrawTime
+                && !transitionParams.animateBackgroundBoundsInner
+                && !(enterTransitionInProgress && currentMessageObject != null && !currentMessageObject.isVoice())
+                && (currentMessageObject == null || !currentMessageObject.isQuickReply() || currentMessageObject.isSendError())) {
+            drawTime(canvas, 1f, false);
+        }
     }
     @SuppressLint("WrongCall")
     public void drawInternal(Canvas canvas) {
@@ -18743,8 +18808,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             drawOverlays(canvas);
         }
         if ((drawTime || !mediaBackground) && !forceNotDrawTime && !transitionParams.animateBackgroundBoundsInner && !(enterTransitionInProgress && !currentMessageObject.isVoice()) && (!currentMessageObject.isQuickReply() || currentMessageObject.isSendError())) {
-            if (md3MediaCarouselView != null && md3MediaCarouselView.getVisibility() == VISIBLE && shouldDrawTimeOnMedia()) {
-                // drawn in dispatchDraw on top of md3MediaCarouselView
+            if (isMediaCarouselMessage()) {
+                // drawn in drawTimeAfter or dispatchDraw
             } else {
                 drawTime(canvas, 1f, false);
             }

@@ -2,6 +2,7 @@ package app.exteraless.ai.network;
 
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.os.Build;
 import android.text.TextUtils;
 import android.util.Base64;
 
@@ -9,6 +10,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.R;
 import org.telegram.messenger.Utilities;
 
 import java.io.ByteArrayOutputStream;
@@ -16,6 +19,8 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -24,6 +29,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import app.exteraless.ai.AiConfig;
+import app.exteraless.ai.AiController;
 import app.exteraless.ai.data.Message;
 import app.exteraless.ai.data.Role;
 import app.exteraless.ai.data.Service;
@@ -47,6 +53,8 @@ public class Client {
     private static final int MAX_HISTORY_SYMBOLS = 24000;
     private static final int MAX_TOOL_ROUNDS = 24;
     private static final String[] REASONING_FIELDS = {"reasoning_content", "reasoning", "reasoning_details", "thinking"};
+    private static final List<String> PERPLEXITY_MODELS = Arrays.asList(
+            "sonar", "sonar-pro", "sonar-reasoning-pro", "sonar-deep-research");
 
     private static volatile OkHttpClient sharedHttpClient;
 
@@ -54,15 +62,21 @@ public class Client {
     private final Service serviceOverride;
     private final Role roleOverride;
     private final ToolHandler toolHandler;
+    private final int maxOutputTokens;
+    private final boolean allowCloudFallback;
     private final java.util.Set<String> cancelled = ConcurrentHashMap.newKeySet();
     private final AtomicBoolean generating = new AtomicBoolean();
     private final ConcurrentHashMap<String, Call> activeCalls = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, OnDeviceNanoClient.NanoRequestHandle> activeNanoCalls = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, AtomicBoolean> requestCancelled = new ConcurrentHashMap<>();
 
     public static class Builder {
 
         private Service serviceOverride;
         private Role roleOverride;
         private ToolHandler toolHandler;
+        private int maxOutputTokens;
+        private boolean allowCloudFallback = true;
 
         public Builder tools(ToolHandler handler) {
             this.toolHandler = handler;
@@ -79,6 +93,16 @@ public class Client {
             return this;
         }
 
+        public Builder maxOutputTokens(int maxOutputTokens) {
+            this.maxOutputTokens = maxOutputTokens;
+            return this;
+        }
+
+        public Builder allowCloudFallback(boolean allowCloudFallback) {
+            this.allowCloudFallback = allowCloudFallback;
+            return this;
+        }
+
         public Client build() {
             return new Client(this);
         }
@@ -88,6 +112,8 @@ public class Client {
         this.serviceOverride = builder.serviceOverride;
         this.roleOverride = builder.roleOverride;
         this.toolHandler = builder.toolHandler;
+        this.maxOutputTokens = builder.maxOutputTokens;
+        this.allowCloudFallback = builder.allowCloudFallback;
         this.httpClient = httpClient();
     }
 
@@ -116,10 +142,22 @@ public class Client {
         return effort == Service.REASONING_HIGH ? "high" : "medium";
     }
 
+    private static boolean isPerplexity(Service service) {
+        if (service == null || TextUtils.isEmpty(service.getUrl())) {
+            return false;
+        }
+        return service.getUrl().toLowerCase(Locale.ROOT).contains("perplexity.ai");
+    }
+
     public void listModels(Utilities.Callback2<List<String>, String> callback) {
         final Service service = service();
         if (service == null || TextUtils.isEmpty(service.getUrl())) {
             AndroidUtilities.runOnUIThread(() -> callback.run(null, "service is not configured"));
+            return;
+        }
+        if (service.isOnDevice()) {
+            AndroidUtilities.runOnUIThread(() -> callback.run(
+                    Collections.singletonList(OnDeviceNanoClient.getCachedModelName()), null));
             return;
         }
         String base = Service.normalizeUrl(service.getUrl());
@@ -146,6 +184,11 @@ public class Client {
                 try (Response closeable = response) {
                     ResponseBody body = closeable.body();
                     if (!closeable.isSuccessful() || body == null) {
+                        if ((closeable.code() == 404 || closeable.code() == 405) && isPerplexity(service)) {
+                            final ArrayList<String> fallback = new ArrayList<>(PERPLEXITY_MODELS);
+                            AndroidUtilities.runOnUIThread(() -> callback.run(fallback, null));
+                            return;
+                        }
                         final String detail = body == null
                                 ? String.valueOf(closeable.code()) : readErrorMessage(body);
                         AndroidUtilities.runOnUIThread(() -> callback.run(null, detail));
@@ -174,24 +217,57 @@ public class Client {
         return generating.get();
     }
 
-    public void cancel(String requestId) {
-        if (requestId != null) {
-            cancelled.add(requestId);
-        }
-        Call call = requestId == null ? null : activeCalls.remove(requestId);
-        if (call != null) {
-            call.cancel();
-        }
-        if (activeCalls.isEmpty()) {
+    private void updateGenerating() {
+        if (activeCalls.isEmpty() && activeNanoCalls.isEmpty()) {
             generating.set(false);
         }
     }
 
+    private boolean isRequestCancelled(String requestId) {
+        if (requestId == null) {
+            return false;
+        }
+        if (cancelled.contains(requestId)) {
+            return true;
+        }
+        AtomicBoolean flag = requestCancelled.get(requestId);
+        return flag != null && flag.get();
+    }
+
+    public void cancel(String requestId) {
+        if (requestId != null) {
+            cancelled.add(requestId);
+            AtomicBoolean flag = requestCancelled.get(requestId);
+            if (flag != null) {
+                flag.set(true);
+            }
+            Call call = activeCalls.remove(requestId);
+            if (call != null) {
+                call.cancel();
+            }
+            OnDeviceNanoClient.NanoRequestHandle nano = activeNanoCalls.remove(requestId);
+            if (nano != null) {
+                nano.cancel();
+            }
+        }
+        updateGenerating();
+    }
+
     public void cancelAll() {
+        cancelled.addAll(activeCalls.keySet());
+        cancelled.addAll(activeNanoCalls.keySet());
+        cancelled.addAll(requestCancelled.keySet());
+        for (AtomicBoolean flag : requestCancelled.values()) {
+            flag.set(true);
+        }
         for (Call call : activeCalls.values()) {
             call.cancel();
         }
         activeCalls.clear();
+        for (OnDeviceNanoClient.NanoRequestHandle nano : activeNanoCalls.values()) {
+            nano.cancel();
+        }
+        activeNanoCalls.clear();
         generating.set(false);
     }
 
@@ -224,11 +300,21 @@ public class Client {
 
     public String getResponse(String prompt, boolean useHistory, boolean streaming, String imagePath, GenerationCallback callback) {
         final String requestId = UUID.randomUUID().toString();
+        requestCancelled.put(requestId, new AtomicBoolean(false));
         Utilities.globalQueue.postRunnable(() -> {
+            if (isRequestCancelled(requestId)) {
+                finish(requestId);
+                return;
+            }
             final ImagePayload image = loadImage(imagePath);
+            if (isRequestCancelled(requestId)) {
+                finish(requestId);
+                return;
+            }
             final ArrayList<Message> messages = useHistory ? trimHistory(AiConfig.getConversationHistory()) : new ArrayList<>();
             messages.add(image == null ? new Message("user", prompt) : new Message("user", prompt, image.data, image.mimeType));
-            generate(requestId, messages, streaming, useHistory ? new HistoryCallback(prompt, callback) : callback);
+            generate(requestId, messages, streaming, maxOutputTokens,
+                    useHistory ? new HistoryCallback(prompt, callback) : callback);
         });
         return requestId;
     }
@@ -238,60 +324,140 @@ public class Client {
     }
 
     public void generate(String requestId, List<Message> messages, GenerationCallback callback) {
-        generate(requestId, messages, AiConfig.getResponseStreaming(), callback);
+        generate(requestId, messages, AiConfig.getResponseStreaming(), maxOutputTokens, callback);
     }
 
     public void generate(String requestId, List<Message> messages, boolean streaming, GenerationCallback callback) {
+        generate(requestId, messages, streaming, maxOutputTokens, callback);
+    }
+
+    public void generate(String requestId, List<Message> messages, boolean streaming, int tokenBudget, GenerationCallback callback) {
+        final AtomicBoolean cancelFlag = requestCancelled.computeIfAbsent(requestId, k -> new AtomicBoolean(false));
+        if (cancelled.contains(requestId) || cancelFlag.get()) {
+            cancelFlag.set(true);
+            finish(requestId);
+            return;
+        }
         final Service svc = service();
+        final Service fallbackCloud = allowCloudFallback ? AiController.getFallbackCloudService() : null;
         if (svc != null && svc.isOnDevice()) {
+            if (toolHandler != null) {
+                if (fallbackCloud != null) {
+                    notifyFallbackService(requestId, callback, fallbackCloud);
+                    generateWithToolsForService(fallbackCloud, requestId, messages, streaming, callback);
+                    return;
+                }
+                List<Message> toolFallback = toolHandler.fallback();
+                if (toolFallback == null || toolFallback.isEmpty()) {
+                    notifyError(requestId, callback, 0, LocaleController.getString(R.string.OEAiNanoNotSupported));
+                    return;
+                }
+                messages = toolFallback;
+            }
+            int cachedNanoStatus = OnDeviceNanoClient.getCachedStatus();
+            if ((Build.VERSION.SDK_INT < 26
+                    || (cachedNanoStatus != OnDeviceNanoClient.STATUS_UNKNOWN && cachedNanoStatus != OnDeviceNanoClient.STATUS_AVAILABLE))
+                    && fallbackCloud != null) {
+                notifyFallbackService(requestId, callback, fallbackCloud);
+                generatePlainForService(fallbackCloud, requestId, messages, streaming, callback);
+                return;
+            }
+            final List<Message> nanoMessages = messages;
             generating.set(true);
-            final AtomicBoolean localCancel = new AtomicBoolean(false);
-            OnDeviceNanoClient.generate(role(), messages, streaming, localCancel, new GenerationCallback() {
-                @Override
-                public void onChunk(String chunk) {
-                    if (cancelled.contains(requestId)) {
-                        localCancel.set(true);
-                        return;
-                    }
-                    if (callback != null) {
-                        callback.onChunk(chunk);
-                    }
-                }
+            final AtomicBoolean emittedChunks = new AtomicBoolean(false);
+            final int effectiveBudget = tokenBudget > 0 ? tokenBudget : this.maxOutputTokens;
+            OnDeviceNanoClient.NanoRequestHandle handle = OnDeviceNanoClient.generate(
+                    role(), nanoMessages, streaming, effectiveBudget, cancelFlag,
+                    new OnDeviceNanoClient.NanoGenerationCallback() {
+                        @Override
+                        public void onChunk(String chunk) {
+                            if (isRequestCancelled(requestId)) {
+                                cancel(requestId);
+                                return;
+                            }
+                            emittedChunks.set(true);
+                            if (callback != null) {
+                                callback.onChunk(chunk);
+                            }
+                        }
 
-                @Override
-                public void onResponse(String response) {
-                    finish(requestId);
-                    if (!cancelled.contains(requestId) && callback != null) {
-                        callback.onResponse(response);
-                    }
-                }
+                        @Override
+                        public void onThinking() {
+                            if (!isRequestCancelled(requestId) && callback != null) {
+                                callback.onThinking();
+                            }
+                        }
 
-                @Override
-                public void onError(int code, String message) {
-                    finish(requestId);
-                    if (!cancelled.contains(requestId) && callback != null) {
-                        callback.onError(code, message);
-                    }
-                }
+                        @Override
+                        public void onReasoning(String chunk) {
+                            if (!isRequestCancelled(requestId) && callback != null) {
+                                callback.onReasoning(chunk);
+                            }
+                        }
 
-                @Override
-                public void onReasoning(String chunk) {
-                    if (!cancelled.contains(requestId) && callback != null) {
-                        callback.onReasoning(chunk);
-                    }
+                        @Override
+                        public void onResponse(String response) {
+                            if (isRequestCancelled(requestId)) {
+                                finish(requestId);
+                                return;
+                            }
+                            finish(requestId);
+                            if (callback != null) {
+                                callback.onResponse(response);
+                            }
+                        }
+
+                        @Override
+                        public void onError(int code, String message) {
+                            onError(code, message, false);
+                        }
+
+                        @Override
+                        public void onError(int code, String message, boolean fallbackEligible) {
+                            activeNanoCalls.remove(requestId);
+                            if (isRequestCancelled(requestId)) {
+                                finish(requestId);
+                                return;
+                            }
+                            if (fallbackEligible && !emittedChunks.get() && fallbackCloud != null) {
+                                FileLog.e("AiClient: Nano failed (" + message + "), falling back to cloud " + fallbackCloud.getShortModel());
+                                if (callback != null) {
+                                    callback.onFallbackService(fallbackCloud);
+                                }
+                                generatePlainForService(fallbackCloud, requestId, nanoMessages, streaming, callback);
+                                return;
+                            }
+                            finish(requestId);
+                            if (callback != null) {
+                                callback.onError(code, message);
+                            }
+                        }
+                    });
+            if (isRequestCancelled(requestId)) {
+                handle.cancel();
+                finish(requestId);
+            } else {
+                activeNanoCalls.put(requestId, handle);
+                if (handle.isDone()) {
+                    activeNanoCalls.remove(requestId, handle);
+                    updateGenerating();
                 }
-            });
+            }
             return;
         }
         if (toolHandler != null) {
-            generateWithTools(requestId, messages, streaming, callback);
+            generateWithToolsForService(svc, requestId, messages, streaming, callback);
             return;
         }
-        generatePlain(requestId, messages, streaming, callback);
+        generatePlainForService(svc, requestId, messages, streaming, callback);
     }
 
-    private void generatePlain(String requestId, List<Message> messages, boolean streaming, GenerationCallback callback) {
-        final Service service = service();
+    private void generatePlainForService(Service service, String requestId, List<Message> messages,
+                                         boolean streaming, GenerationCallback callback) {
+        if (isRequestCancelled(requestId)) {
+            finish(requestId);
+            return;
+        }
         if (service == null || TextUtils.isEmpty(service.getUrl())
                 || TextUtils.isEmpty(service.getModel())) {
             notifyError(requestId, callback, 0, "service is not configured");
@@ -311,6 +477,12 @@ public class Client {
         generating.set(true);
         Call call = httpClient.newCall(request);
         activeCalls.put(requestId, call);
+        if (isRequestCancelled(requestId)) {
+            activeCalls.remove(requestId, call);
+            call.cancel();
+            finish(requestId);
+            return;
+        }
         call.enqueue(new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
@@ -376,7 +548,7 @@ public class Client {
         int effort = service.getReasoningEffort();
         if (effort > 0) {
             body.put("reasoning_effort", effortName(effort));
-        } else if (ModelsCatalog.supportsReasoning(service.getModel())) {
+        } else if (ModelsCatalog.supportsReasoning(service.getModel()) && !isPerplexity(service)) {
             body.put("reasoning_effort", "none");
         }
         return body;
@@ -395,8 +567,12 @@ public class Client {
                 .build();
     }
 
-    private void generateWithTools(String requestId, List<Message> messages, boolean streaming, GenerationCallback callback) {
-        final Service service = service();
+    private void generateWithToolsForService(Service service, String requestId, List<Message> messages,
+                                             boolean streaming, GenerationCallback callback) {
+        if (isRequestCancelled(requestId)) {
+            finish(requestId);
+            return;
+        }
         if (service == null || TextUtils.isEmpty(service.getUrl())
                 || TextUtils.isEmpty(service.getModel())) {
             notifyError(requestId, callback, 0, "service is not configured");
@@ -406,7 +582,6 @@ public class Client {
             notifyError(requestId, callback, 0, "api key is not set");
             return;
         }
-        cancelled.remove(requestId);
         generating.set(true);
         final ArrayList<Message> copy = new ArrayList<>(messages);
         new Thread(() -> runTools(requestId, service, copy, streaming, callback), "ai-tools").start();
@@ -418,7 +593,7 @@ public class Client {
         try {
             JSONArray payload = basePayload(messages);
             for (int round = 0; round < MAX_TOOL_ROUNDS; round++) {
-                if (cancelled.remove(requestId)) {
+                if (isRequestCancelled(requestId)) {
                     finish(requestId);
                     return;
                 }
@@ -427,6 +602,12 @@ public class Client {
                 body.put("tool_choice", round == MAX_TOOL_ROUNDS - 1 ? "none" : "auto");
                 Call call = httpClient.newCall(request(service, body));
                 activeCalls.put(requestId, call);
+                if (isRequestCancelled(requestId)) {
+                    activeCalls.remove(requestId, call);
+                    call.cancel();
+                    finish(requestId);
+                    return;
+                }
                 JSONObject message;
                 try (Response response = call.execute()) {
                     ResponseBody responseBody = response.body();
@@ -438,7 +619,7 @@ public class Client {
                             if (fallback != null && !fallback.isEmpty()) {
                                 FileLog.e("AiClient: tools rejected (" + code + ", " + detail + "), falling back");
                                 activeCalls.remove(requestId);
-                                generatePlain(requestId, fallback, streaming, callback);
+                                generatePlainForService(service, requestId, fallback, streaming, callback);
                                 return;
                             }
                         }
@@ -461,9 +642,9 @@ public class Client {
                 if (!TextUtils.isEmpty(reasoning)) {
                     if (!thinkingReported) {
                         thinkingReported = true;
-                        notifyThinking(callback);
+                        notifyThinking(requestId, callback);
                     }
-                    notifyReasoning(callback, reasoning.endsWith("\n") ? reasoning : reasoning + "\n");
+                    notifyReasoning(requestId, callback, reasoning.endsWith("\n") ? reasoning : reasoning + "\n");
                 }
                 JSONArray calls = message.optJSONArray("tool_calls");
                 if (calls == null || calls.length() == 0) {
@@ -476,7 +657,7 @@ public class Client {
                     String visible = filter.filter(content) + filter.flush();
                     String thought = filter.consumeReasoning();
                     if (thought != null) {
-                        notifyReasoning(callback, thought);
+                        notifyReasoning(requestId, callback, thought);
                     }
                     notifyResponse(requestId, callback, visible);
                     return;
@@ -501,9 +682,9 @@ public class Client {
                     }
                     if (!thinkingReported) {
                         thinkingReported = true;
-                        notifyThinking(callback);
+                        notifyThinking(requestId, callback);
                     }
-                    notifyReasoning(callback, "\u2192 " + toolHandler.describe(name, arguments) + "\n");
+                    notifyReasoning(requestId, callback, "\u2192 " + toolHandler.describe(name, arguments) + "\n");
                     String result;
                     try {
                         result = toolHandler.call(name, arguments);
@@ -517,7 +698,7 @@ public class Client {
             }
             notifyError(requestId, callback, 0, "too many tool calls");
         } catch (Exception e) {
-            if (cancelled.remove(requestId)) {
+            if (isRequestCancelled(requestId)) {
                 finish(requestId);
             } else {
                 notifyError(requestId, callback, 0, e.getMessage());
@@ -570,25 +751,25 @@ public class Client {
             if (delta[1] != null) {
                 if (!reasoningReported) {
                     reasoningReported = true;
-                    notifyThinking(callback);
+                    notifyThinking(requestId, callback);
                 }
-                notifyReasoning(callback, delta[1]);
+                notifyReasoning(requestId, callback, delta[1]);
                 continue;
             }
             String visible = filter.filter(delta[0]);
             if (filter.consumeReasoningSignal() && !reasoningReported) {
                 reasoningReported = true;
-                notifyThinking(callback);
+                notifyThinking(requestId, callback);
             }
             String thought = filter.consumeReasoning();
             if (thought != null) {
-                notifyReasoning(callback, thought);
+                notifyReasoning(requestId, callback, thought);
             }
             if (visible.isEmpty()) {
                 continue;
             }
             full.append(visible);
-            notifyChunk(callback, visible);
+            notifyChunk(requestId, callback, visible);
             if (full.length() >= STREAM_SYMBOLS_LIMIT) {
                 break;
             }
@@ -596,7 +777,7 @@ public class Client {
         String tail = filter.flush();
         if (!tail.isEmpty()) {
             full.append(tail);
-            notifyChunk(callback, tail);
+            notifyChunk(requestId, callback, tail);
         }
         notifyResponse(requestId, callback, full.toString());
     }
@@ -770,7 +951,7 @@ public class Client {
         }
     }
 
-    private static ArrayList<Message> trimHistory(List<Message> history) {
+    public static ArrayList<Message> trimHistory(List<Message> history) {
         final ArrayList<Message> out = new ArrayList<>();
         int length = 0;
         for (int i = history.size() - 1; i >= 0 && out.size() < MAX_HISTORY_MESSAGES; i--) {
@@ -839,37 +1020,105 @@ public class Client {
         public void onReasoning(String chunk) {
             target.onReasoning(chunk);
         }
+
+        @Override
+        public void onFallbackService(Service service) {
+            target.onFallbackService(service);
+        }
     }
 
     private void finish(String requestId) {
         activeCalls.remove(requestId);
+        activeNanoCalls.remove(requestId);
         cancelled.remove(requestId);
-        if (activeCalls.isEmpty()) {
-            generating.set(false);
+        requestCancelled.remove(requestId);
+        updateGenerating();
+    }
+
+    private void notifyFallbackService(String requestId, GenerationCallback callback, Service service) {
+        if (callback == null || service == null) {
+            return;
         }
+        AtomicBoolean flag = requestCancelled.get(requestId);
+        if (isRequestCancelled(requestId)) {
+            return;
+        }
+        AndroidUtilities.runOnUIThread(() -> {
+            if (flag == null || !flag.get()) {
+                callback.onFallbackService(service);
+            }
+        });
     }
 
-    private void notifyChunk(GenerationCallback callback, String chunk) {
-        AndroidUtilities.runOnUIThread(() -> callback.onChunk(chunk));
+    private void notifyChunk(String requestId, GenerationCallback callback, String chunk) {
+        if (callback == null || isRequestCancelled(requestId)) {
+            return;
+        }
+        AtomicBoolean flag = requestCancelled.get(requestId);
+        AndroidUtilities.runOnUIThread(() -> {
+            if (flag == null || !flag.get()) {
+                callback.onChunk(chunk);
+            }
+        });
     }
 
-    private void notifyThinking(GenerationCallback callback) {
-        AndroidUtilities.runOnUIThread(callback::onThinking);
+    private void notifyThinking(String requestId, GenerationCallback callback) {
+        if (callback == null || isRequestCancelled(requestId)) {
+            return;
+        }
+        AtomicBoolean flag = requestCancelled.get(requestId);
+        AndroidUtilities.runOnUIThread(() -> {
+            if (flag == null || !flag.get()) {
+                callback.onThinking();
+            }
+        });
     }
 
-    private void notifyReasoning(GenerationCallback callback, String chunk) {
-        AndroidUtilities.runOnUIThread(() -> callback.onReasoning(chunk));
+    private void notifyReasoning(String requestId, GenerationCallback callback, String chunk) {
+        if (callback == null || isRequestCancelled(requestId)) {
+            return;
+        }
+        AtomicBoolean flag = requestCancelled.get(requestId);
+        AndroidUtilities.runOnUIThread(() -> {
+            if (flag == null || !flag.get()) {
+                callback.onReasoning(chunk);
+            }
+        });
     }
 
     private void notifyResponse(String requestId, GenerationCallback callback, String response) {
+        if (isRequestCancelled(requestId)) {
+            finish(requestId);
+            return;
+        }
+        AtomicBoolean flag = requestCancelled.get(requestId);
         finish(requestId);
-        AndroidUtilities.runOnUIThread(() -> callback.onResponse(response));
+        if (callback == null) {
+            return;
+        }
+        AndroidUtilities.runOnUIThread(() -> {
+            if (flag == null || !flag.get()) {
+                callback.onResponse(response);
+            }
+        });
     }
 
     private void notifyError(String requestId, GenerationCallback callback, int code,
                              String message) {
+        if (isRequestCancelled(requestId)) {
+            finish(requestId);
+            return;
+        }
+        AtomicBoolean flag = requestCancelled.get(requestId);
         finish(requestId);
         FileLog.e("AiClient: request failed, code " + code + ", " + message);
-        AndroidUtilities.runOnUIThread(() -> callback.onError(code, message));
+        if (callback == null) {
+            return;
+        }
+        AndroidUtilities.runOnUIThread(() -> {
+            if (flag == null || !flag.get()) {
+                callback.onError(code, message);
+            }
+        });
     }
 }

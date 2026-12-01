@@ -103,13 +103,19 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
     private static ILocationServiceProvider locationServiceProvider;
     private Thread.UncaughtExceptionHandler systemUncaughtExceptionHandler;
 
+    private static boolean isIsolatedProcess() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && Process.isIsolated();
+    }
+
     @Override
     protected void attachBaseContext(Context base) {
         systemUncaughtExceptionHandler = Thread.getDefaultUncaughtExceptionHandler();
         super.attachBaseContext(base);
-        try {
-            applicationContext = getApplicationContext();
-        } catch (Throwable ignore) {
+        if (!isIsolatedProcess()) {
+            try {
+                applicationContext = getApplicationContext();
+            } catch (Throwable ignore) {
+            }
         }
     }
 
@@ -230,7 +236,7 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
     }
 
     public static void postInitApplication() {
-        if (applicationInited || applicationContext == null) {
+        if (applicationInited || applicationContext == null || isIsolatedProcess()) {
             return;
         }
         applicationInited = true;
@@ -306,14 +312,8 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
             // умолчанию — патчим assetName после инициализации конфигов.
             org.telegram.ui.ActionBar.Theme.reloadMonetThemes();
         }
-        try {
-            com.exteragram.hook.ExteraHook.useEmbeddedRuntime();
-            if (!com.exteragram.hook.ExteraHook.initialize()) {
-                FileLog.e("ExteraHook.initialize() returned false");
-            }
-        } catch (Throwable t) {
-            FileLog.e("ExteraHook embedded init failed", t);
-        }
+        // ExteraHook embedded runtime is initialized lazily inside XposedHooks.ensureInitialized()
+        // behind the 2-strike native crash-loop guard, and skipped when plugins are disabled.
         app.exteraless.plugins.PluginsController.getInstance().init(applicationContext);
         app.exteraless.appearance.ChipFoldersController.getInstance().init();
         app.exteraless.chats.TextAnimationController.getInstance().init();
@@ -363,6 +363,10 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
     @Override
     public void onCreate() {
         applicationLoaderInstance = this;
+        if (isIsolatedProcess()) {
+            super.onCreate();
+            return;
+        }
         try {
             applicationContext = getApplicationContext();
         } catch (Throwable ignore) {
@@ -512,6 +516,9 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        if (applicationContext == null || isIsolatedProcess()) {
+            return;
+        }
         try {
             LocaleController.getInstance().onDeviceConfigurationChange(newConfig);
             AndroidUtilities.checkDisplaySize(applicationContext, newConfig);

@@ -12,6 +12,9 @@ import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.RequestDelegate;
 import org.telegram.tgnet.TLObject;
 
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+
 import app.exteraless.plugins.files.FilesControllerJava;
 import app.exteraless.plugins.intents.IntentsDispatcher;
 import app.exteraless.plugins.utils.ClassProxyFactory;
@@ -207,6 +210,105 @@ public final class PluginServices {
         IntentsDispatcher.unregisterHandler(pluginId, handlerId);
     }
 
+    // ---------- Жизненный цикл отложенных колбэков ----------
+
+    /** pluginId -> per-generation unloaded flag (true once plugin is unloaded/reloaded). */
+    private static final ConcurrentHashMap<String, AtomicBoolean> PLUGIN_UNLOADED = new ConcurrentHashMap<>();
+
+    private static AtomicBoolean tokenFor(String pluginId) {
+        if (pluginId == null || pluginId.isEmpty()) {
+            return null;
+        }
+        return PLUGIN_UNLOADED.computeIfAbsent(pluginId, k -> new AtomicBoolean(false));
+    }
+
+    private static String resolveOwnerPluginId() {
+        String id = PluginRuntime.current();
+        if (id != null) {
+            return id;
+        }
+        try {
+            return PythonPluginsEngine.getInstance().pluginFromPythonStack();
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /**
+     * Cancel and detach all pending delayed callbacks owned by {@code pluginId} so unloaded
+     * plugins' {@link PyObject} GlobalRefs are neither retained nor invoked after unload.
+     */
+    public static void releaseAllForPlugin(String pluginId) {
+        if (pluginId == null) {
+            return;
+        }
+        AtomicBoolean token = PLUGIN_UNLOADED.remove(pluginId);
+        if (token != null) {
+            token.set(true);
+            UI_HANDLER.removeCallbacksAndMessages(token);
+        }
+    }
+
+    private static final class GuardedCallback {
+        private final String pluginId;
+        private final AtomicBoolean unloaded;
+        private volatile PyObject callback;
+
+        GuardedCallback(String pluginId, AtomicBoolean unloaded, PyObject callback) {
+            this.pluginId = pluginId;
+            this.unloaded = unloaded;
+            this.callback = callback;
+        }
+
+        boolean isUnloaded() {
+            if (unloaded != null && unloaded.get()) {
+                callback = null;
+                return true;
+            }
+            return callback == null;
+        }
+
+        void clear() {
+            callback = null;
+        }
+
+        void call() {
+            if (isUnloaded()) {
+                return;
+            }
+            PyObject cb = callback;
+            if (cb == null) {
+                return;
+            }
+            String prev = pluginId != null ? PluginRuntime.enter(pluginId) : null;
+            try {
+                cb.call();
+            } finally {
+                if (pluginId != null) {
+                    PluginRuntime.exit(prev);
+                }
+            }
+        }
+
+        void call(Object arg1, Object arg2) {
+            if (isUnloaded()) {
+                return;
+            }
+            PyObject cb = callback;
+            if (cb == null) {
+                return;
+            }
+            String prev = pluginId != null ? PluginRuntime.enter(pluginId) : null;
+            try {
+                cb.call(arg1, arg2);
+            } finally {
+                if (pluginId != null) {
+                    PluginRuntime.exit(prev);
+                }
+            }
+        }
+    }
+
     // ---------- Отложенные вызовы на UI-поток ----------
 
     /**
@@ -219,16 +321,22 @@ public final class PluginServices {
      * движок перезапустили), разворот падает с NotImplementedError прямо в
      * UI-потоке — приложение умирает целиком, до единого except.
      *
-     * Здесь в Handler уходит обычный Java Runnable, а колбэк живёт {@link PyObject}.
-     * Разворачивать нечего, а если вызов всё же сломается, ошибка гасится здесь.
+     * Здесь в Handler уходит обычный Java Runnable, а колбэк живёт {@link PyObject},
+     * привязанный к per-plugin {@link AtomicBoolean} токену выгрузки.
      */
     public static Runnable runnable(PyObject callback) {
         if (callback == null) {
             return () -> { };
         }
-        return () -> runWhenUnfrozen(() -> {
+        final String owner = resolveOwnerPluginId();
+        final AtomicBoolean unloaded = tokenFor(owner);
+        final GuardedCallback guarded = new GuardedCallback(owner, unloaded, callback);
+        return () -> runWhenUnfrozen(unloaded, () -> {
+            if (guarded.isUnloaded()) {
+                return;
+            }
             try {
-                callback.call();
+                guarded.call();
             } catch (Throwable t) {
                 FileLog.e("plugin callback failed", t);
             }
@@ -238,8 +346,20 @@ public final class PluginServices {
     private static final long FROZEN_RETRY_MS = 300L;
 
     static void runWhenUnfrozen(Runnable task) {
+        runWhenUnfrozen(null, task);
+    }
+
+    static void runWhenUnfrozen(AtomicBoolean unloaded, Runnable task) {
+        if (unloaded != null && unloaded.get()) {
+            return;
+        }
         if (org.telegram.ui.Wallet.WalletPluginFreeze.isFrozen()) {
-            UI_HANDLER.postDelayed(() -> runWhenUnfrozen(task), FROZEN_RETRY_MS);
+            final Message retry = Message.obtain(UI_HANDLER, () -> runWhenUnfrozen(unloaded, task));
+            if (unloaded != null) {
+                retry.obj = unloaded;
+            }
+            retry.setAsynchronous(true);
+            UI_HANDLER.sendMessageDelayed(retry, FROZEN_RETRY_MS);
             return;
         }
         task.run();
@@ -249,7 +369,21 @@ public final class PluginServices {
         if (queue == null || callback == null) {
             return;
         }
-        final Runnable task = runnable(callback);
+        final String owner = resolveOwnerPluginId();
+        final AtomicBoolean unloaded = tokenFor(owner);
+        final GuardedCallback guarded = new GuardedCallback(owner, unloaded, callback);
+        final Runnable task = () -> runWhenUnfrozen(unloaded, () -> {
+            if (guarded.isUnloaded()) {
+                return;
+            }
+            try {
+                guarded.call();
+            } catch (Throwable t) {
+                FileLog.e("plugin callback failed", t);
+            } finally {
+                guarded.clear();
+            }
+        });
         if (delay > 0) {
             queue.postRunnable(task, delay);
         } else {
@@ -258,15 +392,23 @@ public final class PluginServices {
     }
 
     public static int sendRequest(int account, TLObject request, PyObject callback) {
+        final String owner = resolveOwnerPluginId();
+        final AtomicBoolean unloaded = tokenFor(owner);
+        final GuardedCallback guarded = callback != null ? new GuardedCallback(owner, unloaded, callback) : null;
         final RequestDelegate delegate = (response, error) -> {
-            if (callback == null) {
+            if (guarded == null || guarded.isUnloaded()) {
                 return;
             }
-            runWhenUnfrozen(() -> {
+            runWhenUnfrozen(unloaded, () -> {
+                if (guarded.isUnloaded()) {
+                    return;
+                }
                 try {
-                    callback.call(response, error);
+                    guarded.call(response, error);
                 } catch (Throwable t) {
                     FileLog.e("plugin request callback failed", t);
+                } finally {
+                    guarded.clear();
                 }
             });
         };
@@ -277,14 +419,25 @@ public final class PluginServices {
         if (callback == null) {
             return;
         }
-        final Runnable runnable = () -> runWhenUnfrozen(() -> {
+        final String owner = resolveOwnerPluginId();
+        final AtomicBoolean unloaded = tokenFor(owner);
+        final GuardedCallback guarded = new GuardedCallback(owner, unloaded, callback);
+        final Runnable runnable = () -> runWhenUnfrozen(unloaded, () -> {
+            if (guarded.isUnloaded()) {
+                return;
+            }
             try {
-                callback.call();
+                guarded.call();
             } catch (Throwable t) {
                 FileLog.e("plugin ui callback failed", t);
+            } finally {
+                guarded.clear();
             }
         });
         final Message message = Message.obtain(UI_HANDLER, runnable);
+        if (unloaded != null) {
+            message.obj = unloaded;
+        }
         message.setAsynchronous(true);
         UI_HANDLER.sendMessageDelayed(message, Math.max(0L, delay));
     }

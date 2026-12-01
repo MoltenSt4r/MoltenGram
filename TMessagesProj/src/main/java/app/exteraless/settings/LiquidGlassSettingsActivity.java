@@ -56,16 +56,23 @@ public class LiquidGlassSettingsActivity extends BaseFragment {
     public static final int ID_GLASS_MESSAGES = 16;
     public static final int ID_GLASS_MAIN_HEADER = 17;
     public static final int ID_GLASS_FOLDERS = 18;
-    private static final int ID_OPTICAL_MORE = 19;
-    private static final int ID_ELSEWHERE_MORE = 20;
+    private static final int ID_GLASS_PREVIEW = 100;
+    private static final int ID_SLIDER_THICKNESS = 101;
+    private static final int ID_SLIDER_REFRACTION = 102;
+    private static final int ID_SLIDER_INDEX = 103;
+    private static final int ID_SLIDER_DISPERSION = 104;
+    private static final int ID_SLIDER_RIM = 105;
+    private static final int ID_SLIDER_OPACITY = 106;
+    private static final int ID_SLIDER_BLUR = 107;
+    private static final int ID_SLIDER_HIGHLIGHT = 108;
+    private static final int ID_SLIDER_TINT_AMOUNT = 109;
 
     private UniversalRecyclerView listView;
     private SolegramGlassPreview glassPreview;
-    private boolean opticalMoreExpanded;
-    private boolean elsewhereMoreExpanded;
 
     @Override
     public View createView(Context context) {
+        app.exteraless.appearance.AppearanceConfig.init();
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setAllowOverlayTitle(true);
         actionBar.setTitle(getString(R.string.SG_GlassSettings));
@@ -96,7 +103,7 @@ public class LiquidGlassSettingsActivity extends BaseFragment {
     private void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         final boolean liquid = Build.VERSION.SDK_INT >= 33 && LiquidGlassConfig.glassOn && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);
 
-        items.add(UItem.asCustom(glassPreview));
+        items.add(UItem.asCustom(ID_GLASS_PREVIEW, glassPreview));
         items.add(UItem.asShadow(getString(liquid || Build.VERSION.SDK_INT >= 33 ? R.string.SG_GlassPreviewInfo : R.string.SG_GlassFrostedOnlyInfo)));
 
         items.add(UItem.asHeader(getString(R.string.SG_Glass)));
@@ -106,22 +113,17 @@ public class LiquidGlassSettingsActivity extends BaseFragment {
 
         if (LiquidGlassConfig.glassOn) {
             if (Build.VERSION.SDK_INT >= 33) {
-                items.add(UItem.asShadowCollapseButton(ID_OPTICAL_MORE,
-                        getString(opticalMoreExpanded ? R.string.OEShowLessOptions : R.string.OEShowMoreOptions))
-                        .setCollapsed(!opticalMoreExpanded));
-                if (opticalMoreExpanded) {
-                    glassSlider(items, R.string.SG_GlassThickness, "glassThickness", 25, 300, LiquidGlassConfig.glassThickness, v -> v + "%");
-                    glassSlider(items, R.string.SG_GlassRefraction, "glassRefraction", 0, 300, LiquidGlassConfig.glassRefraction, v -> v == 0 ? getString(R.string.SG_Off) : v + "%");
-                    glassSlider(items, R.string.SG_GlassIndex, "glassIndex", 100, 250, LiquidGlassConfig.glassIndex, v -> String.format(Locale.US, "%.2f", v / 100f));
-                    glassSlider(items, R.string.SG_GlassDispersion, "glassDispersion", 0, 100, LiquidGlassConfig.glassDispersion, v -> v == 0 ? getString(R.string.SG_Off) : v + "%");
-                    glassSlider(items, R.string.SG_GlassRim, "glassRim", 0, 100, LiquidGlassConfig.glassRim, v -> v == 0 ? getString(R.string.SG_Off) : v + "%");
-                    items.add(UItem.asShadow(getString(R.string.SG_GlassRefractionInfo)));
-                }
+                glassSlider(items, ID_SLIDER_THICKNESS, R.string.SG_GlassThickness, "glassThickness", 25, 300, LiquidGlassConfig.glassThickness, v -> v + "%");
+                glassSlider(items, ID_SLIDER_REFRACTION, R.string.SG_GlassRefraction, "glassRefraction", 0, 300, LiquidGlassConfig.glassRefraction, v -> v == 0 ? getString(R.string.SG_Off) : v + "%");
+                glassSlider(items, ID_SLIDER_INDEX, R.string.SG_GlassIndex, "glassIndex", 100, 250, LiquidGlassConfig.glassIndex, v -> String.format(Locale.US, "%.2f", v / 100f));
+                glassSlider(items, ID_SLIDER_DISPERSION, R.string.SG_GlassDispersion, "glassDispersion", 0, 100, LiquidGlassConfig.glassDispersion, v -> v == 0 ? getString(R.string.SG_Off) : v + "%");
+                glassSlider(items, ID_SLIDER_RIM, R.string.SG_GlassRim, "glassRim", 0, 100, LiquidGlassConfig.glassRim, v -> v == 0 ? getString(R.string.SG_Off) : v + "%");
+                items.add(UItem.asShadow(getString(R.string.SG_GlassRefractionInfo)));
             }
 
-            glassSlider(items, R.string.SG_GlassOpacity, "glassOpacity", 10, 100, LiquidGlassConfig.glassOpacity, v -> v + "%");
-            glassSlider(items, R.string.SG_GlassBlur, "glassBlur", 0, 300, LiquidGlassConfig.glassBlur, v -> v + "%");
-            glassSlider(items, R.string.SG_GlassHighlight, "glassHighlight", 0, 300, LiquidGlassConfig.glassHighlight, v -> v == 0 ? getString(R.string.SG_Off) : v + "%");
+            glassSlider(items, ID_SLIDER_OPACITY, R.string.SG_GlassOpacity, "glassOpacity", 10, 100, LiquidGlassConfig.glassOpacity, v -> v + "%");
+            glassSlider(items, ID_SLIDER_BLUR, R.string.SG_GlassBlur, "glassBlur", 0, 300, LiquidGlassConfig.glassBlur, v -> v + "%");
+            glassSlider(items, ID_SLIDER_HIGHLIGHT, R.string.SG_GlassHighlight, "glassHighlight", 0, 300, LiquidGlassConfig.glassHighlight, v -> v == 0 ? getString(R.string.SG_Off) : v + "%");
             items.add(UItem.asButtonCheck(ID_GLASS_PREVIEW_LOOK, getString(R.string.SG_GlassPreviewLook), getString(R.string.SG_GlassPreviewLookInfo))
                     .setChecked(LiquidGlassConfig.glassPreviewLook));
             items.add(UItem.asCheck(ID_GLASS_SHADOW, getString(R.string.SG_GlassShadow))
@@ -141,33 +143,28 @@ public class LiquidGlassSettingsActivity extends BaseFragment {
                     .setChecked(LiquidGlassConfig.glassMiniPlayer));
             items.add(UItem.asButtonCheck(ID_GLASS_MESSAGES, getString(R.string.SG_GlassMessages), getString(R.string.SG_GlassMessagesInfo))
                     .setChecked(LiquidGlassConfig.glassMessages || app.exteraless.appearance.AppearanceConfig.glassMessages()));
-            items.add(UItem.asShadowCollapseButton(ID_ELSEWHERE_MORE,
-                    getString(elsewhereMoreExpanded ? R.string.OEShowLessOptions : R.string.OEShowMoreOptions))
-                    .setCollapsed(!elsewhereMoreExpanded));
-            if (elsewhereMoreExpanded) {
-                items.add(UItem.asButtonCheck(ID_HEADER_BUTTONS, getString(R.string.SG_HeaderButtons), getString(R.string.SG_HeaderButtonsInfo))
-                        .setChecked(LiquidGlassConfig.glassHeaderButtons));
-                items.add(UItem.asButtonCheck(ID_FROSTED_HEADERS, getString(R.string.SG_FrostedHeaders), getString(R.string.SG_FrostedHeadersInfo))
-                        .setChecked(LiquidGlassConfig.frostedHeaders));
-                items.add(UItem.asButtonCheck(ID_GLASS_MAIN_HEADER, getString(R.string.SG_GlassMainHeader), getString(R.string.SG_GlassMainHeaderInfo))
-                        .setChecked(LiquidGlassConfig.glassMainHeader));
-                items.add(UItem.asButtonCheck(ID_GLASS_FOLDERS, getString(R.string.SG_GlassFolders), getString(R.string.SG_GlassFoldersInfo))
-                        .setChecked(LiquidGlassConfig.glassFolders));
-                if (SolegramLiveGlass.available() || Build.VERSION.SDK_INT >= 33) {
-                    items.add(UItem.asButtonCheck(ID_GLASS_MENUS, getString(R.string.SG_GlassMenus), getString(R.string.SG_GlassMenusInfo))
-                            .setChecked(LiquidGlassConfig.glassMenus));
-                    items.add(UItem.asButtonCheck(ID_GLASS_DIALOGS, getString(R.string.SG_GlassDialogs), getString(R.string.SG_GlassDialogsInfo))
-                            .setChecked(LiquidGlassConfig.glassDialogs));
-                    items.add(UItem.asButtonCheck(ID_GLASS_SHEETS, getString(R.string.SG_GlassSheets), getString(R.string.SG_GlassSheetsInfo))
-                            .setChecked(LiquidGlassConfig.glassSheets));
-                }
+            items.add(UItem.asButtonCheck(ID_HEADER_BUTTONS, getString(R.string.SG_HeaderButtons), getString(R.string.SG_HeaderButtonsInfo))
+                    .setChecked(LiquidGlassConfig.glassHeaderButtons));
+            items.add(UItem.asButtonCheck(ID_FROSTED_HEADERS, getString(R.string.SG_FrostedHeaders), getString(R.string.SG_FrostedHeadersInfo))
+                    .setChecked(LiquidGlassConfig.frostedHeaders));
+            items.add(UItem.asButtonCheck(ID_GLASS_MAIN_HEADER, getString(R.string.SG_GlassMainHeader), getString(R.string.SG_GlassMainHeaderInfo))
+                    .setChecked(LiquidGlassConfig.glassMainHeader));
+            items.add(UItem.asButtonCheck(ID_GLASS_FOLDERS, getString(R.string.SG_GlassFolders), getString(R.string.SG_GlassFoldersInfo))
+                    .setChecked(LiquidGlassConfig.glassFolders));
+            if (SolegramLiveGlass.available() || Build.VERSION.SDK_INT >= 33) {
+                items.add(UItem.asButtonCheck(ID_GLASS_MENUS, getString(R.string.SG_GlassMenus), getString(R.string.SG_GlassMenusInfo))
+                        .setChecked(LiquidGlassConfig.glassMenus));
+                items.add(UItem.asButtonCheck(ID_GLASS_DIALOGS, getString(R.string.SG_GlassDialogs), getString(R.string.SG_GlassDialogsInfo))
+                        .setChecked(LiquidGlassConfig.glassDialogs));
+                items.add(UItem.asButtonCheck(ID_GLASS_SHEETS, getString(R.string.SG_GlassSheets), getString(R.string.SG_GlassSheetsInfo))
+                        .setChecked(LiquidGlassConfig.glassSheets));
             }
             items.add(UItem.asShadow());
 
             items.add(UItem.asHeader(getString(R.string.SG_GlassTint)));
             items.add(UItem.asButton(ID_GLASS_TINT, R.drawable.msg_palette, getString(R.string.SG_GlassTintColor), glassTintName(LiquidGlassConfig.glassTint)));
             if (LiquidGlassConfig.glassTint != SolegramGlass.TINT_NONE) {
-                glassSlider(items, R.string.SG_GlassTintAmount, "glassTintAmount", 0, 60, LiquidGlassConfig.glassTintAmount, v -> v + "%");
+                glassSlider(items, ID_SLIDER_TINT_AMOUNT, R.string.SG_GlassTintAmount, "glassTintAmount", 0, 60, LiquidGlassConfig.glassTintAmount, v -> v + "%");
             }
         }
 
@@ -178,9 +175,9 @@ public class LiquidGlassSettingsActivity extends BaseFragment {
         items.add(UItem.asShadow());
     }
 
-    private void glassSlider(ArrayList<UItem> items, int title, String key, int min, int max, int value, Utilities.CallbackReturn<Integer, CharSequence> format) {
+    private void glassSlider(ArrayList<UItem> items, int id, int title, String key, int min, int max, int value, Utilities.CallbackReturn<Integer, CharSequence> format) {
         items.add(UItem.asHeader(getString(title)));
-        items.add(UItem.asIntSlideView(1, min, value, max, format, v -> {
+        items.add(UItem.asIntSlideView(id, min, value, max, format, v -> {
             LiquidGlassConfig.putInt(key, v);
             if (glassPreview != null) {
                 glassPreview.refresh();
@@ -193,14 +190,6 @@ public class LiquidGlassSettingsActivity extends BaseFragment {
             return;
         }
         switch (item.id) {
-            case ID_OPTICAL_MORE:
-                opticalMoreExpanded = !opticalMoreExpanded;
-                refreshList();
-                break;
-            case ID_ELSEWHERE_MORE:
-                elsewhereMoreExpanded = !elsewhereMoreExpanded;
-                refreshList();
-                break;
             case ID_GLASS_ON:
                 LiquidGlassConfig.putBoolean("glassOn", !LiquidGlassConfig.glassOn);
                 if (LiquidGlassConfig.glassOn) {
@@ -265,10 +254,12 @@ public class LiquidGlassSettingsActivity extends BaseFragment {
                 refreshList();
                 break;
             case ID_GLASS_MESSAGES: {
+                app.exteraless.appearance.AppearanceConfig.init();
                 boolean enable = !(LiquidGlassConfig.glassMessages || app.exteraless.appearance.AppearanceConfig.glassMessages());
                 if (enable && !SharedConfig.chatBlurEnabled()) {
                     SharedConfig.toggleChatBlur();
                 }
+                app.exteraless.appearance.AppearanceConfig.glassMessages.setConfigBool(enable);
                 LiquidGlassConfig.putBoolean("glassMessages", enable);
                 refreshList();
                 break;
@@ -291,6 +282,8 @@ public class LiquidGlassSettingsActivity extends BaseFragment {
                 builder.setTitle(getString(R.string.SG_GlassResetDefaults));
                 builder.setMessage(getString(R.string.SG_GlassResetConfirm));
                 builder.setPositiveButton(getString(R.string.SG_Reset), (dialog, which) -> {
+                    app.exteraless.appearance.AppearanceConfig.init();
+                    app.exteraless.appearance.AppearanceConfig.glassMessages.setConfigBool(false);
                     LiquidGlassConfig.resetGlass();
                     refreshList();
                 });

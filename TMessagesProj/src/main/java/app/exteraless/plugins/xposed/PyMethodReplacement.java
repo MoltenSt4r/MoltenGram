@@ -24,22 +24,29 @@ public class PyMethodReplacement extends XC_MethodHook {
 
     private final String pluginId;
     private final PyObject handler;
-    private final List<HookFilter> beforeFilters;
+    private final HookFilter[] beforeFilters;
+    private volatile java.lang.reflect.Member cachedMethod;
+    private volatile Class<?> cachedReturnType;
 
     public PyMethodReplacement(String pluginId, PyObject handler) {
         this(pluginId, handler, PRIORITY_DEFAULT);
     }
 
     public PyMethodReplacement(String pluginId, PyObject handler, int priority) {
-        this(pluginId, handler, priority, Collections.emptyList());
+        this(pluginId, handler, priority, HookFilter.EMPTY);
     }
 
     public PyMethodReplacement(String pluginId, PyObject handler, int priority,
                         List<HookFilter> beforeFilters) {
+        this(pluginId, handler, priority, HookFilter.toArray(beforeFilters));
+    }
+
+    PyMethodReplacement(String pluginId, PyObject handler, int priority,
+                        HookFilter[] beforeFilters) {
         super(priority);
         this.pluginId = pluginId;
         this.handler = handler;
-        this.beforeFilters = beforeFilters;
+        this.beforeFilters = beforeFilters != null ? beforeFilters : HookFilter.EMPTY;
     }
 
     @Override
@@ -70,7 +77,14 @@ public class PyMethodReplacement extends XC_MethodHook {
             // не умеет подменять результат конструктора.
             return;
         }
-        Class<?> returnType = ((Method) param.method).getReturnType();
+        Class<?> returnType;
+        if (param.method == cachedMethod) {
+            returnType = cachedReturnType;
+        } else {
+            returnType = ((Method) param.method).getReturnType();
+            cachedReturnType = returnType;
+            cachedMethod = param.method;
+        }
         if (returnType == void.class || returnType == Void.class) {
             param.setResult(null); // просто подавляем вызов оригинала
             return;
@@ -80,15 +94,51 @@ public class PyMethodReplacement extends XC_MethodHook {
             return;
         }
         if (returnType.isPrimitive()) {
-            if (pyResult.toJava(Object.class) == null) { // Python вернул None
+            // Single JNI/GIL crossing: convert to Java Object once, then unbox/narrow in pure Java.
+            Object val = pyResult.toJava(Object.class);
+            if (val == null) { // Python вернул None
                 setNullResult(param, returnType);
                 return;
             }
-            // toJava(primitive.class) возвращает точный boxed-тип для unbox в бридже.
-            param.setResult(pyResult.toJava(returnType));
+            Object coerced = coercePrimitive(val, returnType);
+            param.setResult(coerced != null ? coerced : pyResult.toJava(returnType));
             return;
         }
         param.setResult(pyResult.toJava(returnType)); // None -> null для ссылочных типов
+    }
+
+    private static Object coercePrimitive(Object val, Class<?> returnType) {
+        if (returnType == boolean.class) {
+            return val instanceof Boolean ? val : null;
+        }
+        if (returnType == int.class) {
+            return val instanceof Number ? ((Number) val).intValue() : null;
+        }
+        if (returnType == long.class) {
+            return val instanceof Number ? ((Number) val).longValue() : null;
+        }
+        if (returnType == double.class) {
+            return val instanceof Number ? ((Number) val).doubleValue() : null;
+        }
+        if (returnType == float.class) {
+            return val instanceof Number ? ((Number) val).floatValue() : null;
+        }
+        if (returnType == short.class) {
+            return val instanceof Number ? ((Number) val).shortValue() : null;
+        }
+        if (returnType == byte.class) {
+            return val instanceof Number ? ((Number) val).byteValue() : null;
+        }
+        if (returnType == char.class) {
+            if (val instanceof Character) {
+                return val;
+            }
+            if (val instanceof String && ((String) val).length() == 1) {
+                return ((String) val).charAt(0);
+            }
+            return null;
+        }
+        return null;
     }
 
     private void setNullResult(MethodHookParam param, Class<?> returnType) {

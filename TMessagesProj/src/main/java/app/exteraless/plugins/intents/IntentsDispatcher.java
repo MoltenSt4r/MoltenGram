@@ -185,6 +185,7 @@ public final class IntentsDispatcher {
             }
             PluginsWatchdog watchdog = PluginsController.getInstance().getWatchdog();
             watchdog.notePluginEnter(handler.pluginId);
+            String previousRuntime = app.exteraless.plugins.PluginRuntime.enter(handler.pluginId);
             try {
                 PyObject result = handler.callback.callAttr("__call__", context);
                 if (result != null && result.toBoolean()) {
@@ -194,6 +195,7 @@ public final class IntentsDispatcher {
                 FileLog.e("IntentsDispatcher: before-handler failed (" + handler.pluginId + ")", t);
                 watchdog.handlePluginError(handler.pluginId, t);
             } finally {
+                app.exteraless.plugins.PluginRuntime.exit(previousRuntime);
                 watchdog.notePluginExit(handler.pluginId);
             }
         }
@@ -210,12 +212,14 @@ public final class IntentsDispatcher {
             }
             PluginsWatchdog watchdog = PluginsController.getInstance().getWatchdog();
             watchdog.notePluginEnter(handler.pluginId);
+            String previousRuntime = app.exteraless.plugins.PluginRuntime.enter(handler.pluginId);
             try {
                 handler.callback.callAttr("__call__", context);
             } catch (Throwable t) {
                 FileLog.e("IntentsDispatcher: after-handler failed (" + handler.pluginId + ")", t);
                 watchdog.handlePluginError(handler.pluginId, t);
             } finally {
+                app.exteraless.plugins.PluginRuntime.exit(previousRuntime);
                 watchdog.notePluginExit(handler.pluginId);
             }
         }

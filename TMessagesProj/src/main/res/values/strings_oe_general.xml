@@ -250,4 +250,7 @@
 <string name="BlockedRequests_many">%1$d blocked</string>
 <string name="BlockedRequests_other">%1$d blocked</string>
 <string name="AdBlockFiltersLoading">Loading Filters…</string>
+    <string name="OEGeneralPushToken">Token</string>
+    <string name="OEGeneralPushTokenChars">Present (%1$d chars)</string>
+    <string name="OEGeneralPushLast">Last push</string>
 </resources>

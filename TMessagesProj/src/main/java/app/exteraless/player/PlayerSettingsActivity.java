@@ -88,7 +88,6 @@ public class PlayerSettingsActivity extends BaseNekoSettingsActivity {
 
     private int lyricsHeaderRow;
     private int lyricsStyleRow;
-    private int lyricsPreviewRow;
     private int lyricsAudioRecognitionRow;
     private int songrecFetchCoverRow;
     private int songrecBackgroundRecognitionRow;
@@ -106,7 +105,6 @@ public class PlayerSettingsActivity extends BaseNekoSettingsActivity {
     private boolean lyricsMoreExpanded;
 
     private int audioHeaderRow;
-    private int miniPreviewRow;
     private int pauseOnMuteRow;
     private int resumeOnBluetoothRow;
     private int crossfadeRow;
@@ -126,6 +124,19 @@ public class PlayerSettingsActivity extends BaseNekoSettingsActivity {
     }
 
     @Override
+    public void onResume() {
+        super.onResume();
+        if (listAdapter != null) {
+            updateRows();
+            listAdapter.notifyDataSetChanged();
+        }
+    }
+
+    private static boolean isPlayerSeekbarWavy() {
+        return AppearanceConfig.playerSeekbarStyle() != 1 && AppearanceConfig.playerWavy.Bool();
+    }
+
+    @Override
     protected void updateRows() {
         super.updateRows();
 
@@ -137,7 +148,7 @@ public class PlayerSettingsActivity extends BaseNekoSettingsActivity {
         coverShapeRow = addRow("coverShape");
         miniCoverShapeRow = addRow("miniCoverShape");
         seekbarWavyRow = addRow("seekbarWavy");
-        if (AppearanceConfig.playerWavy.Bool()) {
+        if (isPlayerSeekbarWavy()) {
             seekbarWaveAmplitudeRow = addRow("seekbarWaveAmplitude");
             seekbarWaveSpeedRow = addRow("seekbarWaveSpeed");
         } else {
@@ -235,8 +246,9 @@ public class PlayerSettingsActivity extends BaseNekoSettingsActivity {
         } else if (position == actionButtonsRow) {
             showActionButtonsDialog();
         } else if (position == seekbarWavyRow) {
-            boolean nextVal = !AppearanceConfig.playerWavy.Bool();
+            boolean nextVal = !isPlayerSeekbarWavy();
             AppearanceConfig.playerWavy.setConfigBool(nextVal);
+            AppearanceConfig.playerSeekbarStyle.setConfigInt(nextVal ? 0 : 1);
             if (view instanceof TextCheckCell) {
                 ((TextCheckCell) view).setChecked(nextVal);
             }
@@ -254,7 +266,7 @@ public class PlayerSettingsActivity extends BaseNekoSettingsActivity {
             CharSequence[] options = {
                     getString(R.string.OEPlayerSeekbarIndicatorDot),
                     getString(R.string.OEPlayerSeekbarIndicatorBar),
-                    "Скрыть"
+                    getString(R.string.OEPlayerSeekbarIndicatorNone)
             };
             showSelector(getString(R.string.OEPlayerSeekbarIndicator), options, which -> {
                 AppearanceConfig.playerSeekbarIndicator.setConfigInt(which);
@@ -582,10 +594,12 @@ public class PlayerSettingsActivity extends BaseNekoSettingsActivity {
                 if (position == seekbarThicknessRow) {
                     SlideIntChooseView cell = (SlideIntChooseView) holder.itemView;
                     SlideIntChooseView.Options options = SlideIntChooseView.Options.make(0, 2, 16, val -> val + " dp");
-                    options.toString = (typ, val) -> typ == 0 ? ("Толщина линии прогресса: " + val + " dp") : (val + " dp");
-                    cell.setLabel("Толщина линии прогресса");
+                    String thickLabel = getString(R.string.OEPlayerSeekbarThickness);
+                    options.toString = (typ, val) -> typ == 0 ? (thickLabel + ": " + val + " dp") : (val + " dp");
+                    cell.setLabel(thickLabel);
                     cell.set(AppearanceConfig.playerSeekbarThickness(), options, newValue -> {
                         AppearanceConfig.playerSeekbarThickness.setConfigInt(newValue);
+                        refreshPlayerUi();
                     });
                 } else if (position == seekbarWaveAmplitudeRow) {
                     SlideIntChooseView cell = (SlideIntChooseView) holder.itemView;
@@ -624,17 +638,17 @@ public class PlayerSettingsActivity extends BaseNekoSettingsActivity {
                 } else if (position == keepScreenOnRow) {
                     cell.setTextAndCheck(getString(R.string.OEAppearancePlayerKeepScreenOn), AppearanceConfig.playerKeepScreenOn(), false);
                 } else if (position == seekbarWavyRow) {
-                    cell.setTextAndCheck("Волнистая линия прогресса", AppearanceConfig.playerWavy.Bool(), true);
+                    cell.setTextAndCheck(getString(R.string.OEPlayerShowWave), isPlayerSeekbarWavy(), true);
                 } else if (position == miniPlayerWavyRow) {
-                    cell.setTextAndCheck("Волнистая линия в мини-плеере", AppearanceConfig.playerMiniWavy(), true);
+                    cell.setTextAndCheck(getString(R.string.OEPlayerMiniWavy), AppearanceConfig.playerMiniWavy(), true);
                 } else if (position == chatMediaSeekbarRow) {
                     cell.setTextAndValueAndCheck(getString(R.string.OEAppearancePlayerChatSeekbar), getString(R.string.OEAppearancePlayerChatSeekbarDesc), AppearanceConfig.chatMediaSeekbarEnabled(), true, true);
                 } else if (position == classicPlayerSeekbarRow) {
                     cell.setTextAndValueAndCheck(getString(R.string.OEAppearancePlayerClassicSeekbar), getString(R.string.OEAppearancePlayerClassicSeekbarDesc), AppearanceConfig.classicPlayerSeekbarEnabled(), true, true);
                 } else if (position == pauseOnMuteRow) {
-                    cell.setTextAndCheck("Пауза при отключении звука", AppearanceConfig.playerPauseOnMute(), true);
+                    cell.setTextAndCheck(getString(R.string.OEAppearancePlayerPauseOnMute), AppearanceConfig.playerPauseOnMute(), true);
                 } else if (position == resumeOnBluetoothRow) {
-                    cell.setTextAndCheck("Возобновлять при подключении Bluetooth", AppearanceConfig.playerResumeOnBluetooth(), true);
+                    cell.setTextAndCheck(getString(R.string.OEAppearancePlayerResumeOnBluetooth), AppearanceConfig.playerResumeOnBluetooth(), true);
                 } else if (position == lyricsAudioRecognitionRow) {
                     cell.setTextAndValueAndCheck(getString(R.string.OEAppearancePlayerLyricsAudioRecognition), getString(R.string.OEAppearancePlayerLyricsAudioRecognitionDesc), AppearanceConfig.playerLyricsAudioRecognition(), true, true);
                 } else if (position == songrecFetchCoverRow) {
@@ -664,18 +678,18 @@ public class PlayerSettingsActivity extends BaseNekoSettingsActivity {
                     for (int i = 0; i < parts.length; i++) {
                         if (i > 0) sb.append(", ");
                         String a = parts[i].trim();
-                        if ("speed".equals(a)) sb.append("Скорость");
-                        else if ("lyrics".equals(a)) sb.append("Текст");
-                        else if ("playlist".equals(a)) sb.append("Плейлист");
-                        else if ("sleep".equals(a)) sb.append("Таймер");
-                        else if ("queue".equals(a)) sb.append("Очередь");
-                        else if ("share".equals(a)) sb.append("Поделиться");
-                        else if ("like".equals(a)) sb.append("В профиль");
+                        if ("speed".equals(a)) sb.append(getString(R.string.OEPlayerSpeed));
+                        else if ("lyrics".equals(a)) sb.append(getString(R.string.OEPlayerLyrics));
+                        else if ("playlist".equals(a)) sb.append(getString(R.string.AudioAddToPlaylist));
+                        else if ("sleep".equals(a)) sb.append(getString(R.string.OEAppearancePlayerSleepTimer));
+                        else if ("queue".equals(a)) sb.append(getString(R.string.OEPlayerQueue));
+                        else if ("share".equals(a)) sb.append(getString(R.string.Forward));
+                        else if ("like".equals(a)) sb.append(getString(R.string.AudioSaveToMyProfile));
                     }
-                    cell.setTextAndValue("Кнопки панели действий", sb.toString(), true);
+                    cell.setTextAndValue(getString(R.string.OEPlayerActionButtons), sb.toString(), true);
                 } else if (position == seekbarIndicatorRow) {
                     int ind = AppearanceConfig.playerSeekbarIndicator();
-                    String indName = ind == 1 ? getString(R.string.OEPlayerSeekbarIndicatorBar) : ind == 2 ? "Скрыть" : getString(R.string.OEPlayerSeekbarIndicatorDot);
+                    String indName = ind == 1 ? getString(R.string.OEPlayerSeekbarIndicatorBar) : ind == 2 ? getString(R.string.OEPlayerSeekbarIndicatorNone) : getString(R.string.OEPlayerSeekbarIndicatorDot);
                     cell.setTextAndValue(getString(R.string.OEPlayerSeekbarIndicator), indName, true);
                 } else if (position == mediaSeekbarStyleRow) {
                     int style = AppearanceConfig.mediaSeekbarStyle();
@@ -1300,13 +1314,13 @@ public class PlayerSettingsActivity extends BaseNekoSettingsActivity {
                 "like"
         };
         CharSequence[] items = new CharSequence[]{
-                "Скорость",
-                "Текст песни",
-                "Добавить в плейлист",
-                "Таймер сна",
-                "Очередь (Далее)",
-                "Поделиться",
-                "Сохранить в профиль"
+                getString(R.string.OEPlayerSpeed),
+                getString(R.string.OEPlayerLyrics),
+                getString(R.string.AudioAddToPlaylist),
+                getString(R.string.OEAppearancePlayerSleepTimer),
+                getString(R.string.OEPlayerQueue),
+                getString(R.string.Forward),
+                getString(R.string.AudioSaveToMyProfile)
         };
         String currentActions = AppearanceConfig.playerActionButtons();
         boolean[] checked = new boolean[keys.length];
@@ -1315,7 +1329,7 @@ public class PlayerSettingsActivity extends BaseNekoSettingsActivity {
         }
 
         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), getResourceProvider());
-        builder.setTitle("Кнопки панели действий");
+        builder.setTitle(getString(R.string.OEPlayerActionButtons));
 
         ScrollView scrollView = new ScrollView(getParentActivity());
         LinearLayout container = new LinearLayout(getParentActivity());

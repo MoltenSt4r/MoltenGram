@@ -401,6 +401,12 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
         AndroidUtilities.runOnUIThread(this::showStyleHint);
 
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.loadedAiComposeTones);
+        if (app.exteraless.ai.TelegramAiReplacement.replacesEditor(currentAccount)) {
+            app.exteraless.ai.data.Service selected = app.exteraless.ai.AiController.getSelected();
+            if (selected != null && selected.isOnDevice()) {
+                app.exteraless.ai.network.OnDeviceNanoClient.warmup();
+            }
+        }
     }
 
     private void updateButton() {
@@ -1846,7 +1852,12 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
             aiFallbackCancel = app.exteraless.ai.TelegramAiReplacement.compose(req, styleTabs.getSelectedTone(), from_lang,
                 res -> onResult.run(res, null),
                 (code, error) -> {
-                    com.exteragram.messenger.ai.AiController.showErrorBulletin(bulletinContainer, resourcesProvider, code);
+                    aiFallbackCancel = null;
+                    if (!app.exteraless.ai.TelegramAiReplacement.replacesEditor(currentAccount)) {
+                        requestId = ConnectionsManager.getInstance(currentAccount).sendRequestTyped(req, AndroidUtilities::runOnUIThread, onResult);
+                        return;
+                    }
+                    com.exteragram.messenger.ai.AiController.showErrorBulletin(bulletinContainer, resourcesProvider, code, error);
                     aiFallbackFailed = true;
                     onResult.run(null, null);
                 });

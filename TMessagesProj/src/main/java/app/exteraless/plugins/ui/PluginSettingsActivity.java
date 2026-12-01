@@ -96,6 +96,11 @@ public class PluginSettingsActivity extends BasePreferencesActivity {
     /** Строки экрана в исходном виде — как их отдал Python-SDK. */
     private final ArrayList<JSONObject> rows = new ArrayList<>();
     private String lastJson;
+    private String pendingJson;
+    private boolean pendingJsonDirty;
+    private boolean jsonLoadedOnce;
+    private int loadGeneration;
+    private boolean destroyed;
     private final IdentityHashMap<UItem, JSONObject> rowsByItem = new IdentityHashMap<>();
     private final HashMap<String, Integer> rowIds = new HashMap<>();
 
@@ -162,6 +167,19 @@ public class PluginSettingsActivity extends BasePreferencesActivity {
         final FrameLayout contentView = new FrameLayout(context);
         contentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
 
+        if (subPageIndex != null && subPageJson != null) {
+            pendingJson = subPageJson;
+            pendingJsonDirty = true;
+            jsonLoadedOnce = true;
+        } else {
+            String cached = PluginsController.getInstance().getCachedPluginSettingsJson(pluginId);
+            if (cached != null) {
+                pendingJson = cached;
+                pendingJsonDirty = true;
+                jsonLoadedOnce = true;
+            }
+        }
+
         // Список наполняет обёртка, а не сам fillItems: строка разрешений должна
         // пережить хук плагина, а хук срабатывает на возврате из fillItems.
         listView = new UniversalRecyclerView(this, this::fillItemsWithPermissions,
@@ -180,6 +198,10 @@ public class PluginSettingsActivity extends BasePreferencesActivity {
             resetItem.setContentDescription(getString(R.string.PluginsResetSettings));
             resetItem.setOnClickListener(v -> showResetDialog());
             updateResetVisibility(false);
+        }
+
+        if (!jsonLoadedOnce) {
+            requestJsonAsync(false);
         }
 
         fragmentView = contentView;
@@ -227,6 +249,8 @@ public class PluginSettingsActivity extends BasePreferencesActivity {
 
     @Override
     public void onFragmentDestroy() {
+        destroyed = true;
+        loadGeneration++;
         PluginsController.getInstance().removeSettingsReloadListener(pluginId, reloadListener);
         super.onFragmentDestroy();
     }
@@ -235,11 +259,8 @@ public class PluginSettingsActivity extends BasePreferencesActivity {
     public void onResume() {
         super.onResume();
         // Возврат с подстраницы: там могли переключить то, от чего зависит состав
-        // строк на этом экране.
-        if (lastJson != null && sameRowsOnThisPage(lastJson, fetchJson())) {
-            return;
-        }
-        rebuildFromEngine();
+        // строк на этом экране. Запрос настроек идёт асинхронно вне UI-потока.
+        requestJsonAsync(lastJson != null);
     }
 
     private static boolean sameRowsOnThisPage(String previous, String current) {
@@ -278,7 +299,7 @@ public class PluginSettingsActivity extends BasePreferencesActivity {
 
     /** Движок просит перестроить экран (плагин изменил настройки из кода). Зовётся на UI-потоке. */
     private void rebuildFromEngine() {
-        if (listView == null || listView.adapter == null) {
+        if (destroyed || listView == null || listView.adapter == null) {
             return;
         }
         // Плагин удалили или выгрузили — экран его настроек больше ни о чём.
@@ -286,9 +307,55 @@ public class PluginSettingsActivity extends BasePreferencesActivity {
             finishFragment();
             return;
         }
-        listView.adapter.update(true);
-        updateResetVisibility(true);
-        ensureListVisible();
+        requestJsonAsync(false);
+    }
+
+    /**
+     * Fetch plugin settings JSON off the UI thread (avoiding Python GIL stalls during
+     * UI layout/resume) and apply the diff on the main thread if this screen is still alive.
+     */
+    private void requestJsonAsync(boolean compareWithLast) {
+        if (destroyed) {
+            return;
+        }
+        final int gen = ++loadGeneration;
+        final String targetPluginId = pluginId;
+        final int[] targetSubIndex = subPageIndex;
+        final String[] targetSubOwners = subPageOwners;
+        final String fallbackSubJson = subPageJson;
+        app.exteraless.plugins.PythonPluginsEngine.getInstance().runOnEngine(() -> {
+            final String fetched;
+            if (targetSubIndex != null) {
+                String resolved = resolveSubPageJson(targetPluginId, targetSubIndex, targetSubOwners);
+                fetched = resolved != null ? resolved : fallbackSubJson;
+            } else {
+                fetched = PluginsController.getInstance().getPluginSettingsJson(targetPluginId);
+            }
+            AndroidUtilities.runOnUIThread(() -> {
+                if (destroyed || gen != loadGeneration || listView == null || listView.adapter == null) {
+                    return;
+                }
+                if (targetSubIndex == null
+                        && PluginsController.getInstance().getPlugin(targetPluginId) == null) {
+                    finishFragment();
+                    return;
+                }
+                if (targetSubIndex != null && fetched != null) {
+                    subPageJson = fetched;
+                }
+                boolean firstLoad = !jsonLoadedOnce;
+                jsonLoadedOnce = true;
+                if (!firstLoad && compareWithLast && lastJson != null
+                        && sameRowsOnThisPage(lastJson, fetched)) {
+                    return;
+                }
+                pendingJson = fetched;
+                pendingJsonDirty = true;
+                listView.adapter.update(true);
+                updateResetVisibility(true);
+                ensureListVisible();
+            });
+        });
     }
 
     /** Анимации плагинов короткие (десятые доли секунды) — проверяем после них. */
@@ -369,6 +436,9 @@ public class PluginSettingsActivity extends BasePreferencesActivity {
     public void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         reloadRows();
         if (rows.isEmpty()) {
+            if (!jsonLoadedOnce) {
+                return;
+            }
             boolean loaded = lastJson != null && lastJson.trim().startsWith("[");
             items.add(UItem.asShadow(ID_NOT_LOADED, getString(loaded ? R.string.PluginsNoSettings : R.string.PluginsNotLoaded)));
             return;
@@ -413,12 +483,16 @@ public class PluginSettingsActivity extends BasePreferencesActivity {
         return UniversalAdapter.isShadow(items.get(items.size() - 1).viewType);
     }
 
-    /** Свежий JSON экрана в {@link #rows}. */
+    /** Свежий JSON экрана в {@link #rows} (только из асинхронно полученного буфера, без блокировки UI). */
     private void reloadRows() {
+        rowsByItem.clear();
+        if (!pendingJsonDirty) {
+            return;
+        }
+        pendingJsonDirty = false;
         ArrayList<JSONObject> previous = new ArrayList<>(rows);
         rows.clear();
-        rowsByItem.clear();
-        String json = fetchJson();
+        String json = pendingJson;
         lastJson = json;
         if (json != null && !"null".equals(json)) {
             try {
@@ -443,18 +517,7 @@ public class PluginSettingsActivity extends BasePreferencesActivity {
         }
     }
 
-    private String fetchJson() {
-        if (subPageIndex != null) {
-            String resolved = resolveSubPageJson();
-            if (resolved != null) {
-                subPageJson = resolved;
-            }
-            return subPageJson;
-        }
-        return PluginsController.getInstance().getPluginSettingsJson(pluginId);
-    }
-
-    private String resolveSubPageJson() {
+    private static String resolveSubPageJson(String pluginId, int[] subPageIndex, String[] subPageOwners) {
         String rootJson = PluginsController.getInstance().getPluginSettingsJson(pluginId);
         if (rootJson == null || "null".equals(rootJson)) {
             return null;
@@ -880,6 +943,7 @@ public class PluginSettingsActivity extends BasePreferencesActivity {
         if (listView != null && listView.adapter != null) {
             listView.adapter.update(true);
         }
+        requestJsonAsync(true);
     }
 
     /**

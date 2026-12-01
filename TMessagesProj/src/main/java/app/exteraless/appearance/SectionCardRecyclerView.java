@@ -6,6 +6,8 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 
+import androidx.core.graphics.ColorUtils;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.BlurredRecyclerView;
@@ -64,10 +66,35 @@ public class SectionCardRecyclerView extends BlurredRecyclerView {
             return;
         }
 
+        int cardBg = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+        int pageBg = Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider);
+        boolean isDark = (resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark())
+                || ColorUtils.calculateLuminance(cardBg | 0xFF000000) < 0.5;
+
+        if (isDark) {
+            // M3 dark/AMOLED surfaces rely on tonal elevation rather than dark drop shadows.
+            strokePaint.clearShadowLayer();
+            fillPaint.clearShadowLayer();
+            if ((cardBg & 0xFFFFFF) == (pageBg & 0xFFFFFF) && ColorUtils.calculateLuminance(cardBg | 0xFF000000) < 0.01) {
+                cardBg = AppearanceConfig.resolveThemeToken("surface_container_low", 0xFF141218);
+            }
+            fillPaint.setColor(Theme.multAlpha(cardBg, alpha));
+            if (topRadius == bottomRadius) {
+                canvas.drawRoundRect(rect, topRadius, topRadius, fillPaint);
+            } else {
+                path.rewind();
+                radii[0] = radii[1] = radii[2] = radii[3] = topRadius;
+                radii[4] = radii[5] = radii[6] = radii[7] = bottomRadius;
+                path.addRoundRect(rect, radii, Path.Direction.CW);
+                canvas.drawPath(path, fillPaint);
+            }
+            return;
+        }
+
         strokePaint.setColor(0);
         strokePaint.setShadowLayer(AndroidUtilities.dpf2(0.33f), 0, 0, Theme.multAlpha(0x0C000000, alpha));
         fillPaint.setShadowLayer(AndroidUtilities.dpf2(2f), 0, AndroidUtilities.dpf2(0.33f), Theme.multAlpha(0x0A000000, alpha));
-        fillPaint.setColor(Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), alpha));
+        fillPaint.setColor(Theme.multAlpha(cardBg, alpha));
 
         if (topRadius == bottomRadius) {
             canvas.drawRoundRect(rect, topRadius, topRadius, strokePaint);

@@ -93,8 +93,12 @@ public class SettingsHelper {
         SEARCH_TITLE_ALIASES.put("OEAppearance:md3Loading", "OEAppearanceNewLoadingStyle");
         SEARCH_TITLE_ALIASES.put("OEAppearance:md3Slider", "OEAppearanceSliderStyle");
         SEARCH_TITLE_ALIASES.put("OEAppearance:md3Switch", "OEAppearanceSwitchStyle");
-        SEARCH_TITLE_ALIASES.put("OEAppearance:md3NavBar", "OEAppearanceNewNavigationBarStyle");
+        SEARCH_TITLE_ALIASES.put("OEAppearance:navBarStyle", "OEAppearanceNavBarStyle");
+        SEARCH_TITLE_ALIASES.put("OEAppearance:md3NavBar", "OEAppearanceMd3NavBar");
         SEARCH_TITLE_ALIASES.put("OEAppearance:md3ListItems", "OEAppearanceM3ListItems");
+        SEARCH_TITLE_ALIASES.put("OEAppearance:fabStudio", "OEFabStudioTitle");
+        SEARCH_TITLE_ALIASES.put("OEAppearance:controlsPreview", "OEAppearanceControlsPreview");
+        SEARCH_TITLE_ALIASES.put("OEAppearance:liquidGlass", "SG_GlassSettings");
         SEARCH_TITLE_ALIASES.put("OEAppearance:iosStyles", "OEAppearanceIosDesign");
         SEARCH_TITLE_ALIASES.put("OEAppearance:iosNavBar", "OEAppearanceIosNavigationBarStyle");
         SEARCH_TITLE_ALIASES.put("OEChats:doubleTapReaction", "DoubleTapSetting");
@@ -157,6 +161,12 @@ public class SettingsHelper {
         SEARCH_TITLE_ALIASES.put("OEGeneral:lastfm", "OEGeneralLastFm");
         SEARCH_TITLE_ALIASES.put("OEGeneral:shizukuBoost", "OEGeneralShizukuNotificationBoost");
         SEARCH_TITLE_ALIASES.put("OEGeneral:updates", "OpenExteraUpdates");
+        SEARCH_TITLE_ALIASES.put("OEOther:updates", "OpenExteraUpdates");
+        SEARCH_TITLE_ALIASES.put("OEOther:exportEtgSettings", "OEGeneralExportEtgSettings");
+        SEARCH_TITLE_ALIASES.put("OEOther:importEtgSettings", "OEGeneralImportEtgSettings");
+        SEARCH_TITLE_ALIASES.put("OEOther:glyph", "OEGlyphTitle");
+        SEARCH_TITLE_ALIASES.put("OEOther:resetSettings", "OEGeneralResetSettings");
+        SEARCH_TITLE_ALIASES.put("OEOther:deleteAccount", "OEGeneralDeleteAccount");
         SEARCH_TITLE_ALIASES.put("OEChats:pluginCommandSuggestions", "OEPluginCommandSuggestions");
         SEARCH_TITLE_ALIASES.put("OEChats:pluginCommandPrefixes", "OEPluginCommandPrefixes");
         SEARCH_TITLE_ALIASES.put("OEChats:customCommands", "CustomCommandsTitle");
@@ -1027,30 +1037,80 @@ public class SettingsHelper {
         int navUid = 993000;
         int navIcon = R.drawable.msg_actions;
         items.add(new SettingsSearchResult(
-                navUid + 1, "FAB (Плавающая кнопка)", e_title, navTitle, navIcon,
-                () -> callback.presentFragment(new app.exteraless.appearance.Md3FabAppearanceActivity())
+                navUid + 1, navTitle, e_title, getString(R.string.OpenExteraAppearance), navIcon,
+                () -> callback.presentFragment(new OpenExteraAppNavigationActivity())
         ));
-        items.add(new SettingsSearchResult(
-                navUid + 2, "Кнопка действия (FAB)", e_title, navTitle, navIcon,
-                () -> callback.presentFragment(new app.exteraless.appearance.Md3FabAppearanceActivity())
-        ));
-        items.add(new SettingsSearchResult(
-                navUid + 3, "Меню FAB и Speed Dial", e_title, navTitle, navIcon,
-                () -> callback.presentFragment(new app.exteraless.appearance.Md3FabAppearanceActivity())
-        ));
-        items.add(new SettingsSearchResult(
-                navUid + 4, "Форма и цвет FAB", e_title, navTitle, navIcon,
-                () -> callback.presentFragment(new app.exteraless.appearance.Md3FabAppearanceActivity())
-        ));
-        items.add(new SettingsSearchResult(
-                navUid + 5, "Навигация и плавающая кнопка", e_title, navTitle, navIcon,
-                () -> callback.presentFragment(new app.exteraless.settings.OpenExteraAppNavigationActivity())
-        ));
+        int[] navResIds = {
+                R.string.OETabletMode,
+                R.string.AlwaysShowDownloadIcon,
+                R.string.OEBackAnimation,
+                R.string.OEPredictiveBackIntensity,
+                R.string.OEBottomNavigationBarMode,
+                R.string.MainTabsHideTitles,
+                R.string.MainTabsHideContacts,
+                R.string.MainTabsHideCallsSettings,
+                R.string.MainTabsHideProfile,
+                R.string.OEAppearanceMd3SpeedDial,
+                R.string.OEAppearanceMd3FabItems,
+                R.string.OENavigationDrawer,
+                R.string.OENavigationDrawerImmersive
+        };
+        String[] navRowKeys = {
+                "tabletMode",
+                "AlwaysShowDownloadIcon",
+                "backAnimation",
+                "predictiveBackIntensity",
+                "bottomNavigationBar",
+                "MainTabsHideTitles",
+                "MainTabsHideContacts",
+                "MainTabsHideCallsSettings",
+                "MainTabsHideProfile",
+                "md3FabSpeedDial",
+                "md3FabItems",
+                "navigationDrawer",
+                "immersiveDrawerAnimation"
+        };
+        for (int i = 0; i < navResIds.length; i++) {
+            String title = getString(navResIds[i]);
+            final String rowKey = navRowKeys[i];
+            if (title != null && !title.isEmpty()) {
+                items.add(new SettingsSearchResult(
+                        navUid + 10 + i, title, e_title, navTitle, navIcon,
+                        () -> {
+                            OpenExteraAppNavigationActivity navFrag = new OpenExteraAppNavigationActivity();
+                            callback.presentFragment(navFrag);
+                            AndroidUtilities.runOnUIThread(() -> navFrag.scrollToRow(rowKey, null));
+                        }
+                ));
+            }
+        }
+
+        String fabTitle = getString(R.string.OEFabStudioTitle);
+        int fabUid = 993500;
+        int fabIcon = R.drawable.msg_customize;
+        int[] fabResIds = {
+                R.string.OEFabStudioTitle,
+                R.string.OEFabHeader,
+                R.string.OEFabShowMain,
+                R.string.OEFabGlassEffect,
+                R.string.OEFabAnimSpeed,
+                R.string.OEFabReset
+        };
+        for (int i = 0; i < fabResIds.length; i++) {
+            String title = getString(fabResIds[i]);
+            if (title != null && !title.isEmpty()) {
+                items.add(new SettingsSearchResult(
+                        fabUid + i + 1, title, e_title, fabTitle, fabIcon,
+                        () -> callback.presentFragment(new app.exteraless.appearance.Md3FabAppearanceActivity())
+                ));
+            }
+        }
 
         String glassTitle = getString(R.string.SG_GlassSettings);
         int glassUid = 994000;
         int glassIcon = R.drawable.msg_theme;
         int[] glassResIds = {
+                R.string.SG_GlassSettings,
                 R.string.SG_GlassEnable,
                 R.string.SG_GlassThickness,
                 R.string.SG_GlassRefraction,
@@ -1075,6 +1135,7 @@ public class SettingsHelper {
                 R.string.SG_GlassDialogs,
                 R.string.SG_GlassSheets,
                 R.string.SG_GlassTintColor,
+                R.string.SG_GlassTintAmount,
                 R.string.SG_GlassResetDefaults
         };
         for (int i = 0; i < glassResIds.length; i++) {
@@ -1083,6 +1144,24 @@ public class SettingsHelper {
                 items.add(new SettingsSearchResult(
                         glassUid + i + 1, title, e_title, glassTitle, glassIcon,
                         () -> callback.presentFragment(new app.exteraless.settings.LiquidGlassSettingsActivity())
+                ));
+            }
+        }
+
+        String swipeTitle = getString(R.string.SwipeActions);
+        int swipeUid = 995000;
+        int swipeIcon = R.drawable.msg_discussion;
+        int[] swipeResIds = {
+                R.string.SwipeActions,
+                R.string.SwipeActionsLoop,
+                R.string.SwipeActionsReversed
+        };
+        for (int i = 0; i < swipeResIds.length; i++) {
+            String title = getString(swipeResIds[i]);
+            if (title != null && !title.isEmpty()) {
+                items.add(new SettingsSearchResult(
+                        swipeUid + i + 1, title, e_title, swipeTitle, swipeIcon,
+                        () -> callback.presentFragment(new app.exteraless.settings.SwipeActionsPreferencesActivity())
                 ));
             }
         }

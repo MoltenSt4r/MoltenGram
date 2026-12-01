@@ -1,40 +1,18 @@
 package app.exteraless.appearance;
 
-import android.content.Context;
-import android.os.Build;
 import android.view.View;
+import android.view.ViewGroup;
 
-import org.telegram.messenger.ApplicationLoader;
-import org.telegram.messenger.FileLog;
-
-import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.InputStream;
-import java.lang.reflect.Method;
-import java.nio.ByteBuffer;
-
-import app.exteraless.plugins.xposed.XposedHooks;
-import dalvik.system.DexClassLoader;
-import dalvik.system.InMemoryDexClassLoader;
+import org.telegram.ui.Components.FilterTabsView;
 
 /**
- * Native controller for Material 3 Chip Folders, loaded out of the box from
- * assets/dex/chip_folders.dex.
+ * Native controller for Material 3 Chip Folders rendered directly via {@link Md3ChipTabHelper}
+ * and {@link FilterTabsView} (no dynamic DEX/Xposed loader required).
  */
 public class ChipFoldersController {
 
-    private static final String TAG = "ChipFoldersController";
-    private static final String ENTRY_CLASS = "dev.rooni.chipfolders.ChipFolders";
-    private static final String ASSET_NAME = "dex/chip_folders.dex";
-
     private static volatile ChipFoldersController instance;
 
-    private Class<?> coreClass;
-    private Method startMethod;
-    private Method stopMethod;
-    private Method updateSettingsMethod;
-    private Method refreshPreviewMethod;
     private boolean isRunning;
 
     public static ChipFoldersController getInstance() {
@@ -63,66 +41,6 @@ public class ChipFoldersController {
 
     public synchronized boolean isRunning() {
         return isRunning;
-    }
-
-    private boolean loadDexIfNeeded() {
-        if (coreClass != null) {
-            return true;
-        }
-        Context context = ApplicationLoader.applicationContext;
-        if (context == null) {
-            FileLog.e(TAG + ": Application context is null");
-            return false;
-        }
-        try {
-            XposedHooks.ensureReady();
-
-            ClassLoader classLoader;
-            try (InputStream is = context.getAssets().open(ASSET_NAME)) {
-                ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-                byte[] data = new byte[8192];
-                int nRead;
-                while ((nRead = is.read(data, 0, data.length)) != -1) {
-                    buffer.write(data, 0, nRead);
-                }
-                buffer.flush();
-                byte[] dexBytes = buffer.toByteArray();
-
-                ClassLoader parent = context.getClassLoader();
-                if (Build.VERSION.SDK_INT >= 26) {
-                    classLoader = new InMemoryDexClassLoader(ByteBuffer.wrap(dexBytes), parent);
-                } else {
-                    File dexFile = new File(context.getCodeCacheDir(), "chip_folders.dex");
-                    try (FileOutputStream fos = new FileOutputStream(dexFile)) {
-                        fos.write(dexBytes);
-                    }
-                    classLoader = new DexClassLoader(dexFile.getAbsolutePath(),
-                            context.getCodeCacheDir().getAbsolutePath(), null, parent);
-                }
-            }
-
-            coreClass = classLoader.loadClass(ENTRY_CLASS);
-            for (Method method : coreClass.getDeclaredMethods()) {
-                if ("start".equals(method.getName()) && method.getParameterTypes().length == 0) {
-                    startMethod = method;
-                    startMethod.setAccessible(true);
-                } else if ("stop".equals(method.getName()) && method.getParameterTypes().length == 0) {
-                    stopMethod = method;
-                    stopMethod.setAccessible(true);
-                } else if ("updateSettings".equals(method.getName()) && method.getParameterTypes().length == 1) {
-                    updateSettingsMethod = method;
-                    updateSettingsMethod.setAccessible(true);
-                } else if ("refreshPreview".equals(method.getName()) && method.getParameterTypes().length == 1) {
-                    refreshPreviewMethod = method;
-                    refreshPreviewMethod.setAccessible(true);
-                }
-            }
-
-            return true;
-        } catch (Throwable t) {
-            FileLog.e(TAG + ": Failed to load DEX: " + t.getMessage(), t);
-            return false;
-        }
     }
 
     public synchronized void start() {
@@ -162,19 +80,32 @@ public class ChipFoldersController {
     public void updateSettings() {
     }
 
+    /**
+     * Refreshes the native {@link FoldersPreviewCell} / {@link FilterTabsView} preview directly
+     * so updated {@link Md3ChipTabHelper} styling takes effect immediately.
+     */
     public void refreshPreview(View cell) {
         if (cell == null) {
             return;
         }
-        if (coreClass == null && !loadDexIfNeeded()) {
+        refreshPreviewTree(cell);
+        cell.requestLayout();
+        cell.invalidate();
+    }
+
+    private static void refreshPreviewTree(View view) {
+        if (view instanceof FilterTabsView) {
+            FilterTabsView tabsView = (FilterTabsView) view;
+            tabsView.updateColors();
+            tabsView.requestLayout();
+            tabsView.invalidate();
             return;
         }
-        try {
-            if (refreshPreviewMethod != null) {
-                refreshPreviewMethod.invoke(null, cell);
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0, count = group.getChildCount(); i < count; i++) {
+                refreshPreviewTree(group.getChildAt(i));
             }
-        } catch (Throwable t) {
-            FileLog.e(TAG + ": Failed to refresh preview: " + t.getMessage(), t);
         }
     }
 }

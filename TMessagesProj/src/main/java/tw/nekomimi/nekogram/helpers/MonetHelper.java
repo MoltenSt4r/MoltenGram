@@ -1,5 +1,6 @@
 package tw.nekomimi.nekogram.helpers;
 
+import static org.telegram.ui.Components.Switch.SWITCH_STYLE_EXPRESSIVE;
 import static org.telegram.ui.Components.Switch.SWITCH_STYLE_MD3;
 
 import android.app.WallpaperColors;
@@ -14,6 +15,7 @@ import androidx.core.graphics.ColorUtils;
 
 import com.exteragram.messenger.utils.ui.MonetUtils;
 import com.google.android.material.color.utilities.Blend;
+import com.google.android.material.color.utilities.DynamicScheme;
 import com.google.android.material.color.utilities.Hct;
 
 import org.telegram.messenger.ApplicationLoader;
@@ -26,6 +28,7 @@ import java.util.HashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import app.exteraless.appearance.AppearanceConfig;
 import xyz.nextalone.nagram.NaConfig;
 
 @RequiresApi(api = Build.VERSION_CODES.S)
@@ -201,25 +204,25 @@ public class MonetHelper {
         put("on_tertiary", "a3:100");
         put("tertiary_container", "a3:90");
         put("on_tertiary_container", "a3:10");
-        put("background", "n2:98");
-        put("on_background", "n2:10");
-        put("surface", "n2:98");
-        put("on_surface", "n2:10");
+        put("background", "n1:98");
+        put("on_background", "n1:10");
+        put("surface", "n1:98");
+        put("on_surface", "n1:10");
         put("surface_variant", "n2:90");
         put("on_surface_variant", "n2:30");
-        put("inverse_surface", "n2:20");
-        put("inverse_on_surface", "n2:95");
+        put("inverse_surface", "n1:20");
+        put("inverse_on_surface", "n1:95");
         put("outline", "n2:50");
         put("outline_variant", "n2:80");
-        put("scrim", "n2:0");
-        put("shadow", "n2:0");
-        put("surface_bright", "n2:98");
-        put("surface_dim", "n2:87");
-        put("surface_container", "n2:94");
-        put("surface_container_high", "n2:92");
-        put("surface_container_highest", "n2:90");
-        put("surface_container_low", "n2:96");
-        put("surface_container_lowest", "n2:100");
+        put("scrim", "n1:0");
+        put("shadow", "n1:0");
+        put("surface_bright", "n1:98");
+        put("surface_dim", "n1:87");
+        put("surface_container", "n1:94");
+        put("surface_container_high", "n1:92");
+        put("surface_container_highest", "n1:90");
+        put("surface_container_low", "n1:96");
+        put("surface_container_lowest", "n1:100");
     }};
 
     private static final HashMap<String, String> darkRoles = new HashMap<>() {{
@@ -261,23 +264,28 @@ public class MonetHelper {
     private static final HashMap<String, String> fixedRoles = new HashMap<>() {{
         put("primary_fixed", "a1:90");
         put("primary_fixed_dim", "a1:80");
-        put("on_primary_fixed_dim", "a1:80");
+        put("on_primary_fixed_dim", "a1:30");
         put("on_primary_fixed", "a1:10");
         put("on_primary_fixed_variant", "a1:30");
         put("secondary_fixed", "a2:90");
         put("secondary_fixed_dim", "a2:80");
-        put("on_secondary_fixed_dim", "a2:80");
+        put("on_secondary_fixed_dim", "a2:30");
         put("on_secondary_fixed", "a2:10");
         put("on_secondary_fixed_variant", "a2:30");
         put("tertiary_fixed", "a3:90");
         put("tertiary_fixed_dim", "a3:80");
-        put("on_tertiary_fixed_dim", "a3:80");
+        put("on_tertiary_fixed_dim", "a3:30");
         put("on_tertiary_fixed", "a3:10");
         put("on_tertiary_fixed_variant", "a3:30");
     }};
 
     private static final Pattern MODIFIER_PATTERN = Pattern.compile("^([^(]+)\\(([^)]+)\\)?$");
     private static final HashMap<String, Integer> tokenCache = new HashMap<>();
+    private static final Object schemeLock = new Object();
+    private static int cachedSchemeStyle = Integer.MIN_VALUE;
+    private static int cachedSchemeSeed = 0;
+    private static DynamicScheme cachedLightScheme;
+    private static DynamicScheme cachedDarkScheme;
     private static int lastMonetColor = 0;
 
     public static int getColor(String color) {
@@ -302,7 +310,8 @@ public class MonetHelper {
                 return null;
             }
 
-            if (isDirectMonetUtilsToken(rawColor)) {
+            if (isDirectMonetUtilsToken(rawColor)
+                    && AppearanceConfig.monetPaletteStyle() == AppearanceConfig.MONET_PALETTE_FOLLOW_THEME) {
                 return MonetUtils.getColorOrNull(rawColor);
             }
 
@@ -350,13 +359,16 @@ public class MonetHelper {
 
             int value = resolved;
             if (saturation != 100) {
-                value = ColorUtils.blendARGB(0xffffffff, value, saturation / 100f);
+                float sRatio = Math.max(0f, Math.min(1f, saturation / 100f));
+                value = ColorUtils.blendARGB(0xffffffff, value, sRatio);
             }
             if (lightness != 100) {
-                value = ColorUtils.blendARGB(0xff000000, value, lightness / 100f);
+                float lRatio = Math.max(0f, Math.min(1f, lightness / 100f));
+                value = ColorUtils.blendARGB(0xff000000, value, lRatio);
             }
             if (alpha != 100) {
-                value = ColorUtils.setAlphaComponent(value, (int) (alpha * 2.55f));
+                int clampedAlpha = Math.max(0, Math.min(100, alpha));
+                value = ColorUtils.setAlphaComponent(value, Math.round(clampedAlpha * 2.55f));
             }
             return value;
         } catch (Exception e) {
@@ -373,6 +385,12 @@ public class MonetHelper {
     public static void clearCachesOnly() {
         synchronized (tokenCache) {
             tokenCache.clear();
+        }
+        synchronized (schemeLock) {
+            cachedSchemeStyle = Integer.MIN_VALUE;
+            cachedSchemeSeed = 0;
+            cachedLightScheme = null;
+            cachedDarkScheme = null;
         }
         invalidateRoleTrust();
         lastMonetColor = 0;
@@ -419,15 +437,109 @@ public class MonetHelper {
                 || head.startsWith("mRed") || head.startsWith("mGreen");
     }
 
+    public static int getSystemMonetSeed() {
+        Context context = ApplicationLoader.applicationContext;
+        if (context != null) {
+            try {
+                int sys500 = context.getColor(android.R.color.system_accent1_500);
+                if ((sys500 & 0xffffff) != 0 && !isStaticBaselineFrameworkRole(sys500)) {
+                    return sys500 | 0xff000000;
+                }
+            } catch (Throwable ignore) {
+            }
+            Integer wpSeed = getWallpaperPrimarySeed(context);
+            if (wpSeed != null && (wpSeed & 0xffffff) != 0) {
+                return wpSeed | 0xff000000;
+            }
+            try {
+                int sys600 = context.getColor(android.R.color.system_accent1_600);
+                if ((sys600 & 0xffffff) != 0) {
+                    return sys600 | 0xff000000;
+                }
+            } catch (Throwable ignore) {
+            }
+        }
+        return 0xff4285f4;
+    }
+
+    private static DynamicScheme getOrCreateDynamicScheme(int paletteStyle, boolean dark) {
+        int seed = getSystemMonetSeed();
+        synchronized (schemeLock) {
+            if (cachedSchemeStyle != paletteStyle || cachedSchemeSeed != seed) {
+                cachedSchemeStyle = paletteStyle;
+                cachedSchemeSeed = seed;
+                cachedLightScheme = null;
+                cachedDarkScheme = null;
+            }
+            if (dark) {
+                if (cachedDarkScheme == null) {
+                    cachedDarkScheme = AppearanceConfig.createDynamicScheme(paletteStyle, Hct.fromInt(seed), true, 0.0);
+                }
+                return cachedDarkScheme;
+            } else {
+                if (cachedLightScheme == null) {
+                    cachedLightScheme = AppearanceConfig.createDynamicScheme(paletteStyle, Hct.fromInt(seed), false, 0.0);
+                }
+                return cachedLightScheme;
+            }
+        }
+    }
+
+    public static Integer resolvePaletteColor(String token, int paletteStyle) {
+        if (token == null || token.isEmpty() || paletteStyle == AppearanceConfig.MONET_PALETTE_FOLLOW_THEME) {
+            return null;
+        }
+        boolean dark;
+        if (token.endsWith("_light")) {
+            dark = false;
+        } else if (token.endsWith("_dark")) {
+            dark = true;
+        } else {
+            dark = isCurrentThemeDarkSafe();
+        }
+        DynamicScheme scheme = getOrCreateDynamicScheme(paletteStyle, dark);
+        if (scheme == null) {
+            return null;
+        }
+        boolean isAmoled = dark && AppearanceConfig.isCurrentThemeAmoled();
+        return AppearanceConfig.resolveSchemeToken(scheme, token, isAmoled);
+    }
+
+    public static Integer resolveFallbackShade(String shadeKey) {
+        if (shadeKey == null || shadeKey.isEmpty()) {
+            return null;
+        }
+        int idx = shadeKey.indexOf('_');
+        if (idx <= 0 || idx >= shadeKey.length() - 1) {
+            return null;
+        }
+        String palette = shadeKey.substring(0, idx);
+        int shade;
+        try {
+            shade = Integer.parseInt(shadeKey.substring(idx + 1));
+        } catch (NumberFormatException ignore) {
+            return null;
+        }
+        for (HashMap.Entry<Integer, Integer> entry : toneToShade.entrySet()) {
+            if (entry.getValue() == shade) {
+                return resolveRoleTone(palette + ":" + entry.getKey());
+            }
+        }
+        return null;
+    }
+
     private static Integer resolveToken(String token) {
-        String cacheKey = (isCurrentThemeDarkSafe() ? "d:" : "l:") + token;
+        int paletteStyle = AppearanceConfig.monetPaletteStyle();
+        boolean dark = isCurrentThemeDarkSafe();
+        boolean amoled = dark && AppearanceConfig.isCurrentThemeAmoled();
+        String cacheKey = paletteStyle + (dark ? ":d" : ":l") + (amoled ? "a:" : ":") + token;
         synchronized (tokenCache) {
             Integer cached = tokenCache.get(cacheKey);
             if (cached != null) {
                 return cached;
             }
         }
-        Integer resolved = computeToken(token);
+        Integer resolved = computeToken(token, paletteStyle);
         if (resolved != null) {
             synchronized (tokenCache) {
                 tokenCache.put(cacheKey, resolved);
@@ -436,15 +548,30 @@ public class MonetHelper {
         return resolved;
     }
 
-    private static Integer computeToken(String token) {
+    private static Integer computeToken(String token, int paletteStyle) {
         Integer constant = constantColors.get(token);
         if (constant != null) {
             return constant;
         }
 
+        if (paletteStyle != AppearanceConfig.MONET_PALETTE_FOLLOW_THEME) {
+            Integer schemeColor = resolvePaletteColor(token, paletteStyle);
+            if (schemeColor != null) {
+                return schemeColor;
+            }
+        }
+
         Integer id = ids.get(token);
         if (id != null) {
-            return ApplicationLoader.applicationContext.getColor(id);
+            int c = ApplicationLoader.applicationContext.getColor(id);
+            if (isStaticBaselineFrameworkRole(c) && (token.startsWith("a1_") || token.startsWith("a2_")
+                    || token.startsWith("a3_") || token.startsWith("n1_") || token.startsWith("n2_"))) {
+                Integer wpFallback = resolveFallbackShade(token);
+                if (wpFallback != null) {
+                    return wpFallback;
+                }
+            }
+            return c;
         }
 
         Integer avatarBaseColor = avatarBaseColors.get(token);
@@ -540,7 +667,31 @@ public class MonetHelper {
     private static final int BASELINE_LIGHT_SURFACE = 0xfffef7ff;
     private static final int BASELINE_DARK_CONTAINER = 0xff4a4458;
 
+    private static Boolean wallpaperPurpleCached;
+
+    private static boolean isWallpaperGenuinelyPurple(Context context) {
+        Boolean cached = wallpaperPurpleCached;
+        if (cached != null) {
+            return cached;
+        }
+        boolean purple = false;
+        Integer wpSeed = getWallpaperPrimarySeed(context);
+        if (wpSeed != null) {
+            try {
+                Hct wpHct = Hct.fromInt(wpSeed);
+                purple = wpHct.getHue() >= 255d && wpHct.getHue() <= 330d && wpHct.getChroma() >= 8d;
+            } catch (Throwable ignore) {
+            }
+        }
+        wallpaperPurpleCached = purple;
+        return purple;
+    }
+
     public static boolean isStaticBaselineFrameworkRole(int color) {
+        Context context = ApplicationLoader.applicationContext;
+        if (context != null && isWallpaperGenuinelyPurple(context)) {
+            return false;
+        }
         int rgb = color & 0xffffff;
         if (rgb == (BASELINE_PURPLE_80 & 0xffffff)
                 || rgb == (BASELINE_PURPLE_40 & 0xffffff)
@@ -554,15 +705,10 @@ public class MonetHelper {
             double hue = hct.getHue();
             double chroma = hct.getChroma();
             if (hue >= 265d && hue <= 318d && chroma >= 3d) {
-                Context context = ApplicationLoader.applicationContext;
                 if (context != null) {
                     int sys200 = context.getColor(android.R.color.system_accent1_200) & 0xffffff;
                     int sys600 = context.getColor(android.R.color.system_accent1_600) & 0xffffff;
                     if (sys200 == (BASELINE_PURPLE_80 & 0xffffff) || sys600 == (BASELINE_PURPLE_40 & 0xffffff)) {
-                        return true;
-                    }
-                    Hct sysHct = Hct.fromInt(context.getColor(android.R.color.system_accent1_500));
-                    if (sysHct.getHue() >= 265d && sysHct.getHue() <= 318d) {
                         return true;
                     }
                 }
@@ -663,6 +809,7 @@ public class MonetHelper {
 
     private static void invalidateRoleTrust() {
         frameworkRolesTrusted = null;
+        wallpaperPurpleCached = null;
     }
 
     private static Integer resolveFrameworkRole(String role, String mode) {
@@ -734,7 +881,7 @@ public class MonetHelper {
 
         // If the system framework palette is stuck on Android's baseline purple, derive from WallpaperColors
         Integer wpSeed = getWallpaperPrimarySeed(context);
-        if (wpSeed != null && !isStaticBaselineFrameworkRole(wpSeed)) {
+        if (wpSeed != null) {
             Hct wpHct = Hct.fromInt(wpSeed);
             double chroma = palette.startsWith("n1") ? Math.min(4d, wpHct.getChroma() * 0.12d)
                     : palette.startsWith("n2") ? Math.min(8d, wpHct.getChroma() * 0.25d)
@@ -775,8 +922,7 @@ public class MonetHelper {
     }
 
     private static int getCustomPaletteColor(int seed, int tone) {
-        int accentColor = ApplicationLoader.applicationContext.getColor(
-                android.R.color.system_accent1_500);
+        int accentColor = getSystemMonetSeed();
         Hct source = Hct.fromInt(Blend.harmonize(seed, accentColor));
         Hct target = Hct.fromInt(accentColor);
         Hct matched = Hct.fromInt(
@@ -821,7 +967,8 @@ public class MonetHelper {
     }
 
     public static boolean useMonetMd3Colors() {
-        return NaConfig.INSTANCE.getSwitchStyle().Int() == SWITCH_STYLE_MD3
+        int style = NaConfig.INSTANCE.getSwitchStyle().Int();
+        return (style == SWITCH_STYLE_MD3 || style == SWITCH_STYLE_EXPRESSIVE)
             && Theme.getActiveTheme() != null
             && Theme.getActiveTheme().isMonet();
     }

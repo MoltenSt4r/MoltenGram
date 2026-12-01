@@ -6760,11 +6760,25 @@ public class Theme {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || themes == null) {
             return;
         }
+        MonetHelper.invalidateCache();
         boolean reloadPatterns = false;
         for (int i = 0, size = themes.size(); i < size; i++) {
             ThemeInfo themeInfo = themes.get(i);
             if (themeInfo == null) {
                 continue;
+            }
+            if ("Monet Light".equals(themeInfo.name)) {
+                themeInfo.previewBackgroundColor = MonetUtils.getColor("n1_10");
+                themeInfo.previewInColor = MonetUtils.getColor("n1_50");
+                themeInfo.previewOutColor = MonetUtils.getColor("a1_600");
+            } else if ("Monet Dark".equals(themeInfo.name)) {
+                themeInfo.previewBackgroundColor = MonetUtils.getColor("n1_900");
+                themeInfo.previewInColor = MonetUtils.getColor("n1_800");
+                themeInfo.previewOutColor = MonetUtils.getColor("a1_200");
+            } else if ("Monet AMOLED".equals(themeInfo.name)) {
+                themeInfo.previewBackgroundColor = MonetUtils.getColor("mBlack");
+                themeInfo.previewInColor = MonetUtils.getColor("n1_800");
+                themeInfo.previewOutColor = MonetUtils.getColor("a1_200");
             }
             reloadPatterns |= MonetAccentHelper.refresh(themeInfo);
         }
