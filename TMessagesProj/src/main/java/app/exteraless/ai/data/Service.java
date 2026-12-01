@@ -87,6 +87,9 @@ public class Service implements Serializable {
     }
 
     public String getUrl() {
+        if ("https://gemini-nano".equalsIgnoreCase(url)) {
+            return app.exteraless.ai.network.OnDeviceNanoClient.SCHEME;
+        }
         return url;
     }
 
@@ -100,6 +103,9 @@ public class Service implements Serializable {
         }
         String trimmed = value.trim();
         if (trimmed.isEmpty()) {
+            return trimmed;
+        }
+        if (trimmed.toLowerCase(java.util.Locale.ROOT).startsWith("ondevice://")) {
             return trimmed;
         }
         int separator = trimmed.lastIndexOf("://");
