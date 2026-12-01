@@ -10,8 +10,6 @@
                       android:smallScreens="true"
                       android:xlargeScreens="true"/>
 
-    <uses-sdk tools:overrideLibrary="com.google.mlkit.genai.prompt,com.google.mlkit.genai.common" />
-
     <uses-feature android:glEsVersion="0x00020000" android:required="false"/>
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-feature android:name="android.hardware.wifi" android:required="false" />
@@ -101,7 +99,7 @@
 
     <uses-permission android:name="android.permission.CREDENTIAL_MANAGER_SET_ORIGIN" />
 
-    <uses-sdk tools:overrideLibrary="com.google.mlkit.vision.segmentation.subject, com.nothing.thirdparty"/>
+    <uses-sdk tools:overrideLibrary="com.google.mlkit.genai.prompt,com.google.mlkit.genai.common,com.google.mlkit.vision.segmentation.subject, com.nothing.thirdparty"/>
 
     <queries>
         <package android:name="com.google.android.apps.maps"/>
