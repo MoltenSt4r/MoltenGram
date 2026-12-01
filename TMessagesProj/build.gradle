@@ -455,7 +455,11 @@ dependencies {
     implementation 'com.linkedin.dexmaker:dexmaker:2.28.6'
     implementation 'org.lsposed.hiddenapibypass:hiddenapibypass:6.1'
     // On-device Gemini Nano (nano-v3) via Android AICore / ML Kit GenAI Prompt API
-    implementation 'com.google.mlkit:genai-prompt:1.0.0-beta5'
+    implementation('com.google.mlkit:genai-prompt:1.0.0-beta5') {
+        exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib'
+        exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'
+        exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8'
+    }
 
     api project(":TMessagesProj_Modules:media3:media-lib-exoplayer")
     api project(":TMessagesProj_Modules:media3:media-lib-exoplayer-dash")
