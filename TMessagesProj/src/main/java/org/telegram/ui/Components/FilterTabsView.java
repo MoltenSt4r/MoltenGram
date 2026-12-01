@@ -1911,12 +1911,12 @@ public class FilterTabsView extends FrameLayout {
         float listLeft = listView.getX();
         indicatorX += listLeft;
         int gapH = Md3ChipTabHelper.getSpacingHalfPx();
-        int topPad = getPaddingTop();
-        int botPad = getPaddingBottom();
-        int innerH = Math.max(1, height - topPad - botPad);
+        int tabsTop = listView.getTop();
+        int tabsH = listView.getMeasuredHeight() > 0 ? listView.getMeasuredHeight() : dp(TABS_HEIGHT_DP);
+        int innerH = Math.max(1, tabsH);
         int vInset = innerH >= dp(40) ? dp(4) : dp(2);
-        float chipTop = topPad + vInset;
-        float chipBottom = height - botPad - vInset;
+        float chipTop = tabsTop + vInset;
+        float chipBottom = tabsTop + tabsH - vInset;
         float add = additionalTabWidth / 2f;
         float internalPadding = FolderIconHelper.getTabInternalPadding();
         float pillLeft = indicatorWidth > 0f ? indicatorX - dp(internalPadding) - add + gapH : -1f;
