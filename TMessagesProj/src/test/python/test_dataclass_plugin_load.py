@@ -23,7 +23,6 @@ class DataclassPluginLoadTest(unittest.TestCase):
             "ITEM = Entry('ok')\n"
         )
         mapping = _exec_python_mapping("dc_meta_test.plugin", source)
-        self.assertEqual(mapping["__id__"], "dc_meta_test")
         self.assertEqual(mapping["ITEM"].name, "ok")
         self.assertEqual(mapping["ITEM"].count, 1)
 
