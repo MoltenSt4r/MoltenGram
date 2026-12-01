@@ -157,6 +157,9 @@ public final class XposedHooks {
                         .commit();
             }
             try {
+                if (ApplicationLoader.applicationContext != null) {
+                    org.telegram.messenger.NativeLoader.initNativeLibs(ApplicationLoader.applicationContext);
+                }
                 com.exteragram.hook.ExteraHook.useEmbeddedRuntime();
                 if (!com.exteragram.hook.ExteraHook.initialize()) {
                     String abi = android.os.Build.SUPPORTED_ABIS != null && android.os.Build.SUPPORTED_ABIS.length > 0

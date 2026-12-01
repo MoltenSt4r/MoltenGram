@@ -614,13 +614,11 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
             switch (viewType) {
                 case TYPE_EXPANDABLE_SWITCH:
                     view = new TextCheckCell2(mContext);
-                    view.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
                     break;
                 case TYPE_ROUND_CHECK: {
                     CheckBoxCell checkBoxCell = new CheckBoxCell(mContext, 4, 21, resourcesProvider);
                     checkBoxCell.getCheckBoxRound().setColor(Theme.key_switch2TrackChecked,
                             Theme.key_radioBackground, Theme.key_checkboxCheck);
-                    checkBoxCell.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
                     view = checkBoxCell;
                     break;
                 }

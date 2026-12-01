@@ -1296,10 +1296,17 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity implemen
         }
 
         @Override
+        protected boolean isSectionContent(int viewType) {
+            if (viewType == TYPE_SLIDE) {
+                return true;
+            }
+            return super.isSectionContent(viewType);
+        }
+
+        @Override
         public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
             if (viewType == TYPE_SLIDE) {
                 SlideChooseView slide = new SlideChooseView(mContext, resourcesProvider);
-                slide.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
                 slide.setLayoutParams(new RecyclerView.LayoutParams(
                         RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT));
                 return new org.telegram.ui.Components.RecyclerListView.Holder(slide);

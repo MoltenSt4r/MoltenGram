@@ -2138,6 +2138,64 @@ def _install_proxy_class_guard() -> None:
         print(f"[exteraless:plugin_loader] proxy class guard failed: {e}", file=sys.stderr)
 
 
+
+_module_aliases: Dict[str, set] = {}
+
+
+def _register_module_alias(canonical_name: str, alias: Optional[str], module) -> None:
+    if not alias or not isinstance(alias, str) or alias == canonical_name:
+        return
+    if alias in _JAVA_ROOT_PACKAGES or alias in sys.stdlib_module_names:
+        return
+    existing = sys.modules.get(alias)
+    if existing is not None and existing is not module:
+        return
+    sys.modules[alias] = module
+    _module_aliases.setdefault(canonical_name, set()).add(alias)
+
+
+def _ensure_class_module_registered(cls) -> None:
+    mod_name = getattr(cls, "__module__", None)
+    if not mod_name or mod_name in sys.modules:
+        return
+    pid = None
+    try:
+        pid = caller_plugin_id()
+    except Exception:
+        pid = None
+    if pid:
+        canonical = _module_name_for(pid)
+        mod = sys.modules.get(canonical)
+        if mod is not None:
+            _register_module_alias(canonical, mod_name, mod)
+            return
+    for canonical, mod in list(sys.modules.items()):
+        if mod is not None and getattr(mod, "__name__", None) == mod_name:
+            _register_module_alias(canonical, mod_name, mod)
+            return
+
+
+def _install_dataclass_shim() -> None:
+    try:
+        import dataclasses as _dc
+        original = getattr(_dc, "dataclass", None)
+        if original is None or getattr(original, "_exteraless_shim", False):
+            return
+
+        def dataclass(cls=None, /, *args, **kwargs):
+            def wrap(target):
+                _ensure_class_module_registered(target)
+                return original(target, *args, **kwargs)
+            if cls is None:
+                return wrap
+            return wrap(cls)
+
+        dataclass._exteraless_shim = True
+        _dc.dataclass = dataclass
+    except Exception as e:
+        print(f"[exteraless:plugin_loader] dataclass shim failed: {e}", file=sys.stderr)
+
+
 def _install_dynamic_proxy_guard() -> None:
     try:
         import java
@@ -2146,11 +2204,22 @@ def _install_dynamic_proxy_guard() -> None:
             return
 
         def dynamic_proxy(*interfaces, **kwargs):
-            base = original(*interfaces, **kwargs)
             try:
-                defaults = _proxy_return_defaults(interfaces)
+                from . import class_aliases as _ca
+                unwrapped = tuple(_ca.unwrap(i) for i in interfaces)
+            except Exception:
+                unwrapped = interfaces
+            base = original(*unwrapped, **kwargs)
+            try:
+                defaults = _proxy_return_defaults(unwrapped)
+                orig_init_subclass = vars(base).get("__init_subclass__")
 
                 def __init_subclass__(cls, **subclass_kwargs):
+                    if orig_init_subclass is not None:
+                        fn = orig_init_subclass.__func__ if isinstance(orig_init_subclass, classmethod) else orig_init_subclass
+                        fn(cls, **subclass_kwargs)
+                    else:
+                        super(base, cls).__init_subclass__(**subclass_kwargs)
                     _guard_proxy_subclass(cls, defaults)
 
                 base.__init_subclass__ = classmethod(__init_subclass__)
@@ -2418,6 +2487,7 @@ def _install_sandbox() -> None:
         _install_java_getters()
         _install_log_capture()
         _install_dynamic_proxy_guard()
+        _install_dataclass_shim()
         _install_proxy_class_guard()
         _install_interface_call_shim()
         _install_java_class_loader_api()
@@ -2709,10 +2779,14 @@ def _import_module(path: str, plugin_id: str):
         with plugin_context(plugin_id):
             spec.loader.exec_module(module)
     except Exception:
+        for _alias in _module_aliases.pop(module_name, ()):
+            if sys.modules.get(_alias) is module:
+                sys.modules.pop(_alias, None)
         sys.modules.pop(module_name, None)
         _drop_orphaned_modules(before)
         _forget_owner(path)
         raise
+    _register_module_alias(module_name, getattr(module, "__name__", None), module)
     return module, module_name
 
 
@@ -2980,6 +3054,9 @@ def _unload_record(plugin_id: str, quiet: bool, clock=None):
             # выгрузку — следующая загрузка досталась бы старому модулю.
             name = getattr(record, "module_name", None)
             if name:
+                for _alias in _module_aliases.pop(name, ()):
+                    if sys.modules.get(_alias) is record.module:
+                        sys.modules.pop(_alias, None)
                 sys.modules.pop(name, None)
         if getattr(record, "path", None):
             _forget_owner(record.path)

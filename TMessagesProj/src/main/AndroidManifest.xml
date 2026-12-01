@@ -1307,6 +1307,10 @@
             android:name="miui.continuity.policy"
             android:value="5" />
 
+        <provider
+            android:name="com.exteragram.hook.runtime.HookInitProvider"
+            android:authorities="${applicationId}.exterahook.init"
+            tools:node="remove" />
     </application>
 
 </manifest>

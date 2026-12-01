@@ -239,6 +239,10 @@
 -keep class com.exteragram.messenger.** { *; }
 -keep class de.robv.android.xposed.** { *; }
 -keep class com.exteragram.hook.** { *; }
+-keep class org.lsposed.hiddenapibypass.** { *; }
+-keep class com.bytedance.shadowhook.** { *; }
+-dontwarn org.lsposed.hiddenapibypass.**
+-dontwarn com.bytedance.shadowhook.**
 -keep class kotlin.** { *; }
 -keep class com.google.android.material.** { *; }
 -keep class com.google.zxing.** { *; }

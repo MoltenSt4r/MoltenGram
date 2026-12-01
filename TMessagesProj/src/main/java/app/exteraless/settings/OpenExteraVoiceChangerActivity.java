@@ -476,17 +476,14 @@ public class OpenExteraVoiceChangerActivity extends BaseNekoSettingsActivity {
             if (viewType == TYPE_TEST_MIC_CARD) {
                 MicTestCard card = new MicTestCard(mContext);
                 card.setLayoutParams(new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT));
-                card.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
                 return new RecyclerListView.Holder(card);
             } else if (viewType == TYPE_PRESETS) {
                 PresetChipsView chips = new PresetChipsView(mContext);
                 chips.setLayoutParams(new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT));
-                chips.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
                 return new RecyclerListView.Holder(chips);
             } else if (viewType == TYPE_SLIDER_ROW) {
                 VoiceSliderCell slider = new VoiceSliderCell(mContext);
                 slider.setLayoutParams(new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT));
-                slider.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
                 return new RecyclerListView.Holder(slider);
             }
             return super.onCreateViewHolder(parent, viewType);

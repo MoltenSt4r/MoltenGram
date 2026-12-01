@@ -499,25 +499,21 @@ public class WhatsNewSheet extends BottomSheet {
                 ? LocaleController.getInstance().getCurrentLocaleInfo().pluralLangCode : "en";
         boolean ru = "ru".equals(lang) || "uk".equals(lang) || "be".equals(lang);
         if (ru) {
-            return "## ☕ MoltenGram 13.2.3 Affogato\n"
-                    + "- Обновлённая база **13.2.2**: улучшена стабильность, экспорт сообщений, AdBlock во встроенном браузере и настройка уведомлений по аккаунтам\n"
-                    + "- Новый пайплайн видеосообщений с реальными физическими линзами, исправленным выбором основной камеры и плавным слайдером зума — [Слайдер зума](tg://moltengram/chats?r=zoomSlider)\n"
-                    + "- Широкие посты в каналах и ленте: симметричные отступы без обрезки опросов и MD3-карусели — [Широкие посты](tg://moltengram/chats?r=wideChannelPosts)\n"
-                    + "- Настраиваемые свайп-действия в чатах и быстрые меню — [Свайп-действия](tg://moltengram/chats?r=swipeActions)\n\n"
-                    + "## ✨ Стекло, виджеты и настройки\n"
-                    + "- Прогрессивное размытие шапки, стеклянные меню и исправление обрезки фона при принудительной прозрачности — [Размытие шапки](tg://moltengram/appearance?r=headerBlurStyle) и [Стеклянное меню](tg://moltengram/appearance?r=glassMessageMenu)\n"
-                    + "- Кастомные пиллы (PillStack), импорт `.pill` по нажатию и виджеты в сообщениях — [Пиллы](tg://moltengram/appearance?r=pillStack)\n"
-                    + "- Сворачиваемые подсекции для слайдеров и стекла в «Оформлении» и выбор вкладки профиля по умолчанию — [Размеры тумблеров](tg://moltengram/appearance?r=controlsTuning) и [Вкладка профиля](tg://moltengram/general?r=defaultProfileTab)";
+            return "## ☕ MoltenGram 13.3.1 Affogato\n"
+                    + "- Обновлённая база Telegram **13.3.1** (слой 234): живые субтитры в групповых звонках, голосовой ввод, обновлённый изолированный движок виджетов в сообщениях, подарки и кошелёк\n"
+                    + "- **Плагины:** исправлена работа Xposed-хуков (`exteraHook`), загрузка `@dataclass` с `from __future__ import annotations`, прокси-интерфейсы и отображение бейджей из `BadgesController`\n"
+                    + "- **Ghost Mode:** локально прочитанные упоминания `@` теперь сохраняются между перезапусками и не возвращаются заново\n"
+                    + "- **Интерфейс:** исправлена синхронизация светлой, тёмной и Monet-темы и убраны торчащие углы за скруглёнными MD3-карточками в настройках — [Оформление](tg://moltengram/appearance) и [Основные](tg://moltengram/general)\n\n"
+                    + "## ✨ Фишки MoltenGram\n"
+                    + "- Широкие посты в каналах, настраиваемые свайп-действия, кастомные пиллы (PillStack), слайдер зума и стеклянные меню — [Чаты](tg://moltengram/chats) и [Пиллы](tg://moltengram/appearance?r=pillStack)";
         }
-        return "## ☕ MoltenGram 13.2.3 Affogato\n"
-                + "- Updated **13.2.2** core: stability fixes, message export, built-in browser AdBlock, and per-account notification filters\n"
-                + "- Real-lens round video pipeline with fixed rear camera selection and unified zoom slider — [Zoom slider](tg://moltengram/chats?r=zoomSlider)\n"
-                + "- Wide posts in channels & feed with symmetric margins for polls and MD3 media carousel — [Wide posts](tg://moltengram/chats?r=wideChannelPosts)\n"
-                + "- Customizable chat swipe actions and quick menus — [Swipe actions](tg://moltengram/chats?r=swipeActions)\n\n"
-                + "## ✨ Glass, Widgets & Settings\n"
-                + "- Progressive header blur, glass menus, and fixed bottom background clipping with Force Blur — [Header blur](tg://moltengram/appearance?r=headerBlurStyle) and [Glass menu](tg://moltengram/appearance?r=glassMessageMenu)\n"
-                + "- Custom Pills (PillStack), tap-to-import `.pill` files, and message widgets — [Custom Pills](tg://moltengram/appearance?r=pillStack)\n"
-                + "- Collapsible subsections for switch/slider sizes, glass sliders, and default profile tab — [Switch & slider sizes](tg://moltengram/appearance?r=controlsTuning) and [Profile tab](tg://moltengram/general?r=defaultProfileTab)";
+        return "## ☕ MoltenGram 13.3.1 Affogato\n"
+                + "- Updated Telegram **13.3.1** core (layer 234): live captions in group calls, voice dictation, updated isolated message widgets engine, gifts, and wallet improvements\n"
+                + "- **Plugins:** fixed Xposed hooks (`exteraHook`), `@dataclass` with `from __future__ import annotations`, dynamic proxy interfaces, and `BadgesController` badge rendering\n"
+                + "- **Ghost Mode:** locally read `@` mentions now persist across restarts instead of returning and accumulating\n"
+                + "- **UI & Themes:** fixed light/dark/Monet theme sync and removed protruding rectangular corners behind rounded MD3 cards across settings — [Appearance](tg://moltengram/appearance) and [General](tg://moltengram/general)\n\n"
+                + "## ✨ MoltenGram Highlights\n"
+                + "- Wide channel posts, customizable chat swipe actions, custom Pills (PillStack), zoom slider, and glass menus — [Chats](tg://moltengram/chats) and [Custom Pills](tg://moltengram/appearance?r=pillStack)";
     }
 
     private static List<Section> parseSections(String markdown) {
