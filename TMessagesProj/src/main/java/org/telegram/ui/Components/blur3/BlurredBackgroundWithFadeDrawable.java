@@ -74,6 +74,7 @@ public class BlurredBackgroundWithFadeDrawable extends Drawable implements Theme
     public BlurredBackgroundWithFadeDrawable(BlurredBackgroundDrawable drawable) {
         this.drawable = drawable;
         maskFadeGradientPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+        overrideMaskPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
         bitmapPaint.setFilterBitmap(true);
         setFadeHeight(dp(40), false);
         drawable.setCallback(callback);
@@ -108,6 +109,7 @@ public class BlurredBackgroundWithFadeDrawable extends Drawable implements Theme
     private boolean ignoreFastWay;
 
     private final Paint overrideFadePaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Paint overrideMaskPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private Shader overrideFadeShader;
     private Shader overrideMaskShader;
     private Shader overrideComposeShader;
@@ -189,6 +191,20 @@ public class BlurredBackgroundWithFadeDrawable extends Drawable implements Theme
                 canvas.drawRect(bounds, overrideFadePaint);
                 return;
             }
+        }
+
+        if (source instanceof GlassSourceRenderNode) {
+            final int save = canvas.saveLayerAlpha(bounds.left, bounds.top, bounds.right, bounds.bottom, alpha);
+            drawable.draw(canvas);
+            overrideMaskShader.setLocalMatrix(matrixTmp);
+            overrideMaskPaint.setShader(overrideMaskShader);
+            canvas.drawRect(bounds, overrideMaskPaint);
+            canvas.restoreToCount(save);
+
+            overrideFadeShader.setLocalMatrix(matrixTmp);
+            overrideFadePaint.setAlpha(Math.round(alpha * 0.8f));
+            canvas.drawRect(bounds, overrideFadePaint);
+            return;
         }
 
         overrideFadeShader.setLocalMatrix(matrixTmp);

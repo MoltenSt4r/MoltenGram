@@ -9425,11 +9425,25 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     public void setMiniPlayerInset(float inset, int padding) {
+        final boolean changed = Math.abs(miniPlayerInset - inset) > 0.5f || miniPlayerPadding != padding;
         miniPlayerInset = inset;
         updateFloatingButtonOffset();
         if (miniPlayerPadding != padding) {
             miniPlayerPadding = padding;
             checkUi_chatListViewPaddingsBottom();
+        }
+        if (changed && fragmentView != null && fragmentView.getMeasuredWidth() > 0 && fragmentView.getMeasuredHeight() > 0) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (iBlur3SourceGlass != null) {
+                    iBlur3SourceGlass.invalidateDisplayListForDrawables();
+                }
+                if (iBlur3SourceGlassFrosted != null) {
+                    iBlur3SourceGlassFrosted.invalidateDisplayListForDrawables();
+                }
+            }
+            invalidateBlurCaptures(GlassEngine.FLAG_INVALIDATED_POSITIONS);
+            glassEngine.invalidate();
+            fragmentView.invalidate();
         }
     }
 
@@ -15100,8 +15114,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             boolean hasBottomBlur = false;
             if (hasMainTabs && MainTabsLayout.isBottomNavigationVisible()) {
                 app.exteraless.appearance.MainTabsUiHelper.setBlurBounds(iBlur3PositionMainTabs, fragmentView, navigationBarHeight);
-                if (miniPlayerInset > 0 && liquidActive && app.exteraless.glass.LiquidGlassConfig.glassMiniPlayer) {
-                    iBlur3PositionMainTabs.top = Math.max(0f, iBlur3PositionMainTabs.top - miniPlayerInset - dp(24));
+                final float miniPlayerBlurHeight = Math.max(miniPlayerInset, miniPlayerPadding);
+                if (miniPlayerBlurHeight > 0 && liquidActive && app.exteraless.glass.LiquidGlassConfig.glassMiniPlayer) {
+                    iBlur3PositionMainTabs.top = Math.max(0f, iBlur3PositionMainTabs.top - miniPlayerBlurHeight - dp(24));
                 }
                 iBlur3PositionMainTabs.inset(0, liquidActive ? 0 : -dp(48));
                 iBlur3Positions.add(iBlur3PositionMainTabs);
