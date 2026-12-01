@@ -1,5 +1,6 @@
 package app.exteraless.ai.network;
 
+import android.os.Build;
 import android.text.TextUtils;
 
 import com.google.mlkit.genai.common.DownloadCallback;
@@ -51,6 +52,10 @@ public final class OnDeviceNanoClient {
         if (callback == null) {
             return;
         }
+        if (Build.VERSION.SDK_INT < 26) {
+            AndroidUtilities.runOnUIThread(() -> callback.run(FeatureStatus.UNAVAILABLE, DEFAULT_MODEL));
+            return;
+        }
         Utilities.globalQueue.postRunnable(() -> {
             int status = FeatureStatus.UNAVAILABLE;
             String modelName = DEFAULT_MODEL;
@@ -84,6 +89,10 @@ public final class OnDeviceNanoClient {
             Runnable onCompleted,
             Utilities.Callback<String> onError
     ) {
+        if (Build.VERSION.SDK_INT < 26) {
+            if (onError != null) AndroidUtilities.runOnUIThread(() -> onError.run("Requires Android 8.0+"));
+            return;
+        }
         Utilities.globalQueue.postRunnable(() -> {
             try {
                 GenerativeModelFutures model = getModel();
@@ -180,6 +189,10 @@ public final class OnDeviceNanoClient {
             if (callback != null) {
                 AndroidUtilities.runOnUIThread(() -> callback.onError(0, "empty prompt"));
             }
+            return;
+        }
+        if (Build.VERSION.SDK_INT < 26) {
+            if (callback != null && !cancelled.get()) AndroidUtilities.runOnUIThread(() -> callback.onError(0, "Gemini Nano requires Android 8.0+"));
             return;
         }
         Utilities.globalQueue.postRunnable(() -> {

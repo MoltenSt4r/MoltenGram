@@ -160,6 +160,13 @@ public final class XposedHooks {
                 if (ApplicationLoader.applicationContext != null) {
                     org.telegram.messenger.NativeLoader.initNativeLibs(ApplicationLoader.applicationContext);
                 }
+                com.exteragram.hook.ExteraHook.setLogger((message, throwable) -> {
+                    String detail = message + (throwable != null ? ": " + throwable.getClass().getSimpleName() + ": " + throwable.getMessage() : "");
+                    if (!initOk && (lastInitError == null || lastInitError.startsWith("ExteraHook.initialize()"))) {
+                        lastInitError = detail;
+                    }
+                    FileLog.e("exteraHook: " + detail, throwable);
+                });
                 com.exteragram.hook.ExteraHook.useEmbeddedRuntime();
                 if (!com.exteragram.hook.ExteraHook.initialize()) {
                     String abi = android.os.Build.SUPPORTED_ABIS != null && android.os.Build.SUPPORTED_ABIS.length > 0
