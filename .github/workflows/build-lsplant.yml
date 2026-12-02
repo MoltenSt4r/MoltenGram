@@ -1,0 +1,118 @@
+name: Build Fresh LSPlant (xDL)
+
+on:
+  workflow_dispatch:
+    inputs:
+      lsplant_repo:
+        description: 'LSPlant git repository URL'
+        required: false
+        default: 'https://github.com/JingMatrix/LSPlant.git'
+      lsplant_ref:
+        description: 'LSPlant branch or commit SHA'
+        required: false
+        default: '2d22a12'
+      commit_to_canary:
+        description: 'Commit updated AAR to canary branch'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-lsplant:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout MoltenGram
+        uses: actions/checkout@v7
+        with:
+          ref: canary
+          fetch-depth: 1
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Android SDK & NDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "build-tools;36.0.0 ndk;27.2.12479018 platforms;android-36 cmake;3.31.6"
+
+      - name: Clone & Build LSPlant
+        run: |
+          git clone --recurse-submodules "${{ inputs.lsplant_repo }}" /tmp/lsplant
+          cd /tmp/lsplant
+          git checkout "${{ inputs.lsplant_ref }}"
+          git submodule update --init --recursive
+          echo "sdk.dir=${ANDROID_HOME}" > local.properties
+          echo "ndk.dir=${ANDROID_HOME}/ndk/27.2.12479018" >> local.properties
+          chmod +x gradlew
+          ./gradlew :lsplant:assembleRelease --no-daemon --stacktrace
+          find /tmp/lsplant -name "*.aar" -ls
+
+      - name: Merge fresh lsplant prefab into local Maven AAR
+        run: |
+          python3 - <<'PY'
+          import glob, hashlib, os, shutil, zipfile
+          from pathlib import Path
+
+          aars = sorted(glob.glob("/tmp/lsplant/**/build/outputs/aar/*release*.aar", recursive=True))
+          if not aars:
+              aars = sorted(glob.glob("/tmp/lsplant/**/*.aar", recursive=True))
+          assert aars, "No LSPlant AAR produced!"
+          fresh_aar = Path(aars[0])
+          print(f"Using fresh AAR: {fresh_aar} ({fresh_aar.stat().st_size} bytes)")
+
+          target_dir = Path("Tools/maven/com/exteragram/hook/thirdparty/lsplant/6.4-extera.8")
+          target_aar = target_dir / "lsplant-6.4-extera.8.aar"
+          merged_aar = Path("/tmp/lsplant-merged.aar")
+
+          with zipfile.ZipFile(fresh_aar, "r") as zf:
+              fresh_names = set(zf.namelist())
+              print("Fresh AAR entries:", len(fresh_names))
+              for n in sorted(fresh_names):
+                  if "prefab/" in n:
+                      print("  fresh:", n)
+              assert any(n.startswith("prefab/modules/lsplant/") and n.endswith(".a") for n in fresh_names), \
+                  "Fresh AAR missing prefab/modules/lsplant static libs!"
+
+              with zipfile.ZipFile(target_aar, "r") as zold, zipfile.ZipFile(merged_aar, "w", zipfile.ZIP_DEFLATED) as zout:
+                  # Keep everything from old AAR except prefab/modules/lsplant/
+                  for item in zold.infolist():
+                      if item.filename.startswith("prefab/modules/lsplant/"):
+                          continue
+                      zout.writestr(item, zold.read(item.filename))
+                  # Inject all prefab/modules/lsplant/ entries from fresh AAR
+                  for item in zf.infolist():
+                      if item.filename.startswith("prefab/modules/lsplant/"):
+                          zout.writestr(item, zf.read(item.filename))
+
+          shutil.copy2(merged_aar, target_aar)
+          data = target_aar.read_bytes()
+          for algo in ("md5", "sha1", "sha256", "sha512"):
+              h = hashlib.new(algo, data).hexdigest()
+              (target_dir / f"lsplant-6.4-extera.8.aar.{algo}").write_text(h)
+          print(f"Updated {target_aar} ({len(data)} bytes) and checksums.")
+          PY
+
+      - name: Upload merged LSPlant AAR artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: lsplant-xdl-aar
+          path: Tools/maven/com/exteragram/hook/thirdparty/lsplant/6.4-extera.8/lsplant-6.4-extera.8.aar
+
+      - name: Commit & Push updated AAR to canary
+        if: ${{ inputs.commit_to_canary }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Tools/maven/com/exteragram/hook/thirdparty/lsplant/6.4-extera.8/
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "chore(plugins): update lsplant native prefab to JingMatrix/LSPlant@${{ inputs.lsplant_ref }} (xDL) for Android 17"
+          git push origin HEAD:refs/heads/canary
