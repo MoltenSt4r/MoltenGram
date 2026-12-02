@@ -352,4 +352,8 @@ Source:
 <string name="PluginsImportInvalid">This file is not a plugins backup</string>
 <string name="PluginsRetryHooks">Retry hooks</string>
 <string name="PluginsHooksBrokenInfo">The app crashed twice while starting the hook engine, so plugin hooks were turned off. Tap to try again — it takes effect after a restart.</string>
+    <string name="PluginsSort">Sort plugins</string>
+    <string name="PluginsSortName">By name (A–Z)</string>
+    <string name="PluginsSortEnabled">Enabled first</string>
+    <string name="PluginsSortRecent">Recently updated</string>
 </resources>

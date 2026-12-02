@@ -345,4 +345,8 @@
 <string name="PluginsImportInvalid">Это не резервная копия плагинов</string>
 <string name="PluginsRetryHooks">Включить хуки снова</string>
 <string name="PluginsHooksBrokenInfo">Приложение дважды упало при запуске движка хуков, поэтому хуки плагинов выключены. Нажмите, чтобы попробовать снова — сработает после перезапуска.</string>
+    <string name="PluginsSort">Сортировка плагинов</string>
+    <string name="PluginsSortName">По названию (А–Я)</string>
+    <string name="PluginsSortEnabled">Сначала включённые</string>
+    <string name="PluginsSortRecent">Недавно обновлённые</string>
 </resources>

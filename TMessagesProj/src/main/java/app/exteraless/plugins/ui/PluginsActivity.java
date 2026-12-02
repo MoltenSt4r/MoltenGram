@@ -69,6 +69,11 @@ public class PluginsActivity extends BaseFragment {
     private static final int MENU_CHECK_UPDATES = 5;
     private static final int MENU_EXPORT_PLUGINS = 6;
     private static final int MENU_IMPORT_PLUGINS = 7;
+    private static final int MENU_SORT_PLUGINS = 8;
+
+    private static final int SORT_BY_NAME = 0;
+    private static final int SORT_BY_ENABLED = 1;
+    private static final int SORT_BY_RECENT = 2;
     private static final int REQUEST_CODE_IMPORT_PLUGINS = 9801;
 
     private static final int ID_ENGINE_TOGGLE = -1;
@@ -105,6 +110,8 @@ public class PluginsActivity extends BaseFragment {
                     exportPlugins();
                 } else if (id == MENU_IMPORT_PLUGINS) {
                     openImportPicker();
+                } else if (id == MENU_SORT_PLUGINS) {
+                    showSortDialog();
                 } else if (id == MENU_CLEAR_LOGS) {
                     app.exteraless.plugins.PluginLog.clear();
                     BulletinFactory.of(PluginsActivity.this)
@@ -137,6 +144,7 @@ public class PluginsActivity extends BaseFragment {
         actionBar.createMenu().addItem(MENU_INFO, R.drawable.msg_info);
         org.telegram.ui.ActionBar.ActionBarMenuItem other =
                 actionBar.createMenu().addItem(MENU_OTHER, R.drawable.ic_ab_other);
+        other.addSubItem(MENU_SORT_PLUGINS, R.drawable.msg_list, getString(R.string.PluginsSort));
         other.addSubItem(MENU_EXPORT_PLUGINS, R.drawable.msg_shareout, getString(R.string.PluginsExportAll));
         other.addSubItem(MENU_IMPORT_PLUGINS, R.drawable.msg_download, getString(R.string.PluginsImportAll));
         other.addSubItem(MENU_EXPORT_LOGS, R.drawable.msg_share, getString(R.string.PluginsExportLogs));
@@ -184,13 +192,35 @@ public class PluginsActivity extends BaseFragment {
                 pinnedIds.add(plugin.id);
             }
         }
+        final int sortMode = getSortMode();
+        final java.util.Map<String, Long> modifiedMap = new java.util.HashMap<>();
+        if (sortMode == SORT_BY_RECENT) {
+            for (Plugin p : plugins) {
+                long m = 0L;
+                if (!TextUtils.isEmpty(p.path)) {
+                    try {
+                        m = new java.io.File(p.path).lastModified();
+                    } catch (Throwable ignore) {
+                    }
+                }
+                modifiedMap.put(p.id, m);
+            }
+        }
         plugins.sort((a, b) -> {
-            // Закреплённые — наверх: список плагинов растёт, и нужные иначе
-            // тонут среди остальных по алфавиту.
             boolean pinnedA = pinnedIds.contains(a.id);
             boolean pinnedB = pinnedIds.contains(b.id);
             if (pinnedA != pinnedB) {
                 return pinnedA ? -1 : 1;
+            }
+            if (sortMode == SORT_BY_ENABLED && a.enabled != b.enabled) {
+                return a.enabled ? -1 : 1;
+            }
+            if (sortMode == SORT_BY_RECENT) {
+                long ma = modifiedMap.containsKey(a.id) ? modifiedMap.get(a.id) : 0L;
+                long mb = modifiedMap.containsKey(b.id) ? modifiedMap.get(b.id) : 0L;
+                if (ma != mb) {
+                    return Long.compare(mb, ma);
+                }
             }
             return String.CASE_INSENSITIVE_ORDER.compare(a.getDisplayName(), b.getDisplayName());
         });
@@ -204,6 +234,32 @@ public class PluginsActivity extends BaseFragment {
                 updateRows();
             });
         }
+    }
+
+    private int getSortMode() {
+        return org.telegram.messenger.ApplicationLoader.applicationContext
+                .getSharedPreferences("exteraless_plugins_ui", Context.MODE_PRIVATE)
+                .getInt("sort_mode", SORT_BY_NAME);
+    }
+
+    private void showSortDialog() {
+        android.app.Activity activity = getParentActivity();
+        if (activity == null) return;
+        CharSequence[] options = {
+                getString(R.string.PluginsSortName),
+                getString(R.string.PluginsSortEnabled),
+                getString(R.string.PluginsSortRecent)
+        };
+        new org.telegram.ui.ActionBar.AlertDialog.Builder(activity)
+                .setTitle(getString(R.string.PluginsSort))
+                .setItems(options, (d, which) -> {
+                    org.telegram.messenger.ApplicationLoader.applicationContext
+                            .getSharedPreferences("exteraless_plugins_ui", Context.MODE_PRIVATE)
+                            .edit().putInt("sort_mode", which).apply();
+                    refreshPlugins(false);
+                    updateRows();
+                })
+                .show();
     }
 
     private List<Plugin> visiblePlugins() {
