@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="OEChatsChatFeedTitle">Chat &amp; Feed Settings</string>
+    <string name="OEChatsChatFeedInfo">Channel feed, forums, plugins and styling</string>
+    <string name="OEChatsStylingExtrasHeader">Styling &amp; Extras</string>
+    <string name="OEGeneralBotsHeader">Bots</string>
+    <string name="OEGeneralNetworkDownloadHeader">Network and Download</string>
+</resources>

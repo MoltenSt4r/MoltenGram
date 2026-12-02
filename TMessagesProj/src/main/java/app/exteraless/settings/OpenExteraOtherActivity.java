@@ -133,9 +133,9 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
 
         experimentalHeaderRow = addRow("experimentalHeader");
         localPremiumRow = addRow("localPremium");
-        unlimitedPinnedDialogsRow = addRow("unlimitedPinnedDialogs", "UnlimitedPinnedDialogs");
-        voiceEnhancementsRow = addRow("noiseSuppressAndVoiceEnhance", "NoiseSuppressAndVoiceEnhance");
-        enhancedVideoBitrateRow = addRow("enhancedVideoBitrate", "EnhancedVideoBitrate");
+        unlimitedPinnedDialogsRow = -1;
+        voiceEnhancementsRow = -1;
+        enhancedVideoBitrateRow = -1;
         sensitiveContentRow = addRow("sensitiveDisableFiltering", "SensitiveDisableFiltering");
         experimentalDividerRow = addRow();
 
@@ -143,13 +143,9 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
         importEtgRow = addRow("importEtgSettings");
         etgDividerRow = addRow();
 
-        if (app.exteraless.glyph.GlyphController.isNothingGlyphDevice()) {
-            glyphRow = addRow("glyph");
-            glyphDividerRow = addRow();
-        } else {
-            glyphRow = -1;
-            glyphDividerRow = -1;
-        }
+        // Moved to OpenExteraGeneralActivity (Notifications)
+        glyphRow = -1;
+        glyphDividerRow = -1;
 
         resetSettingsRow = addRow("resetSettings");
         deleteAccountRow = addRow("deleteAccount");

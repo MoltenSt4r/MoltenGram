@@ -38,10 +38,14 @@ import app.exteraless.plugins.ui.PluginsActivity;
 import app.exteraless.settings.OpenExteraAppNavigationActivity;
 import app.exteraless.settings.OpenExteraAppearanceActivity;
 import app.exteraless.settings.OpenExteraAyuMomentsActivity;
+import app.exteraless.settings.OpenExteraChatFeedSettingsActivity;
 import app.exteraless.settings.OpenExteraChatsActivity;
 import app.exteraless.settings.OpenExteraCloudActivity;
 import app.exteraless.settings.OpenExteraGeneralActivity;
 import app.exteraless.settings.OpenExteraGlyphActivity;
+import app.exteraless.settings.OpenExteraHideElementsActivity;
+import app.exteraless.settings.OpenExteraMediaCameraActivity;
+import app.exteraless.settings.OpenExteraMenusButtonsActivity;
 import app.exteraless.settings.OpenExteraOtherActivity;
 import app.exteraless.settings.OpenExteraSettingsActivity;
 import app.exteraless.settings.OpenExteraToolsActivity;
@@ -78,7 +82,12 @@ public class SettingsHelper {
         SEARCH_TITLE_ALIASES.put("OEAyu:ayuDisableAll", "OEGeneralAyuMomentsDisableAll");
         SEARCH_TITLE_ALIASES.put("OEAyu:ayuClearDatabase", "ClearMessageDatabase");
         SEARCH_TITLE_ALIASES.put("OEAppearance:appNavigation", "OEAppearanceNavigation");
+        SEARCH_TITLE_ALIASES.put("OEAppearance:hideElements", "OEAppearanceHiding");
         SEARCH_TITLE_ALIASES.put("OEAppearance:hideStories", "OEAppearanceStories");
+        SEARCH_TITLE_ALIASES.put("OEChats:menusButtons", "OEChatsMenus");
+        SEARCH_TITLE_ALIASES.put("OEChats:mediaCamera", "OEChatsMedia");
+        SEARCH_TITLE_ALIASES.put("OEChats:chatFeedSettings", "OEChatsChatFeedTitle");
+        SEARCH_TITLE_ALIASES.put("OEChats:unreadCapsule", "OEChatsUnreadCapsule");
         SEARCH_TITLE_ALIASES.put("OEChats:disableGreeting", "OEChatsDisableGreetingSticker");
         SEARCH_TITLE_ALIASES.put("OEChats:hideKeyboardOnScroll", "HideKeyboardOnChatScroll");
         SEARCH_TITLE_ALIASES.put("OEChats:transcribeProvider", "PremiumPreviewVoiceToText");
@@ -205,13 +214,18 @@ public class SettingsHelper {
                 "VoskModelsShort");
         moveRows("chats", "hiding", "disableTrending", "DisableTrending", "hideGroupSticker", "hideReactions",
                 "disableGreeting", "hideSendAsPeer", "hideShareButton", "hideGiftButton", "hideSearchButton",
-                "hideCameraTile", "premiumElements", "PremiumElements");
+                "hideCallButton", "hideMoneyButton", "hideCameraTile", "premiumElements", "PremiumElements");
+        moveRows("chats", "media", "voiceChanger", "groqApiKey", "LlmProviderGroqKey", "systemSttService", "SystemSttService");
+        moveRows("chats", "chat_feed", "wideChannelPosts", "wideFeedPosts", "feedInChatMenu", "feedSettings",
+                "pluginCommandSuggestions", "pluginCommandPrefixes", "customCommands", "autoRunWidgets",
+                "textAnimation", "coloredText", "incomingMessageAnimation", "outgoingMessageAnimation",
+                "customEmojiStatus", "freeProfileAppearance", "botProfileSync", "chatSettings");
         moveRows("other", "media", "noiseSuppressAndVoiceEnhance", "NoiseSuppressAndVoiceEnhance",
                 "enhancedVideoBitrate", "EnhancedVideoBitrate");
         moveRows("appearance", "hiding", "hideActionBarStatus", "hideStories", "HideStoriesFromHeader",
                 "DisableStories", "hideFloatingButton", "hideSearchBar", "hideAllChats", "hideAi", "hideAiEditor",
-                "hideAiSummary", "hideAiIv", "hideSettingsSections", "hidePremiumSection", "HidePremiumSection",
-                "hideHelpSection", "HideHelpSection");
+                "hideAiSummary", "hideAiIv", "hideSettingsSections", "hideAccountsSection", "hidePremiumSection",
+                "HidePremiumSection", "hideHelpSection", "HideHelpSection");
         TRANSLATOR_ROWS.put("translateButton", "showTranslate");
         TRANSLATOR_ROWS.put("translateChatButton", "TelegramUIAutoTranslate");
         TRANSLATOR_ROWS.put("translationProvider", "translationProvider");
@@ -324,6 +338,8 @@ public class SettingsHelper {
             "translator", "translate", "t", "emoji", "about", "passcode", "send_logs",
             "iconpacks", "pillstackweather",
             "inline_results", "inline_math", "swipe_actions", "swipe",
+            "hiding", "exteraless_hiding", "menus", "exteraless_menus",
+            "media", "exteraless_media", "chat_feed", "exteraless_chat_feed",
             "app_icons", "custom_commands", "regex_filters"));
 
     public static boolean isDeepLink(String path) {
@@ -505,6 +521,18 @@ public class SettingsHelper {
                 case "chats":
                     fragment = neko_fragment = new OpenExteraChatsActivity();
                     break;
+                case "hiding":
+                    fragment = neko_fragment = new OpenExteraHideElementsActivity();
+                    break;
+                case "menus":
+                    fragment = neko_fragment = new OpenExteraMenusButtonsActivity();
+                    break;
+                case "media":
+                    fragment = neko_fragment = new OpenExteraMediaCameraActivity();
+                    break;
+                case "chat_feed":
+                    fragment = neko_fragment = new OpenExteraChatFeedSettingsActivity();
+                    break;
                 case "other":
                     fragment = neko_fragment = new OpenExteraOtherActivity();
                     break;
@@ -652,6 +680,18 @@ public class SettingsHelper {
                     break;
                 case "exteraless_chats":
                     fragment = neko_fragment = new OpenExteraChatsActivity();
+                    break;
+                case "exteraless_hiding":
+                    fragment = neko_fragment = new OpenExteraHideElementsActivity();
+                    break;
+                case "exteraless_menus":
+                    fragment = neko_fragment = new OpenExteraMenusButtonsActivity();
+                    break;
+                case "exteraless_media":
+                    fragment = neko_fragment = new OpenExteraMediaCameraActivity();
+                    break;
+                case "exteraless_chat_feed":
+                    fragment = neko_fragment = new OpenExteraChatFeedSettingsActivity();
                     break;
                 case "exteraless_other":
                     fragment = neko_fragment = new OpenExteraOtherActivity();
@@ -812,6 +852,26 @@ public class SettingsHelper {
             case "exterams_appearance":
                 fallback = "appearance";
                 break;
+            case "hiding":
+            case "exteraless_hiding":
+            case "moltengram_hiding":
+                fallback = "hiding";
+                break;
+            case "menus":
+            case "exteraless_menus":
+            case "moltengram_menus":
+                fallback = "menus";
+                break;
+            case "media":
+            case "exteraless_media":
+            case "moltengram_media":
+                fallback = "media";
+                break;
+            case "chat_feed":
+            case "exteraless_chat_feed":
+            case "moltengram_chat_feed":
+                fallback = "chat_feed";
+                break;
             case "ayumoments":
             case "ayu":
             case "exteraless_ayumoments":
@@ -951,12 +1011,14 @@ public class SettingsHelper {
         String prefix = fragment.getSearchPrefix();
         if (prefix != null) {
             String fullKey = prefix + ":" + key;
-            if ("OEAppearance:hideAllChats".equals(fullKey)) {
+            if ("OEAppearance:hideAllChats".equals(fullKey) || "OEHiding:hideAllChats".equals(fullKey)) {
                 return LocaleController.formatString(R.string.OEAppearanceHideAllChats, getString(R.string.FilterAllChats));
             } else if ("OEChats:replaceEdited".equals(fullKey)) {
                 return LocaleController.formatString(R.string.OEChatsReplaceEditedWithIcon, getString(R.string.EditedMessage));
-            } else if ("OEChats:hideShareButton".equals(fullKey)) {
+            } else if ("OEChats:hideShareButton".equals(fullKey) || "OEHiding:hideShareButton".equals(fullKey)) {
                 return LocaleController.formatString(R.string.OEChatsHideShareButton, getString(R.string.ShareFile));
+            } else if ("OEHiding:hideMoneyButton".equals(fullKey)) {
+                return LocaleController.formatString(R.string.OEChatsHideMoneyButton, getString(R.string.WalletAttachMoney));
             }
             String alias = SEARCH_TITLE_ALIASES.get(fullKey);
             if (alias != null) {
@@ -968,6 +1030,22 @@ public class SettingsHelper {
             title = resolved(prefix + capitalized);
             if (title != null) {
                 return title;
+            }
+            if ("OEHiding".equals(prefix) || "OEMenus".equals(prefix)
+                    || "OEMedia".equals(prefix) || "OEChatFeed".equals(prefix)) {
+                for (String fallbackPrefix : new String[]{"OEChats", "OEAppearance"}) {
+                    String fbAlias = SEARCH_TITLE_ALIASES.get(fallbackPrefix + ":" + key);
+                    if (fbAlias != null) {
+                        title = resolved(fbAlias);
+                        if (title != null) {
+                            return title;
+                        }
+                    }
+                    title = resolved(fallbackPrefix + capitalized);
+                    if (title != null) {
+                        return title;
+                    }
+                }
             }
         }
         return resolved(capitalized);
@@ -994,7 +1072,11 @@ public class SettingsHelper {
         exteralessFragments.add(new OpenExteraSettingsActivity());
         exteralessFragments.add(new OpenExteraGeneralActivity());
         exteralessFragments.add(new OpenExteraAppearanceActivity());
+        exteralessFragments.add(new OpenExteraHideElementsActivity());
         exteralessFragments.add(new OpenExteraChatsActivity());
+        exteralessFragments.add(new OpenExteraMenusButtonsActivity());
+        exteralessFragments.add(new OpenExteraMediaCameraActivity());
+        exteralessFragments.add(new OpenExteraChatFeedSettingsActivity());
         exteralessFragments.add(new OpenExteraToolsActivity());
         exteralessFragments.add(new app.exteraless.settings.OpenExteraVoiceChangerActivity());
         exteralessFragments.add(new OpenExteraOtherActivity());

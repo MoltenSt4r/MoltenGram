@@ -38,8 +38,10 @@ import com.google.zxing.qrcode.encoder.Encoder;
 import com.google.zxing.qrcode.encoder.QRCode;
 
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.ColorUtils;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
+import android.graphics.PorterDuffXfermode;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.function.Function;
@@ -58,6 +60,49 @@ public final class TelegramQRCodeWriter {
 
     private static final int QUIET_ZONE_SIZE = 4;
     private ByteMatrix input;
+
+    /**
+     * Ensures QR foreground modules/finders/labels maintain >= 7:1 WCAG contrast against {@code bgColor},
+     * using a high-contrast light color when {@code bgColor} is dark (luminance < 0.35) and a dark color
+     * when {@code bgColor} is light.
+     */
+    public static int ensureQrContrast(int fgColor, int bgColor) {
+        final int bg = bgColor | 0xFF000000;
+        final int fg = fgColor | 0xFF000000;
+        final double bgLum = ColorUtils.calculateLuminance(bg);
+        final boolean darkBg = bgLum < 0.35;
+        final double fgLum = ColorUtils.calculateLuminance(fg);
+        final double currentContrast = ColorUtils.calculateContrast(fg, bg);
+        if (darkBg) {
+            if (fgLum > bgLum && currentContrast >= 7.0) {
+                return fg;
+            }
+        } else {
+            if (fgLum < bgLum && currentContrast >= 7.0) {
+                return fg;
+            }
+        }
+        final int target = darkBg ? Color.WHITE : Color.BLACK;
+        if (ColorUtils.calculateContrast(target, bg) < 7.0) {
+            return ColorUtils.calculateContrast(Color.WHITE, bg) >= ColorUtils.calculateContrast(Color.BLACK, bg)
+                    ? Color.WHITE : Color.BLACK;
+        }
+        float lo = 0f, hi = 1f;
+        int best = target;
+        for (int i = 0; i < 12; i++) {
+            float mid = (lo + hi) * 0.5f;
+            int candidate = ColorUtils.blendARGB(fg, target, mid);
+            double candLum = ColorUtils.calculateLuminance(candidate);
+            boolean rightSide = darkBg ? (candLum > bgLum) : (candLum < bgLum);
+            if (rightSide && ColorUtils.calculateContrast(candidate, bg) >= 7.0) {
+                best = candidate;
+                hi = mid;
+            } else {
+                lo = mid;
+            }
+        }
+        return best;
+    }
     private float[] radii = new float[8];
     private int imageBloks;
     private int imageBlockX;
@@ -146,12 +191,9 @@ public final class TelegramQRCodeWriter {
         int[] md3Colors = null;
         int color1 = 0xff000000;
         if (isMd3) {
-            int c1 = AppearanceConfig.resolveThemeToken("a1_600", Theme.getColor(Theme.key_featuredStickers_addButton));
-            int c2 = AppearanceConfig.resolveThemeToken("a2_600", Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader));
-            int c3 = AppearanceConfig.resolveThemeToken("a3_600", c1);
-            c1 |= 0xFF000000;
-            c2 |= 0xFF000000;
-            c3 |= 0xFF000000;
+            int c1 = ensureQrContrast(AppearanceConfig.resolveThemeToken("a1_600", Theme.getColor(Theme.key_featuredStickers_addButton)), Color.WHITE);
+            int c2 = ensureQrContrast(AppearanceConfig.resolveThemeToken("a2_600", Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader)), Color.WHITE);
+            int c3 = ensureQrContrast(AppearanceConfig.resolveThemeToken("a3_600", c1), Color.WHITE);
             md3Colors = new int[]{c1, c2, c3};
             color1 = c1;
             blackPaint.setColor(c1);
@@ -476,16 +518,17 @@ public final class TelegramQRCodeWriter {
         final boolean isMd3 = AppearanceConfig.md3QrCode();
         int[] md3Colors = null;
         if (isMd3) {
-            int c1 = AppearanceConfig.resolveThemeToken("a1_600", Theme.getColor(Theme.key_featuredStickers_addButton));
-            int c2 = AppearanceConfig.resolveThemeToken("a2_600", Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader));
-            int c3 = AppearanceConfig.resolveThemeToken("a3_600", c1);
-            c1 |= 0xFF000000;
-            c2 |= 0xFF000000;
-            c3 |= 0xFF000000;
+            final int effectiveBg = isTransparentBackground ? Color.WHITE : backgroundColor;
+            int c1 = ensureQrContrast(AppearanceConfig.resolveThemeToken("a1_600", Theme.getColor(Theme.key_featuredStickers_addButton)), effectiveBg);
+            int c2 = ensureQrContrast(AppearanceConfig.resolveThemeToken("a2_600", Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader)), effectiveBg);
+            int c3 = ensureQrContrast(AppearanceConfig.resolveThemeToken("a3_600", c1), effectiveBg);
             md3Colors = new int[]{c1, c2, c3};
             color = c1;
             blackPaint.setColor(c1);
             rect.setColor(c1);
+        } else if (!isTransparentBackground) {
+            color = ensureQrContrast(color, backgroundColor);
+            blackPaint.setColor(color);
         }
         int qrShape = isMd3 ? AppearanceConfig.QR_SHAPE_SQUIRCLE : (AppearanceConfig.md3QrCode() ? AppearanceConfig.md3QrPixelShape() : AppearanceConfig.QR_SHAPE_ROUNDED);
         float sideQuadPx = sideQuadSize * multiple;
@@ -725,9 +768,38 @@ public final class TelegramQRCodeWriter {
             centerDrawable.setBounds(imageX, imageX, imageX + imageSize, imageX + imageSize);
             centerDrawable.draw(canvas);
         } else {
-            Bitmap icon = SvgHelper.getBitmap(readRes(R.raw.qr_logo), imageSize, imageSize, false);
-            canvas.drawBitmap(icon, imageX, imageX, null);
-            icon.recycle();
+            Paint centerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            centerPaint.setColor(color);
+            float cx = imageX + imageSize / 2f;
+            float cy = imageX + imageSize / 2f;
+            float cr = imageSize / 2f;
+            canvas.drawCircle(cx, cy, cr, centerPaint);
+            try {
+                Drawable icon = ContextCompat.getDrawable(ApplicationLoader.applicationContext, R.drawable.exteraless_notification);
+                if (icon == null) {
+                    icon = ContextCompat.getDrawable(ApplicationLoader.applicationContext, R.drawable.notification);
+                }
+                if (icon != null) {
+                    icon = icon.mutate();
+                    int pad = Math.round(cr * 0.24f);
+                    int iconSize = Math.max(1, Math.round((cr - pad) * 2f));
+                    if (isTransparentBackground) {
+                        Bitmap maskBmp = Bitmap.createBitmap(iconSize, iconSize, Bitmap.Config.ARGB_8888);
+                        Canvas maskCanvas = new Canvas(maskBmp);
+                        icon.setColorFilter(null);
+                        icon.setBounds(0, 0, iconSize, iconSize);
+                        icon.draw(maskCanvas);
+                        Paint cutPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+                        cutPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
+                        canvas.drawBitmap(maskBmp, Math.round(cx - cr + pad), Math.round(cy - cr + pad), cutPaint);
+                        maskBmp.recycle();
+                    } else {
+                        icon.setColorFilter(new PorterDuffColorFilter(app.exteraless.appearance.AppearanceConfig.contrastOnAccent(color), PorterDuff.Mode.SRC_IN));
+                        icon.setBounds(Math.round(cx - cr + pad), Math.round(cy - cr + pad), Math.round(cx + cr - pad), Math.round(cy + cr - pad));
+                        icon.draw(canvas);
+                    }
+                }
+            } catch (Exception ignore) {}
         }
 
         canvas.setBitmap(null);

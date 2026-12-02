@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="OEChatsChatFeedTitle">Чаты и лента</string>
+    <string name="OEChatsChatFeedInfo">Лента каналов, форумы, плагины и оформление</string>
+    <string name="OEChatsStylingExtrasHeader">Оформление и дополнения</string>
+    <string name="OEGeneralBotsHeader">Боты</string>
+    <string name="OEGeneralNetworkDownloadHeader">Сеть и загрузка</string>
+</resources>

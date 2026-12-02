@@ -3904,18 +3904,42 @@ public class QrShareView extends View {
         }
     }
 
+    private Drawable moltenCenterLogo;
+
+    private void drawCenterMoltenLogo(Canvas c, float lcx, float lcy, float lr, int centerBg) {
+        fill.setColor(centerBg);
+        c.drawCircle(lcx, lcy, lr, fill);
+        try {
+            if (moltenCenterLogo == null) {
+                Drawable dLogo = d(R.drawable.exteraless_notification);
+                if (dLogo == null) {
+                    dLogo = d(R.drawable.notification);
+                }
+                moltenCenterLogo = dLogo;
+            }
+            if (moltenCenterLogo != null) {
+                moltenCenterLogo.setColorFilter(new PorterDuffColorFilter(AppearanceConfig.contrastOnAccent(centerBg), PorterDuff.Mode.SRC_IN));
+                int lpad = Math.round(lr * 0.24f);
+                moltenCenterLogo.setBounds(Math.round(lcx - lr + lpad), Math.round(lcy - lr + lpad), Math.round(lcx + lr - lpad), Math.round(lcy + lr - lpad));
+                moltenCenterLogo.draw(c);
+            }
+        } catch (Exception ignore) {}
+    }
+
     private void drawCardInner(Canvas c, int w) {
         final float cw = cardW(), ch = cardH(), left = (w - cw) / 2f, top = cardTop();
         rect.set(left, top, left + cw, top + ch);
         final boolean md3 = AppearanceConfig.md3QrShare();
         final boolean md3Code = AppearanceConfig.md3QrCode();
+        final int cardBg;
         if (md3Code) {
-            cardPaint.setColor(Color.WHITE);
+            cardBg = Color.WHITE;
         } else if (md3) {
-            cardPaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            cardBg = Theme.getColor(Theme.key_windowBackgroundWhite) | 0xFF000000;
         } else {
-            cardPaint.setColor(Color.WHITE);
+            cardBg = Color.WHITE;
         }
+        cardPaint.setColor(cardBg);
         // a soft lift tinted with the scene (darkened QR colour), not grey: 6% alpha, 24dp blur, 4dp drop (was black 13%, 18dp, 6dp)
         drawCardShadow(c, rect, cardShadowColorFor(qrColor()));
         final float cardRadius = md3 ? dp(28) : dp(30);
@@ -3935,63 +3959,25 @@ public class QrShareView extends View {
             c.clipPath(path);
         }
         qr.setCardBounds(left, top, left + cw, top + ch);
-        final int color = qrColor();
+        final int color = org.telegram.messenger.TelegramQRCodeWriter.ensureQrContrast(qrColor(), cardBg);
         final float qs = cw * 0.70f, ql = left + (cw - qs) / 2f, qt = md3Code ? (top + (ch - qs) / 2f) : (top + lerp(cw * 0.12f, (cw - qs) / 2f, tempK)); // centred in the square
         qr.setColor(color);
         qr.draw(c, ql, qt, qs);
-        // logo: MoltenGram logo in MD3 mode, or stock plane on the stock QR screen
+        // logo: MoltenGram logo in all QR themes with high contrast against the center circle
         final float lr = qr.logoSize(qs) / 2f, lcx = ql + qs / 2f, lcy = qt + qs / 2f;
         if (md3Code) {
-            int centerBg = AppearanceConfig.resolveThemeToken("a1_600", Theme.getColor(Theme.key_featuredStickers_addButton));
-            fill.setColor(centerBg);
-            c.drawCircle(lcx, lcy, lr, fill);
-            try {
-                Drawable moltenLogo = d(R.drawable.exteraless_notification);
-                if (moltenLogo == null) {
-                    moltenLogo = d(R.drawable.notification);
-                }
-                if (moltenLogo != null) {
-                    moltenLogo = moltenLogo.mutate();
-                    moltenLogo.setColorFilter(new PorterDuffColorFilter(AppearanceConfig.contrastOnAccent(centerBg), PorterDuff.Mode.SRC_IN));
-                    int lpad = Math.round(lr * 0.24f);
-                    moltenLogo.setBounds(Math.round(lcx - lr + lpad), Math.round(lcy - lr + lpad), Math.round(lcx + lr - lpad), Math.round(lcy + lr - lpad));
-                    moltenLogo.draw(c);
-                }
-            } catch (Exception ignore) {}
+            int centerBg = org.telegram.messenger.TelegramQRCodeWriter.ensureQrContrast(
+                    AppearanceConfig.resolveThemeToken("a1_600", Theme.getColor(Theme.key_featuredStickers_addButton)),
+                    cardBg);
+            drawCenterMoltenLogo(c, lcx, lcy, lr, centerBg);
         } else {
-            final float bp = qr.buildProgress();
             final float lp = 1f; // logo: part of the card (scales with it)
             final float ls = elemScale(lp);
             if (lp > 0.004f) {
                 c.save();
                 c.scale(ls, ls, lcx, lcy);
                 if (lp < 1f) c.saveLayerAlpha(lcx - lr - 2, lcy - lr - 2, lcx + lr + 2, lcy + lr + 2, (int) (255 * lp));
-                fill.setColor(color);
-                c.drawCircle(lcx, lcy, lr, fill);
-                // the plane flies in from the circle's bottom-left (0.55 r), 0.5 → 1, clipped to the circle; lands by ~400 ms
-                final long be = qr.buildElapsedMs();
-                final float pu = sharing || be == Long.MAX_VALUE ? 1f : be < 0 ? 0f : Utilities.clamp01(be / 500f);
-                final float pe = pu >= 1f ? 1f : 1f - (float) Math.pow(1f - pu, 3) + 0.015f * (float) Math.sin(Math.PI * pu) * pu; // ≤ 2% settle
-                if (pe > 0.004f) {
-                    c.save();
-                    logoClip.rewind();
-                    logoClip.addCircle(lcx, lcy, lr, Path.Direction.CW);
-                    c.clipPath(logoClip);
-                    final float off = (1f - Math.min(1f, pe)) * lr * 0.55f, psc = 0.5f + 0.5f * pe;
-                    c.translate(-off, off);
-                    c.scale(psc, psc, lcx, lcy);
-                    if (sharing && logoOptimal != null) {
-                        // a shared image takes the plane's best frame, not the one the animation is at
-                        rect3.set(lcx - lr, lcy - lr, lcx + lr, lcy + lr);
-                        c.drawBitmap(logoOptimal, null, rect3, logoOptimalPaint);
-                    } else {
-                        logo.setAlpha((int) (255 * Utilities.clamp01(pu * 2f)));
-                        logo.setBounds((int) (lcx - lr), (int) (lcy - lr), (int) (lcx + lr), (int) (lcy + lr));
-                        logo.draw(c);
-                        logo.setAlpha(255);
-                    }
-                    c.restore();
-                }
+                drawCenterMoltenLogo(c, lcx, lcy, lr, color);
                 if (lp < 1f) c.restore();
                 c.restore();
             }
@@ -4035,9 +4021,10 @@ public class QrShareView extends View {
         }
         c.restore();
         if (md3Code && name != null) {
-            nameTextPaint.setColor(Color.WHITE);
+            final int extNameColor = light ? 0xE6000000 : Color.WHITE;
+            nameTextPaint.setColor(extNameColor);
             if (nameAt != null) {
-                nameAt.setColorFilter(new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN));
+                nameAt.setColorFilter(new PorterDuffColorFilter(extNameColor, PorterDuff.Mode.SRC_IN));
             }
             final float nx = left + (cw - name.getWidth()) / 2f;
             final float ny = top + ch + dp(14);
@@ -4330,7 +4317,7 @@ public class QrShareView extends View {
                 fill.setAlpha((int) (0xF7 * fa));
                 c.drawRect(shatterRect, fill);
             }
-            drawFreeContent(c, rect, Theme_multAlpha(scene != null ? qrColor() : Color.BLACK, 1f - shU));
+            drawFreeContent(c, rect, Theme_multAlpha(scene != null ? org.telegram.messenger.TelegramQRCodeWriter.ensureQrContrast(qrColor(), Color.WHITE) : Color.BLACK, 1f - shU));
             c.restore();
             invalidate();
         }
@@ -4389,7 +4376,7 @@ public class QrShareView extends View {
             }
         }
         final int onGlass = light ? 0xE6000000 : 0xF2FFFFFF;
-        final int onFill = scene != null ? qrColor() : Color.BLACK;
+        final int onFill = scene != null ? org.telegram.messenger.TelegramQRCodeWriter.ensureQrContrast(qrColor(), Color.WHITE) : Color.BLACK;
         // glass side: the old (fee) text until the free text has fully swept in; then the free text (burnt part)
         c.save();
         path.rewind();
