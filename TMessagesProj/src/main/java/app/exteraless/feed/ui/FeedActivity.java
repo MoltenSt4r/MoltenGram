@@ -395,7 +395,7 @@ public class FeedActivity extends BaseFragment implements NotificationCenter.Not
         });
         categoryTabs.attachTo(host);
         lastCategoriesVersion = FeedConfig.getInstance(currentAccount).getCategoriesVersion();
-        host.show(categoryTabs.hasCategories(), false);
+        host.show(categoryTabs.hasCategories());
     }
 
     private void switchCategory(int id) {

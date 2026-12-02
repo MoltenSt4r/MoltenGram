@@ -605,7 +605,7 @@ public class SettingsHelper {
                     break;
                 case "inline_results":
                 case "inline_math":
-                    fragment = neko_fragment = new app.exteraless.settings.InlineResultsActivity();
+                    fragment = new app.exteraless.settings.InlineResultsActivity();
                     break;
                 case "swipe_actions":
                 case "swipe":
