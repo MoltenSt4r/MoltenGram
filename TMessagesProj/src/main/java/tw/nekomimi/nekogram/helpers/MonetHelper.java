@@ -462,23 +462,27 @@ public class MonetHelper {
         return 0xff4285f4;
     }
 
+    private static double cachedSchemeContrast = Double.NaN;
+
     private static DynamicScheme getOrCreateDynamicScheme(int paletteStyle, boolean dark) {
         int seed = getSystemMonetSeed();
+        double contrast = AppearanceConfig.monetContrastLevelDouble();
         synchronized (schemeLock) {
-            if (cachedSchemeStyle != paletteStyle || cachedSchemeSeed != seed) {
+            if (cachedSchemeStyle != paletteStyle || cachedSchemeSeed != seed || cachedSchemeContrast != contrast) {
                 cachedSchemeStyle = paletteStyle;
                 cachedSchemeSeed = seed;
+                cachedSchemeContrast = contrast;
                 cachedLightScheme = null;
                 cachedDarkScheme = null;
             }
             if (dark) {
                 if (cachedDarkScheme == null) {
-                    cachedDarkScheme = AppearanceConfig.createDynamicScheme(paletteStyle, Hct.fromInt(seed), true, 0.0);
+                    cachedDarkScheme = AppearanceConfig.createDynamicScheme(paletteStyle, Hct.fromInt(seed), true, contrast);
                 }
                 return cachedDarkScheme;
             } else {
                 if (cachedLightScheme == null) {
-                    cachedLightScheme = AppearanceConfig.createDynamicScheme(paletteStyle, Hct.fromInt(seed), false, 0.0);
+                    cachedLightScheme = AppearanceConfig.createDynamicScheme(paletteStyle, Hct.fromInt(seed), false, contrast);
                 }
                 return cachedLightScheme;
             }

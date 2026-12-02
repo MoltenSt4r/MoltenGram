@@ -102,6 +102,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
     private int ndotFontHeadersRow;
     private int gooeyAvatarRow;
     private int customThemesRow;
+    private int monetContrastRow;
     private int appearanceDividerRow;
 
     // Sections (UI only)
@@ -319,6 +320,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         }
         gooeyAvatarRow = addRow("gooeyAvatar");
         customThemesRow = addRow("customThemes");
+        monetContrastRow = addRow("monetContrast");
         appearanceDividerRow = addRow();
 
         // QR-код (отдельная секция)
@@ -905,6 +907,36 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                         listView.getLayoutManager().onRestoreInstanceState(state);
                     }
                 } else if (parentLayout != null) {
+                    parentLayout.rebuildFragments(org.telegram.ui.ActionBar.INavigationLayout.REBUILD_FLAG_REBUILD_LAST);
+                }
+            });
+            showDialog(builder.create());
+            return;
+        } else if (position == monetContrastRow) {
+            AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
+            builder.setTitle(getString(R.string.OEAppearanceMonetContrast));
+            CharSequence[] options = {
+                    getString(R.string.OEAppearanceMonetContrastReduced),
+                    getString(R.string.OEAppearanceMonetContrastStandard),
+                    getString(R.string.OEAppearanceMonetContrastMedium),
+                    getString(R.string.OEAppearanceMonetContrastHigh)
+            };
+            int[] values = {
+                    AppearanceConfig.MONET_CONTRAST_REDUCED,
+                    AppearanceConfig.MONET_CONTRAST_STANDARD,
+                    AppearanceConfig.MONET_CONTRAST_MEDIUM,
+                    AppearanceConfig.MONET_CONTRAST_HIGH
+            };
+            builder.setItems(options, (d, which) -> {
+                if (which < 0 || which >= values.length) return;
+                AppearanceConfig.monetContrastLevel.setConfigInt(values[which]);
+                if (controlsPreviewCell != null) {
+                    controlsPreviewCell.refresh();
+                }
+                if (listAdapter != null && monetContrastRow >= 0) {
+                    listAdapter.notifyItemChanged(monetContrastRow);
+                }
+                if (parentLayout != null) {
                     parentLayout.rebuildFragments(org.telegram.ui.ActionBar.INavigationLayout.REBUILD_FLAG_REBUILD_LAST);
                 }
             });
@@ -1674,7 +1706,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                     } else if (position == gooeyAvatarRow) {
                         cell.setTextAndCheck(getString(R.string.OEAppearanceGooeyAvatar), AppearanceConfig.gooeyAvatarAnimation.Bool(), true);
                     } else if (position == customThemesRow) {
-                        cell.setTextAndCheck(getString(R.string.OEAppearanceCustomThemes), AppearanceConfig.customThemes.Bool(), false);
+                        cell.setTextAndCheck(getString(R.string.OEAppearanceCustomThemes), AppearanceConfig.customThemes.Bool(), true);
                     } else if (position == md3QrShareRow) {
                         cell.setTextAndCheck(getString(R.string.OEAppearanceMd3QrShare), AppearanceConfig.md3QrShare.Bool(), true);
                     } else if (position == freeQrPremiumRow) {
@@ -1848,6 +1880,13 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                         int cur = NaConfig.INSTANCE.getSwitchStyle().Int();
                         String name = cur == Switch.SWITCH_STYLE_EXPRESSIVE ? "Expressive (M3)" : (cur == Switch.SWITCH_STYLE_MD3 ? "Material 3" : getString(R.string.Default));
                         cell.setTextAndValue(getString(R.string.OEAppearanceSwitchStyle), name, true);
+                    } else if (position == monetContrastRow) {
+                        int c = AppearanceConfig.monetContrastLevel();
+                        int resId = R.string.OEAppearanceMonetContrastStandard;
+                        if (c == AppearanceConfig.MONET_CONTRAST_REDUCED) resId = R.string.OEAppearanceMonetContrastReduced;
+                        else if (c == AppearanceConfig.MONET_CONTRAST_MEDIUM) resId = R.string.OEAppearanceMonetContrastMedium;
+                        else if (c == AppearanceConfig.MONET_CONTRAST_HIGH) resId = R.string.OEAppearanceMonetContrastHigh;
+                        cell.setTextAndValue(getString(R.string.OEAppearanceMonetContrast), getString(resId), false);
                     } else if (position == navBarStyleRow) {
                         String name = MainTabsLayout.isBottomNavigationExpressive()
                                 ? "M3 Expressive"
@@ -2053,7 +2092,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                     || position == tabTitleStyleRow || position == hideStoriesRow
                     || position == tabCounterRow || position == titleTextRow
                     || position == chipFoldersRow || position == md3AvatarShapesRow
-                    || position == md3SwitchRow || position == navBarStyleRow
+                    || position == md3SwitchRow || position == navBarStyleRow || position == monetContrastRow
                     || position == md3QrTopRightShapeRow
                     || position == md3QrBottomLeftShapeRow) {
                 return TYPE_SETTINGS;

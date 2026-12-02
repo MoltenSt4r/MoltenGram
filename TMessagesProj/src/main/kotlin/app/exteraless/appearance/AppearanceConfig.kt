@@ -187,6 +187,43 @@ object AppearanceConfig {
         return if (p in -1..8) p else MONET_PALETTE_FOLLOW_THEME
     }
 
+    const val MONET_CONTRAST_REDUCED = -1
+    const val MONET_CONTRAST_STANDARD = 0
+    const val MONET_CONTRAST_MEDIUM = 1
+    const val MONET_CONTRAST_HIGH = 2
+
+    @JvmField
+    val monetContrastLevel =
+        addConfig(object : ConfigItem("OEAppearanceMonetContrastLevel", ConfigItem.configTypeInt, MONET_CONTRAST_STANDARD) {
+            override fun setConfigInt(v: Int) {
+                val changed = Int() != v
+                super.setConfigInt(v)
+                if (changed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    try {
+                        MonetHelper.invalidateCache()
+                    } catch (_: Throwable) {
+                    }
+                }
+            }
+        })
+
+    @JvmStatic
+    fun monetContrastLevel(): Int {
+        ensureLoaded()
+        val c = monetContrastLevel.Int()
+        return if (c in MONET_CONTRAST_REDUCED..MONET_CONTRAST_HIGH) c else MONET_CONTRAST_STANDARD
+    }
+
+    @JvmStatic
+    fun monetContrastLevelDouble(): Double {
+        return when (monetContrastLevel()) {
+            MONET_CONTRAST_REDUCED -> -0.5
+            MONET_CONTRAST_MEDIUM -> 0.5
+            MONET_CONTRAST_HIGH -> 1.0
+            else -> 0.0
+        }
+    }
+
     private val EXPRESSIVE_2025_HUES = doubleArrayOf(0.0, 21.0, 51.0, 121.0, 151.0, 191.0, 271.0, 321.0, 360.0)
     private val EXPRESSIVE_2025_SECONDARY_ROT = doubleArrayOf(45.0, 95.0, 45.0, 20.0, 45.0, 90.0, 45.0, 45.0, 45.0)
     private val EXPRESSIVE_2025_TERTIARY_ROT = doubleArrayOf(120.0, 120.0, 20.0, 45.0, 20.0, 15.0, 20.0, 120.0, 120.0)
@@ -198,22 +235,23 @@ object AppearanceConfig {
      */
     @JvmStatic
     fun createDynamicScheme(style: Int, hct: Hct, isDark: Boolean, contrastLevel: Double = 0.0): DynamicScheme {
+        val effectiveContrast = if (contrastLevel == 0.0 || contrastLevel.isNaN()) monetContrastLevelDouble() else contrastLevel
         return try {
             when (style) {
-                MONET_PALETTE_TONAL_SPOT -> SchemeTonalSpot(hct, isDark, contrastLevel)
-                MONET_PALETTE_NEUTRAL -> SchemeNeutral(hct, isDark, contrastLevel)
-                MONET_PALETTE_VIBRANT -> SchemeVibrant(hct, isDark, contrastLevel)
-                MONET_PALETTE_EXPRESSIVE -> createExpressive2025Scheme(hct, isDark, contrastLevel)
-                MONET_PALETTE_RAINBOW -> SchemeRainbow(hct, isDark, contrastLevel)
-                MONET_PALETTE_FRUIT_SALAD -> SchemeFruitSalad(hct, isDark, contrastLevel)
-                MONET_PALETTE_MONOCHROME -> SchemeMonochrome(hct, isDark, contrastLevel)
-                MONET_PALETTE_FIDELITY -> SchemeFidelity(hct, isDark, contrastLevel)
-                MONET_PALETTE_CONTENT -> SchemeContent(hct, isDark, contrastLevel)
-                else -> SchemeTonalSpot(hct, isDark, contrastLevel)
+                MONET_PALETTE_TONAL_SPOT -> SchemeTonalSpot(hct, isDark, effectiveContrast)
+                MONET_PALETTE_NEUTRAL -> SchemeNeutral(hct, isDark, effectiveContrast)
+                MONET_PALETTE_VIBRANT -> SchemeVibrant(hct, isDark, effectiveContrast)
+                MONET_PALETTE_EXPRESSIVE -> createExpressive2025Scheme(hct, isDark, effectiveContrast)
+                MONET_PALETTE_RAINBOW -> SchemeRainbow(hct, isDark, effectiveContrast)
+                MONET_PALETTE_FRUIT_SALAD -> SchemeFruitSalad(hct, isDark, effectiveContrast)
+                MONET_PALETTE_MONOCHROME -> SchemeMonochrome(hct, isDark, effectiveContrast)
+                MONET_PALETTE_FIDELITY -> SchemeFidelity(hct, isDark, effectiveContrast)
+                MONET_PALETTE_CONTENT -> SchemeContent(hct, isDark, effectiveContrast)
+                else -> SchemeTonalSpot(hct, isDark, effectiveContrast)
             }
         } catch (t: Throwable) {
             FileLog.e(t)
-            SchemeTonalSpot(hct, isDark, contrastLevel)
+            SchemeTonalSpot(hct, isDark, effectiveContrast)
         }
     }
 

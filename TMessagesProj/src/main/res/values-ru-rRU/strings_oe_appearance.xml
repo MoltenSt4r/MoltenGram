@@ -439,4 +439,9 @@
     <string name="OEFabPreviewMsg1">Закреплённая заметка · 12:40</string>
     <string name="OEFabPreviewMsg2">Превью Material 3 Expressive</string>
     <string name="OEFabPreviewMsg3">Выглядит отлично!</string>
+    <string name="OEAppearanceMonetContrast">Контрастность Monet</string>
+    <string name="OEAppearanceMonetContrastReduced">Сниженная</string>
+    <string name="OEAppearanceMonetContrastStandard">Стандартная</string>
+    <string name="OEAppearanceMonetContrastMedium">Средняя</string>
+    <string name="OEAppearanceMonetContrastHigh">Высокая</string>
 </resources>

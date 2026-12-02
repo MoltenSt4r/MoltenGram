@@ -449,4 +449,9 @@
     <string name="OEFabPreviewMsg1">Pinned note · 12:40</string>
     <string name="OEFabPreviewMsg2">Material 3 Expressive preview</string>
     <string name="OEFabPreviewMsg3">Looks super clean!</string>
+    <string name="OEAppearanceMonetContrast">Monet contrast</string>
+    <string name="OEAppearanceMonetContrastReduced">Reduced</string>
+    <string name="OEAppearanceMonetContrastStandard">Standard</string>
+    <string name="OEAppearanceMonetContrastMedium">Medium</string>
+    <string name="OEAppearanceMonetContrastHigh">High</string>
 </resources>
