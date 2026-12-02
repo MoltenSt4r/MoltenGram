@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="EnableMarkdown">Enable Markdown</string>
+    <string name="OECrossAccountForwardDone">Forwarded via %1$s</string>
+    <string name="OECrossAccountForwardFailed">Couldn\'t forward via %1$s: %2$s</string>
+    <string name="OECrossAccountForwardNotDelivered">messages didn\'t reach the other account</string>
+    <string name="OEAppearanceLocalPremiumFolderIcons">Allow Premium folder icons</string>
+    <string name="OELocalFolderIconChoose">Choose custom emoji</string>
+    <string name="OELocalFolderIconDeviceOnly">Custom emoji folder icons are visible only on this device.</string>
+    <string name="OEStartupFolder">Startup Folder</string>
+    <string name="OEStartupFolderFirst">First Folder</string>
+    <string name="OEStartupFolderLast">Last Opened</string>
+    <string name="OEStartupFolderOpen">Open at Startup</string>
+    <string name="OEStartupFolderDontOpen">Don\'t Open at Startup</string>
+    <string name="OEStartupFolderSet">**%1$s** will open at startup</string>
+    <string name="OEStartupFolderReset">The first folder will open at startup</string>
+</resources>

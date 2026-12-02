@@ -48,6 +48,9 @@ object MonetUtils {
     @Volatile
     private var lastPaletteStyle = Int.MIN_VALUE
 
+    @Volatile
+    private var lastContrastLevel = Int.MIN_VALUE
+
     init {
         CONST_COLORS["mBlack"] = 0xFF000000.toInt()
         CONST_COLORS["black"] = 0xFF000000.toInt()
@@ -85,6 +88,7 @@ object MonetUtils {
         harmonizeContextColor = 0
         lastSystemSignature = 0L
         lastPaletteStyle = Int.MIN_VALUE
+        lastContrastLevel = Int.MIN_VALUE
         RESOLVED_CACHE.clear()
     }
 
@@ -96,11 +100,13 @@ object MonetUtils {
             val n = ctx.getColor(android.R.color.system_neutral1_500)
             val sig = (a.toLong() shl 32) or (n.toLong() and 0xFFFFFFFFL)
             val paletteStyle = app.exteraless.appearance.AppearanceConfig.monetPaletteStyle()
-            if (sig != lastSystemSignature || paletteStyle != lastPaletteStyle) {
+            val contrastLevel = app.exteraless.appearance.AppearanceConfig.monetContrastLevel()
+            if (sig != lastSystemSignature || paletteStyle != lastPaletteStyle || contrastLevel != lastContrastLevel) {
                 harmonizeContextColor = 0
                 RESOLVED_CACHE.clear()
                 lastSystemSignature = sig
                 lastPaletteStyle = paletteStyle
+                lastContrastLevel = contrastLevel
             }
         } catch (_: Throwable) {
         }
@@ -198,11 +204,16 @@ object MonetUtils {
         }
     }
 
+    private fun shouldUseDynamicScheme(paletteStyle: Int): Boolean =
+        paletteStyle != app.exteraless.appearance.AppearanceConfig.MONET_PALETTE_FOLLOW_THEME ||
+            app.exteraless.appearance.AppearanceConfig.monetContrastLevel() !=
+            app.exteraless.appearance.AppearanceConfig.MONET_CONTRAST_STANDARD
+
     private fun resolveRawColor(colorKey: String): Int? {
         CONST_COLORS[colorKey]?.let { return it }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val paletteStyle = app.exteraless.appearance.AppearanceConfig.monetPaletteStyle()
-            if (paletteStyle != app.exteraless.appearance.AppearanceConfig.MONET_PALETTE_FOLLOW_THEME) {
+            if (shouldUseDynamicScheme(paletteStyle)) {
                 val dynamicColor = tw.nekomimi.nekogram.helpers.MonetHelper.resolvePaletteColor(colorKey, paletteStyle)
                 if (dynamicColor != null) {
                     return dynamicColor
@@ -247,7 +258,7 @@ object MonetUtils {
     fun getSecondaryContainerColor(isDark: Boolean): Int {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val paletteStyle = app.exteraless.appearance.AppearanceConfig.monetPaletteStyle()
-            if (paletteStyle != app.exteraless.appearance.AppearanceConfig.MONET_PALETTE_FOLLOW_THEME) {
+            if (shouldUseDynamicScheme(paletteStyle)) {
                 val c = tw.nekomimi.nekogram.helpers.MonetHelper.resolvePaletteColor(
                     if (isDark) "secondary_container_dark" else "secondary_container_light",
                     paletteStyle
@@ -278,7 +289,7 @@ object MonetUtils {
     fun getOnSecondaryContainerColor(isDark: Boolean): Int {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val paletteStyle = app.exteraless.appearance.AppearanceConfig.monetPaletteStyle()
-            if (paletteStyle != app.exteraless.appearance.AppearanceConfig.MONET_PALETTE_FOLLOW_THEME) {
+            if (shouldUseDynamicScheme(paletteStyle)) {
                 val c = tw.nekomimi.nekogram.helpers.MonetHelper.resolvePaletteColor(
                     if (isDark) "on_secondary_container_dark" else "on_secondary_container_light",
                     paletteStyle

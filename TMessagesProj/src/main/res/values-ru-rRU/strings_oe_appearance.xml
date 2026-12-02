@@ -142,6 +142,7 @@
     <string name="OEAppearanceNewChatHeaderStyle">Шапка чата</string>
     <string name="OEAppearanceNewNavigationBarStyle">Панель навигации</string>
     <string name="OEAppearanceM3ListItems">Элементы списков</string>
+    <string name="OEAppearanceMd3QrScanner">QR-код и сканер MD3</string>
     <string name="OEAppearanceNewProfileActionsStyle">Кнопки профиля</string>
     <string name="OEAppearanceSquareFab">Плавающая кнопка</string>
     <string name="OEAppearanceIosDesign" translatable="false">iOS Design</string>

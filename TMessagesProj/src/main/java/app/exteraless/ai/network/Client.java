@@ -42,6 +42,7 @@ import okhttp3.RequestBody;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
 import okio.BufferedSource;
+import tw.nekomimi.nekogram.utils.HttpClient;
 
 public class Client {
 
@@ -123,7 +124,8 @@ public class Client {
             synchronized (Client.class) {
                 client = sharedHttpClient;
                 if (client == null) {
-                    client = new OkHttpClient.Builder()
+                    client = HttpClient.INSTANCE.getInstance().newBuilder()
+                            .callTimeout(0, TimeUnit.SECONDS)
                             .connectTimeout(30, TimeUnit.SECONDS)
                             .readTimeout(5, TimeUnit.MINUTES)
                             .writeTimeout(30, TimeUnit.SECONDS)

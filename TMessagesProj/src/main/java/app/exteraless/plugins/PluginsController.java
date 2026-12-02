@@ -358,6 +358,23 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
         }
     }
 
+    public static boolean isPluginNew(String id) {
+        SharedPreferences prefs = getInstance().preferences;
+        return id != null && prefs != null && prefs.getBoolean(PluginsConstants.KEY_PLUGIN_NEW_PREFIX + id, false);
+    }
+
+    public static void setPluginNew(String id, boolean isNew) {
+        SharedPreferences prefs = getInstance().preferences;
+        if (id == null || prefs == null) {
+            return;
+        }
+        if (isNew) {
+            prefs.edit().putBoolean(PluginsConstants.KEY_PLUGIN_NEW_PREFIX + id, true).apply();
+        } else {
+            prefs.edit().remove(PluginsConstants.KEY_PLUGIN_NEW_PREFIX + id).apply();
+        }
+    }
+
     public boolean isBetaImportPyEnabled() {
         return preferences != null && preferences.getBoolean(PluginsConstants.KEY_BETA_IMPORT_PY, false);
     }
@@ -1296,6 +1313,7 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
         PluginTrustLevel.clear(id);
         PluginCapabilityScan.clear(id);
         setPluginPinned(id, false);
+        setPluginNew(id, false);
         PythonPluginsEngine.getInstance().forgetAudit(id);
         File f = new File(p.path);
         // SharedPreferences plugin_settings_<id> — отдельный файл, удаляем напрямую.
@@ -1888,8 +1906,8 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
             return;
         }
         list.remove(listener);
-        if (list.isEmpty()) {
-            settingsReloadListeners.remove(pluginId);
+        if (list.isEmpty() && settingsReloadListeners.remove(pluginId, list)) {
+            PythonPluginsEngine.getInstance().releaseSettings(pluginId);
         }
     }
 
@@ -2253,7 +2271,11 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
                 if (replacement != null) {
                     response = replacement;
                 }
-                last = new HookResult(r.strategy, response);
+                Object errorReplacement = r.errorReplacement(org.telegram.tgnet.TLRPC.TL_error.class);
+                if (errorReplacement != null) {
+                    error = errorReplacement;
+                }
+                last = new HookResult(r.strategy, response, error);
             }
             if (r.isFinal()) {
                 break;
@@ -2348,6 +2370,7 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
                 }
             }
         }
+        result.sort((a, b) -> Integer.compare(b.priority, a.priority));
         return result;
     }
 
@@ -2355,29 +2378,45 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
 
     /** Найти пункт меню и вызвать его Python on_click с Map-контекстом. */
     public void dispatchMenuClick(String pluginId, String itemId, java.util.Map<String, Object> context) {
-        MenuItemRecord target = null;
+        MenuItemRecord target = findMenuItem(pluginId, itemId);
+        if (target != null) {
+            invokeMenuCallback(pluginId, target.onClick, context);
+        }
+    }
+
+    public boolean dispatchMenuLongClick(String pluginId, String itemId, java.util.Map<String, Object> context) {
+        MenuItemRecord target = findMenuItem(pluginId, itemId);
+        return target != null && invokeMenuCallback(pluginId, target.onLongClick, context);
+    }
+
+    private MenuItemRecord findMenuItem(String pluginId, String itemId) {
         synchronized (menuItems) {
             for (MenuItemRecord item : menuItems) {
                 if (item.pluginId.equals(pluginId) && item.itemId.equals(itemId)) {
-                    target = item;
-                    break;
+                    return item;
                 }
             }
         }
-        if (target == null || target.onClick == null || org.telegram.ui.Wallet.WalletPluginFreeze.isFrozen()) {
-            return;
+        return null;
+    }
+
+    private boolean invokeMenuCallback(String pluginId, com.chaquo.python.PyObject callback,
+                                       java.util.Map<String, Object> context) {
+        if (callback == null || org.telegram.ui.Wallet.WalletPluginFreeze.isFrozen()) {
+            return false;
         }
         PluginsWatchdog wd = getWatchdog();
         wd.notePluginEnter(pluginId);
         String previousRuntime = PluginRuntime.enter(pluginId);
         try {
-            target.onClick.callAttr("__call__", context);
+            callback.callAttr("__call__", context);
         } catch (Throwable t) {
             wd.handlePluginError(pluginId, t);
         } finally {
             PluginRuntime.exit(previousRuntime);
             wd.notePluginExit(pluginId);
         }
+        return true;
     }
 
     // ---------- меню ----------
@@ -2386,6 +2425,12 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
 
     public String registerMenuItem(String pluginId, String jsonMenuItem,
                                    com.chaquo.python.PyObject onClick) {
+        return registerMenuItem(pluginId, jsonMenuItem, onClick, null);
+    }
+
+    public String registerMenuItem(String pluginId, String jsonMenuItem,
+                                   com.chaquo.python.PyObject onClick,
+                                   com.chaquo.python.PyObject onLongClick) {
         if (PluginSinkGate.refuseForeign(pluginId, "registerMenuItem")) {
             return null;
         }
@@ -2409,7 +2454,7 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
                 }
                 finalItemId = itemId;
                 MenuItemRecord record = new MenuItemRecord(pluginId, itemId, menuType, text, subtext,
-                        icon, condition, priority, onClick);
+                        icon, condition, priority, onClick, onLongClick);
                 menuItems.removeIf(i -> i.pluginId.equals(pluginId) && i.itemId.equals(finalItemId));
                 menuItems.add(record);
                 menuItems.sort(Comparator.comparingInt((MenuItemRecord i) -> i.priority).reversed());

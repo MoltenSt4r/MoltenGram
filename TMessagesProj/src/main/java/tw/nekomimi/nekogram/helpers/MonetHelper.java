@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.os.Build;
+import android.util.SparseIntArray;
 
 import androidx.annotation.RequiresApi;
 import androidx.core.graphics.ColorUtils;
@@ -24,7 +25,10 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
 
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -129,6 +133,19 @@ public class MonetHelper {
         put("monetAvatarNameDarkBlue", 0xff368AD1);
         put("monetAvatarNameDarkPink", 0xffC7508B);
     }};
+
+    private static final Set<String> LINK_TEXT_KEYS = new HashSet<>(Arrays.asList(
+            "chat_messageLinkIn",
+            "chat_messageLinkOut",
+            "chat_inViaBotNameText",
+            "chat_outViaBotNameText",
+            "windowBackgroundWhiteLinkText",
+            "dialogTextLink"
+    ));
+    private static final double NEUTRAL_ACCENT_CHROMA_THRESHOLD = 8.0;
+    private static final double FALLBACK_LINK_HUE = 250.0;
+    private static final double FALLBACK_LINK_CHROMA = 70.0;
+    private static final double MIN_LINK_CONTRAST = 4.5;
 
     private static final HashMap<String, Integer> materialColors = new HashMap<>() {{
         put("mBlack", 0xff000000);
@@ -300,6 +317,10 @@ public class MonetHelper {
     }
 
     public static Integer getColorOrNull(String color) {
+        return getColorOrNull(color, null);
+    }
+
+    public static Integer getColorOrNull(String color, String key) {
         try {
             String rawColor = color == null ? "" : color.trim();
             if (rawColor.isEmpty()) {
@@ -311,8 +332,10 @@ public class MonetHelper {
             }
 
             if (isDirectMonetUtilsToken(rawColor)
-                    && AppearanceConfig.monetPaletteStyle() == AppearanceConfig.MONET_PALETTE_FOLLOW_THEME) {
-                return MonetUtils.getColorOrNull(rawColor);
+                    && AppearanceConfig.monetPaletteStyle() == AppearanceConfig.MONET_PALETTE_FOLLOW_THEME
+                    && AppearanceConfig.monetContrastLevel() == AppearanceConfig.MONET_CONTRAST_STANDARD) {
+                Integer direct = MonetUtils.getColorOrNull(rawColor);
+                return direct != null ? applyLinkChromaticFallback(key, rawColor, direct) : null;
             }
 
             int saturation = 100;
@@ -370,7 +393,7 @@ public class MonetHelper {
                 int clampedAlpha = Math.max(0, Math.min(100, alpha));
                 value = ColorUtils.setAlphaComponent(value, Math.round(clampedAlpha * 2.55f));
             }
-            return value;
+            return applyLinkChromaticFallback(key, rawColor, value);
         } catch (Exception e) {
             FileLog.e("Error loading color " + color, e);
             return null;
@@ -490,8 +513,15 @@ public class MonetHelper {
     }
 
     public static Integer resolvePaletteColor(String token, int paletteStyle) {
-        if (token == null || token.isEmpty() || paletteStyle == AppearanceConfig.MONET_PALETTE_FOLLOW_THEME) {
+        if (token == null || token.isEmpty()) {
             return null;
+        }
+        int effectiveStyle = paletteStyle;
+        if (effectiveStyle == AppearanceConfig.MONET_PALETTE_FOLLOW_THEME) {
+            if (AppearanceConfig.monetContrastLevel() == AppearanceConfig.MONET_CONTRAST_STANDARD) {
+                return null;
+            }
+            effectiveStyle = AppearanceConfig.MONET_PALETTE_TONAL_SPOT;
         }
         boolean dark;
         if (token.endsWith("_light")) {
@@ -501,7 +531,7 @@ public class MonetHelper {
         } else {
             dark = isCurrentThemeDarkSafe();
         }
-        DynamicScheme scheme = getOrCreateDynamicScheme(paletteStyle, dark);
+        DynamicScheme scheme = getOrCreateDynamicScheme(effectiveStyle, dark);
         if (scheme == null) {
             return null;
         }
@@ -534,9 +564,10 @@ public class MonetHelper {
 
     private static Integer resolveToken(String token) {
         int paletteStyle = AppearanceConfig.monetPaletteStyle();
+        int contrastLevel = AppearanceConfig.monetContrastLevel();
         boolean dark = isCurrentThemeDarkSafe();
         boolean amoled = dark && AppearanceConfig.isCurrentThemeAmoled();
-        String cacheKey = paletteStyle + (dark ? ":d" : ":l") + (amoled ? "a:" : ":") + token;
+        String cacheKey = paletteStyle + ":" + contrastLevel + (dark ? ":d" : ":l") + (amoled ? "a:" : ":") + token;
         synchronized (tokenCache) {
             Integer cached = tokenCache.get(cacheKey);
             if (cached != null) {
@@ -558,7 +589,8 @@ public class MonetHelper {
             return constant;
         }
 
-        if (paletteStyle != AppearanceConfig.MONET_PALETTE_FOLLOW_THEME) {
+        if (paletteStyle != AppearanceConfig.MONET_PALETTE_FOLLOW_THEME
+                || AppearanceConfig.monetContrastLevel() != AppearanceConfig.MONET_CONTRAST_STANDARD) {
             Integer schemeColor = resolvePaletteColor(token, paletteStyle);
             if (schemeColor != null) {
                 return schemeColor;
@@ -940,6 +972,124 @@ public class MonetHelper {
 
     public static int harmonizeColor(int baseColor) {
         return MonetUtils.harmonize(baseColor);
+    }
+
+    public static int applyLinkChromaticFallback(String key, String rawToken, int color) {
+        if (key != null && rawToken != null && LINK_TEXT_KEYS.contains(key)
+                && isAccentToken(rawToken) && isAccentPaletteNeutral()) {
+            return makeChromaticLink(color);
+        }
+        return color;
+    }
+
+    private static boolean isAccentToken(String token) {
+        if (token.startsWith("monet_")) {
+            token = token.substring(6);
+        }
+        if (token.startsWith("on_")) {
+            token = token.substring(3);
+        }
+        return token.startsWith("a1_") || token.startsWith("a2_") || token.startsWith("a3_")
+                || token.startsWith("primary") || token.startsWith("secondary")
+                || token.startsWith("tertiary") || token.startsWith("inverse_primary")
+                || token.startsWith("surface_tint");
+    }
+
+    private static boolean isAccentPaletteNeutral() {
+        if (AppearanceConfig.monetPaletteStyle() == AppearanceConfig.MONET_PALETTE_MONOCHROME) {
+            return false;
+        }
+        try {
+            return Hct.fromInt(getSystemMonetSeed()).getChroma() < NEUTRAL_ACCENT_CHROMA_THRESHOLD;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static int makeChromaticLink(int original) {
+        double tone = Hct.fromInt(original).getTone();
+        int argb = Hct.from(FALLBACK_LINK_HUE, FALLBACK_LINK_CHROMA, tone).toInt();
+        return ColorUtils.setAlphaComponent(argb, Color.alpha(original));
+    }
+
+    public static void enforceLinkContrast(SparseIntArray colors) {
+        if (colors == null) {
+            return;
+        }
+        int[][] pairs = {
+                {Theme.key_chat_messageLinkOut, Theme.key_chat_outBubble},
+                {Theme.key_chat_outViaBotNameText, Theme.key_chat_outBubble},
+                {Theme.key_chat_messageLinkIn, Theme.key_chat_inBubble},
+                {Theme.key_chat_inViaBotNameText, Theme.key_chat_inBubble},
+                {Theme.key_windowBackgroundWhiteLinkText, Theme.key_windowBackgroundWhite},
+                {Theme.key_dialogTextLink, Theme.key_dialogBackground},
+        };
+        for (int[] pair : pairs) {
+            int fgIndex = colors.indexOfKey(pair[0]);
+            int bgIndex = colors.indexOfKey(pair[1]);
+            if (fgIndex < 0 || bgIndex < 0) {
+                continue;
+            }
+            int fg = colors.valueAt(fgIndex);
+            int bg = colors.valueAt(bgIndex);
+            if (Color.alpha(fg) == 0 || Color.alpha(bg) < 255) {
+                continue;
+            }
+            int adjusted = ensureLinkContrast(fg, bg);
+            if (adjusted != fg) {
+                colors.put(pair[0], adjusted);
+            }
+        }
+    }
+
+    static int ensureLinkContrast(int linkColor, int backgroundColor) {
+        int opaqueLink = ColorUtils.setAlphaComponent(linkColor, 255);
+        int opaqueBg = ColorUtils.setAlphaComponent(backgroundColor, 255);
+        if (ColorUtils.calculateContrast(opaqueLink, opaqueBg) >= MIN_LINK_CONTRAST) {
+            return linkColor;
+        }
+        Hct linkHct = Hct.fromInt(opaqueLink);
+        double hue = linkHct.getHue();
+        double chroma = linkHct.getChroma();
+        double bgTone = Hct.fromInt(opaqueBg).getTone();
+        boolean darken = ColorUtils.calculateContrast(Color.BLACK, opaqueBg)
+                >= ColorUtils.calculateContrast(Color.WHITE, opaqueBg);
+        double bestTone;
+        if (darken) {
+            double lo = 0.0;
+            double hi = Math.min(bgTone, linkHct.getTone());
+            if (ColorUtils.calculateContrast(Hct.from(hue, chroma, lo).toInt(), opaqueBg) < MIN_LINK_CONTRAST) {
+                bestTone = lo;
+            } else {
+                for (int i = 0; i < 16; i++) {
+                    double mid = (lo + hi) * 0.5;
+                    if (ColorUtils.calculateContrast(Hct.from(hue, chroma, mid).toInt(), opaqueBg) >= MIN_LINK_CONTRAST) {
+                        lo = mid;
+                    } else {
+                        hi = mid;
+                    }
+                }
+                bestTone = lo;
+            }
+        } else {
+            double lo = Math.max(bgTone, linkHct.getTone());
+            double hi = 100.0;
+            if (ColorUtils.calculateContrast(Hct.from(hue, chroma, hi).toInt(), opaqueBg) < MIN_LINK_CONTRAST) {
+                bestTone = hi;
+            } else {
+                for (int i = 0; i < 16; i++) {
+                    double mid = (lo + hi) * 0.5;
+                    if (ColorUtils.calculateContrast(Hct.from(hue, chroma, mid).toInt(), opaqueBg) >= MIN_LINK_CONTRAST) {
+                        hi = mid;
+                    } else {
+                        lo = mid;
+                    }
+                }
+                bestTone = hi;
+            }
+        }
+        int adjusted = Hct.from(hue, chroma, bestTone).toInt();
+        return ColorUtils.setAlphaComponent(adjusted, Color.alpha(linkColor));
     }
 
     private static int softenColorForDarkText(int color) {

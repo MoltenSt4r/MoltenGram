@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="EnableMarkdown">Включить Markdown</string>
+    <string name="OECrossAccountForwardDone">Переслано через %1$s</string>
+    <string name="OECrossAccountForwardFailed">Не удалось переслать через %1$s: %2$s</string>
+    <string name="OECrossAccountForwardNotDelivered">сообщения не дошли до другого аккаунта</string>
+    <string name="OEAppearanceLocalPremiumFolderIcons">Разрешить премиум-эмодзи для папок</string>
+    <string name="OELocalFolderIconChoose">Выбрать свой эмодзи</string>
+    <string name="OELocalFolderIconDeviceOnly">Значки папок с выбранными эмодзи видны только на этом устройстве.</string>
+    <string name="OEStartupFolder">Папка при запуске</string>
+    <string name="OEStartupFolderFirst">Первая папка</string>
+    <string name="OEStartupFolderLast">Последняя открытая</string>
+    <string name="OEStartupFolderOpen">Открывать при запуске</string>
+    <string name="OEStartupFolderDontOpen">Не открывать при запуске</string>
+    <string name="OEStartupFolderSet">**%1$s** будет открываться при запуске</string>
+    <string name="OEStartupFolderReset">При запуске откроется первая папка</string>
+</resources>

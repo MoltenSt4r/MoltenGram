@@ -1,12 +1,10 @@
 package app.exteraless.appearance;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
-import static org.telegram.messenger.LocaleController.getString;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
-import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
@@ -17,7 +15,6 @@ import android.widget.TextView;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
-import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RadialProgressView;
@@ -25,8 +22,6 @@ import org.telegram.ui.Components.SeekBarView;
 import org.telegram.ui.Components.Switch;
 
 import java.util.Locale;
-
-import xyz.nextalone.nagram.NaConfig;
 
 /**
  * Compact live interactive preview for UI controls:
@@ -38,16 +33,13 @@ import xyz.nextalone.nagram.NaConfig;
 public class ControlsPreviewCell extends FrameLayout {
 
     private final Theme.ResourcesProvider resourcesProvider;
-    private final LinearLayout card;
-    private final PreviewBackgroundDrawable cardBackground;
-    private final TextView titleView;
-    private final TextView summaryView;
+    private final LinearLayout content;
+    private final FrameLayout loaderContainer;
     private final Switch primarySwitch;
     private final Switch secondarySwitch;
     private final RadialProgressView loaderView;
     private final SeekBarView sliderView;
     private final TextView sliderValueView;
-    private final TextView hintView;
 
     private boolean loaderDeterminate = false;
     private boolean needDivider = true;
@@ -61,36 +53,12 @@ public class ControlsPreviewCell extends FrameLayout {
         this.resourcesProvider = resourcesProvider;
         setWillNotDraw(false);
 
-        card = new LinearLayout(context);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setClipChildren(false);
-        card.setClipToPadding(false);
-        card.setPadding(dp(16), dp(12), dp(16), dp(12));
-        cardBackground = new PreviewBackgroundDrawable(12f);
-        card.setBackground(cardBackground);
+        content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setClipChildren(false);
+        content.setClipToPadding(false);
 
-        // Header: title + live state summary
-        LinearLayout headerRow = new LinearLayout(context);
-        headerRow.setOrientation(LinearLayout.HORIZONTAL);
-        headerRow.setGravity(Gravity.CENTER_VERTICAL);
-
-        titleView = new TextView(context);
-        titleView.setText(getString(R.string.OEAppearanceControlsPreview));
-        titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-        titleView.setTypeface(AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM));
-        titleView.setSingleLine(true);
-        headerRow.addView(titleView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL));
-
-        summaryView = new TextView(context);
-        summaryView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
-        summaryView.setSingleLine(true);
-        summaryView.setEllipsize(TextUtils.TruncateAt.END);
-        summaryView.setGravity(Gravity.END);
-        headerRow.addView(summaryView, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, Gravity.CENTER_VERTICAL, 10, 0, 0, 0));
-
-        card.addView(headerRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 10));
-
-        // Middle row: interactive ON & OFF switches + interactive M3/stock loader
+        // Top row: interactive ON & OFF switches + interactive M3/stock loader
         LinearLayout topControlsRow = new LinearLayout(context);
         topControlsRow.setOrientation(LinearLayout.HORIZONTAL);
         topControlsRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -109,7 +77,7 @@ public class ControlsPreviewCell extends FrameLayout {
 
         topControlsRow.addView(switchesGroup, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, Gravity.CENTER_VERTICAL));
 
-        FrameLayout loaderContainer = new FrameLayout(context);
+        loaderContainer = new FrameLayout(context);
         loaderContainer.setClickable(true);
         loaderContainer.setFocusable(true);
         loaderContainer.setBackground(Theme.createRadSelectorDrawable(
@@ -128,7 +96,7 @@ public class ControlsPreviewCell extends FrameLayout {
         });
         topControlsRow.addView(loaderContainer, LayoutHelper.createLinear(44, 44, Gravity.CENTER_VERTICAL, 8, 0, 0, 0));
 
-        card.addView(topControlsRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 8));
+        content.addView(topControlsRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 6));
 
         // Bottom row: interactive SeekBarView + live percentage readout
         LinearLayout sliderRow = new LinearLayout(context);
@@ -166,18 +134,10 @@ public class ControlsPreviewCell extends FrameLayout {
         updateSliderBadge(0.62f);
         sliderRow.addView(sliderValueView, LayoutHelper.createLinear(38, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 6, 0, 0, 0));
 
-        card.addView(sliderRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 4));
+        content.addView(sliderRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
-        // Subtle interactive hint
-        hintView = new TextView(context);
-        hintView.setText(getString(R.string.OEAppearanceControlsPreviewHint));
-        hintView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
-        hintView.setSingleLine(true);
-        hintView.setEllipsize(TextUtils.TruncateAt.END);
-        card.addView(hintView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        addView(card, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
-                Gravity.TOP | Gravity.FILL_HORIZONTAL, 21, 10, 21, 12));
+        addView(content, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
+                Gravity.TOP | Gravity.FILL_HORIZONTAL, 21, 10, 21, 10));
 
         updateColors();
         refresh();
@@ -218,19 +178,6 @@ public class ControlsPreviewCell extends FrameLayout {
     }
 
     public void refresh() {
-        int swStyle = NaConfig.INSTANCE.getSwitchStyle().Int();
-        String swLabel = swStyle == Switch.SWITCH_STYLE_EXPRESSIVE
-                ? "Expressive"
-                : (swStyle == Switch.SWITCH_STYLE_MD3 ? "M3" : getString(R.string.Default));
-        int swSize = AppearanceConfig.switchSize();
-        boolean md3Slider = NaConfig.INSTANCE.getSliderStyle().Int() == SeekBarView.SLIDER_STYLE_MD3;
-        int slThick = AppearanceConfig.sliderThickness();
-        String sliderLabel = md3Slider ? (slThick + "dp") : getString(R.string.Default);
-        String loaderLabel = AppearanceConfig.newLoadingStyle() ? "M3" : getString(R.string.Default);
-
-        summaryView.setText(String.format(Locale.getDefault(), "%s %d%% · %s · %s",
-                swLabel, swSize, sliderLabel, loaderLabel));
-
         primarySwitch.updateColors();
         primarySwitch.requestLayout();
         primarySwitch.invalidate();
@@ -246,20 +193,18 @@ public class ControlsPreviewCell extends FrameLayout {
         loaderView.updateColors();
         applyLoaderState();
 
-        card.invalidate();
+        content.invalidate();
         invalidate();
     }
 
     public void updateColors() {
-        titleView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueHeader));
-        summaryView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
         sliderValueView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
-        hintView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
+        loaderContainer.setBackground(Theme.createRadSelectorDrawable(
+                Theme.multAlpha(getThemedColor(Theme.key_featuredStickers_addButton), 0.14f), dp(22), dp(22)));
         primarySwitch.updateColors();
         secondarySwitch.updateColors();
         sliderView.updateColors();
         loaderView.updateColors();
-        cardBackground.invalidateSelf();
         invalidate();
     }
 

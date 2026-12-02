@@ -71,7 +71,6 @@ public class PluginsInfoActivity extends BaseFragment {
     private static final int ID_SDK_VERSION = 5;
     private static final int ID_INSTALL_FROM_FILE = 6;
     private static final int ID_DOCUMENTATION = 7;
-    private static final int ID_TRUSTED = 8;
     private static final int ID_UNSAFE_MODE = 9;
     private static final int ID_BETA_IMPORT_PY = 10;
     private static final int ID_EXPORT_FORMAT = 11;
@@ -85,7 +84,6 @@ public class PluginsInfoActivity extends BaseFragment {
     private static final int REQUEST_CODE_PICK_SDK = 9783;
 
     private static final String DOCS_URL = "https://plugins.exteragram.app";
-    private static final String TRUSTED_URL = "https://t.me/addlist/pPhOtEq00KhjYTc6";
 
     private UniversalRecyclerView listView;
 
@@ -204,8 +202,6 @@ public class PluginsInfoActivity extends BaseFragment {
                 .setIcon(R.drawable.menu_shop));
         items.add(UItem.asButton(ID_DOCUMENTATION, getString(R.string.PluginsDocumentation))
                 .setIcon(R.drawable.menu_intro));
-        items.add(UItem.asButton(ID_TRUSTED, getString(R.string.PluginsTrusted))
-                .setIcon(R.drawable.msg2_policy));
         items.add(UItem.asShadow(getString(R.string.PluginsPoweredBy)));
     }
 
@@ -260,9 +256,6 @@ public class PluginsInfoActivity extends BaseFragment {
             return;
         } else if (item.id == ID_DOCUMENTATION) {
             openUrl(DOCS_URL);
-            return;
-        } else if (item.id == ID_TRUSTED) {
-            openUrl(TRUSTED_URL);
             return;
         } else if (item.id == ID_PLUGIN_STORE) {
             presentFragment(new PluginStoreActivity());

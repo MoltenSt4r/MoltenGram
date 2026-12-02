@@ -455,6 +455,9 @@ public class WhatsNewSheet extends BottomSheet {
             sb.append(BuildVars.BUILD_CODENAME).append(" · ");
         }
         sb.append("v").append(BuildVars.BUILD_VERSION_STRING).append(" (").append(BuildConfig.VERSION_CODE).append(")");
+        if ("staging".equals(BuildConfig.BUILD_TYPE)) {
+            sb.append(" · Canary");
+        }
         return sb.toString();
     }
 
@@ -498,22 +501,33 @@ public class WhatsNewSheet extends BottomSheet {
         String lang = LocaleController.getInstance().getCurrentLocaleInfo() != null
                 ? LocaleController.getInstance().getCurrentLocaleInfo().pluralLangCode : "en";
         boolean ru = "ru".equals(lang) || "uk".equals(lang) || "be".equals(lang);
+        boolean isCanary = "staging".equals(BuildConfig.BUILD_TYPE);
         if (ru) {
-            return "## ☕ MoltenGram 13.3.1 Affogato\n"
-                    + "- Обновлённая база Telegram **13.3.1** (слой 234): живые субтитры в групповых звонках, голосовой ввод, обновлённый изолированный движок виджетов в сообщениях, подарки и кошелёк\n"
-                    + "- **Плагины:** исправлена работа Xposed-хуков (`exteraHook`), загрузка `@dataclass` с `from __future__ import annotations`, прокси-интерфейсы и отображение бейджей из `BadgesController`\n"
-                    + "- **Ghost Mode:** локально прочитанные упоминания `@` теперь сохраняются между перезапусками и не возвращаются заново\n"
-                    + "- **Интерфейс:** исправлена синхронизация светлой, тёмной и Monet-темы и убраны торчащие углы за скруглёнными MD3-карточками в настройках — [Оформление](tg://moltengram/appearance) и [Основные](tg://moltengram/general)\n\n"
-                    + "## ✨ Фишки MoltenGram\n"
-                    + "- Широкие посты в каналах, настраиваемые свайп-действия, кастомные пиллы (PillStack), слайдер зума и стеклянные меню — [Чаты](tg://moltengram/chats) и [Пиллы](tg://moltengram/appearance?r=pillStack)";
+            String header = isCanary
+                    ? "## 🔥 MoltenGram 13.3.1 Affogato · Canary\n"
+                    : "## ☕ MoltenGram 13.3.1 Affogato\n";
+            return header
+                    + "- **База и AI:** Telegram **13.3.1** (слой 234), обновления MoltenGram (фазы 0–4), Gemini Nano и ИИ-диктовка, системное распознавание речи Android (STT), исправления для Android 17, устранение утечек памяти/OOM и настройка размера окна на десктопе — [Основные](tg://moltengram/general) и [Инструменты](tg://moltengram/tools)\n\n"
+                    + "## 🎨 Интерфейс и оформление\n"
+                    + "- **Material 3 и Monet:** настройка уровня контрастности Monet, доработанный UI/FAB/MD3, контурный шрифт для мемов, боковая панель для каждого форума, широкие посты в каналах, кастомные пиллы (PillStack) и стеклянные меню — [Оформление](tg://moltengram/appearance) и [Пиллы](tg://moltengram/appearance?r=pillStack)\n\n"
+                    + "## 💬 Чаты, Лента и Медиа (паритет Beta 16)\n"
+                    + "- **Лента и навигация:** категории в Ленте каналов с сохранением позиции прокрутки, быстрые вычисления `=`, пересылка между аккаунтами, локальные кастомные эмодзи для иконок папок и стартовая папка\n"
+                    + "- **Чаты и медиа:** отключение Markdown, улучшения Ghost Mode, полоса перемотки GIF, автовыбор качества видео и очистка незавершённых загрузок — [Чаты](tg://moltengram/chats)\n\n"
+                    + "## 🧩 Плагины и приватность\n"
+                    + "- **SDK 1.4.6.5:** полная совместимость с SDK 1.4.6.5, усиление песочницы плагинов, а также исправления приватности ботов и карт Geo/OSM — [Плагины](tg://moltengram/plugins)";
         }
-        return "## ☕ MoltenGram 13.3.1 Affogato\n"
-                + "- Updated Telegram **13.3.1** core (layer 234): live captions in group calls, voice dictation, updated isolated message widgets engine, gifts, and wallet improvements\n"
-                + "- **Plugins:** fixed Xposed hooks (`exteraHook`), `@dataclass` with `from __future__ import annotations`, dynamic proxy interfaces, and `BadgesController` badge rendering\n"
-                + "- **Ghost Mode:** locally read `@` mentions now persist across restarts instead of returning and accumulating\n"
-                + "- **UI & Themes:** fixed light/dark/Monet theme sync and removed protruding rectangular corners behind rounded MD3 cards across settings — [Appearance](tg://moltengram/appearance) and [General](tg://moltengram/general)\n\n"
-                + "## ✨ MoltenGram Highlights\n"
-                + "- Wide channel posts, customizable chat swipe actions, custom Pills (PillStack), zoom slider, and glass menus — [Chats](tg://moltengram/chats) and [Custom Pills](tg://moltengram/appearance?r=pillStack)";
+        String header = isCanary
+                ? "## 🔥 MoltenGram 13.3.1 Affogato · Canary\n"
+                : "## ☕ MoltenGram 13.3.1 Affogato\n";
+        return header
+                + "- **Core & AI:** Telegram **13.3.1** (layer 234), MoltenGram Phases 0–4, Gemini Nano & Dictation AI, Android System STT, Android 17 fixes, memory/OOM leak fixes, and desktop window sizing — [General](tg://moltengram/general) and [Tools](tg://moltengram/tools)\n\n"
+                + "## 🎨 UI & Appearance\n"
+                + "- **Material 3 & Monet:** Monet Contrast Level, UI/FAB/M3 polish, outlined meme font, per-forum sidebar, wide channel posts, custom Pills (PillStack), and glass menus — [Appearance](tg://moltengram/appearance) and [Custom Pills](tg://moltengram/appearance?r=pillStack)\n\n"
+                + "## 💬 Chats, Feed & Media (Beta 16 Parity)\n"
+                + "- **Feed & Navigation:** Channel Feed categories & scroll persistence, Quick Results (`=`), cross-account forwarding, local custom emoji folder icons, and startup folder\n"
+                + "- **Chats & Media:** Disable Markdown, Ghost Mode improvements, GIF seekbar, auto video quality, and incomplete downloads cleanup — [Chats](tg://moltengram/chats)\n\n"
+                + "## 🧩 Plugins & Privacy\n"
+                + "- **SDK 1.4.6.5:** full SDK 1.4.6.5 parity, plugin sandbox hardening, plus Bot Privacy and Geo/OSM fixes — [Plugins](tg://moltengram/plugins)";
     }
 
     private static List<Section> parseSections(String markdown) {

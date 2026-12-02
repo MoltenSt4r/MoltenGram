@@ -57,6 +57,7 @@ def _normalize_keys(raw: Dict[str, Any]) -> Dict[str, Any]:
 
 def _exec_python_mapping(name: str, source: str) -> Dict[str, Any]:
     """Execute a .py metadata/locale file and collect simple public values."""
+    import dataclasses
     import sys
     import types
     import uuid
@@ -75,7 +76,11 @@ def _exec_python_mapping(name: str, source: str) -> Dict[str, Any]:
     for key, value in module.__dict__.items():
         if key.startswith("_") or callable(value):
             continue
-        if isinstance(value, (str, int, float, bool, list, tuple, dict)) or value is None:
+        if (
+            isinstance(value, (str, int, float, bool, list, tuple, dict))
+            or value is None
+            or (dataclasses.is_dataclass(value) and not isinstance(value, type))
+        ):
             collected[key] = value
     return collected
 

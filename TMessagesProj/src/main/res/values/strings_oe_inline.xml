@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="OEInlineTitle">Inline results</string>
+    <string name="OEInlineTitleInfo">Calculator, currencies, units and time zones</string>
+    <string name="OEInlineShow">Show results</string>
+    <string name="OEInlineFeatures">Features</string>
+    <string name="OEInlineCalculator">Calculator</string>
+    <string name="OEInlineCurrencies">Currencies</string>
+    <string name="OEInlineUnits">Units</string>
+    <string name="OEInlineTimeZones">Time zones</string>
+    <string name="OEInlineGrouping">Group digits</string>
+    <string name="OEInlineAngle">Angles in sin, cos, tan</string>
+    <string name="OEInlineAngleDegrees">Degrees</string>
+    <string name="OEInlineAngleRadians">Radians</string>
+    <string name="OEInlineMeasure">Measurement system</string>
+    <string name="OEInlineMeasureMetric">Metric</string>
+    <string name="OEInlineMeasureImperial">Imperial</string>
+    <string name="OEInlineTargetCurrency">Default currency</string>
+    <string name="OEInlineAuto">Auto</string>
+    <string name="OEInlineDocArithmetic">Arithmetic and functions</string>
+    <string name="OEInlineDocPercent">Percentages and shorthands</string>
+    <string name="OEInlineTapToCopy">Tap an example to copy it.</string>
+</resources>

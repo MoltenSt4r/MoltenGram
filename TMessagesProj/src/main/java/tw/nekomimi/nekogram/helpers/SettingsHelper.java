@@ -104,6 +104,11 @@ public class SettingsHelper {
         SEARCH_TITLE_ALIASES.put("OEChats:doubleTapReaction", "DoubleTapSetting");
         SEARCH_TITLE_ALIASES.put("OEChats:quickTransition", "OEChatsQuickTransitions");
         SEARCH_TITLE_ALIASES.put("OEChats:inlineMathResult", "OEChatsInlineMath");
+        SEARCH_TITLE_ALIASES.put("OEChats:inlineMathSettings", "OEInlineTitle");
+        SEARCH_TITLE_ALIASES.put("OEChats:systemSttService", "SystemSttService");
+        SEARCH_TITLE_ALIASES.put("OEAppearance:md3QrScanner", "OEAppearanceMd3QrScanner");
+        SEARCH_TITLE_ALIASES.put("OEAppearance:localPremiumFolderIcons", "OEAppearanceLocalPremiumFolderIcons");
+        SEARCH_TITLE_ALIASES.put("OEAppearance:startupFolder", "OEStartupFolder");
         SEARCH_TITLE_ALIASES.put("OEChats:searchHashtagChat", "SearchHashtagDefaultPageChat");
         SEARCH_TITLE_ALIASES.put("OEChats:searchHashtagChannel", "SearchHashtagDefaultPageChannel");
         SEARCH_TITLE_ALIASES.put("OEChats:replaceEdited", "OEChatsReplaceEditedWithIcon");
@@ -320,7 +325,9 @@ public class SettingsHelper {
             "vosk", "vosk_settings",
             "fab", "fab_appearance", "md3_fab",
             "translator", "translate", "t", "emoji", "about", "passcode", "send_logs",
-            "iconpacks", "pillstackweather"));
+            "iconpacks", "pillstackweather",
+            "inline_results", "inline_math", "swipe_actions", "swipe",
+            "app_icons", "custom_commands", "regex_filters"));
 
     public static boolean isDeepLink(String path) {
         if (path == null) {
@@ -595,6 +602,23 @@ public class SettingsHelper {
                     break;
                 case "iconpacks":
                     fragment = neko_fragment = new IconPacksActivity();
+                    break;
+                case "inline_results":
+                case "inline_math":
+                    fragment = neko_fragment = new app.exteraless.settings.InlineResultsActivity();
+                    break;
+                case "swipe_actions":
+                case "swipe":
+                    fragment = new app.exteraless.settings.SwipeActionsPreferencesActivity();
+                    break;
+                case "app_icons":
+                    fragment = new app.exteraless.appicons.AppIconsActivity();
+                    break;
+                case "custom_commands":
+                    fragment = new app.exteraless.plugins.ui.CustomCommandsActivity();
+                    break;
+                case "regex_filters":
+                    fragment = new tw.nekomimi.nekogram.filters.RegexFiltersSettingActivity();
                     break;
                 default:
                     unknown.run();
@@ -1091,6 +1115,12 @@ public class SettingsHelper {
         int[] fabResIds = {
                 R.string.OEFabStudioTitle,
                 R.string.OEFabHeader,
+                R.string.OEFabTabAppearance,
+                R.string.OEFabTabMotion,
+                R.string.OEFabTabMenu,
+                R.string.OEFabStateResting,
+                R.string.OEFabStateExpanded,
+                R.string.OEFabStateCamera,
                 R.string.OEFabShowMain,
                 R.string.OEFabGlassEffect,
                 R.string.OEFabAnimSpeed,
@@ -1164,6 +1194,70 @@ public class SettingsHelper {
                         () -> callback.presentFragment(new app.exteraless.settings.SwipeActionsPreferencesActivity())
                 ));
             }
+        }
+
+        String inlineTitle = getString(R.string.OEInlineTitle);
+        int inlineUid = 995500;
+        int inlineIcon = R.drawable.msg_settings;
+        int[] inlineResIds = {
+                R.string.OEInlineTitle,
+                R.string.OEInlineCalculator,
+                R.string.OEInlineCurrencies,
+                R.string.OEInlineUnits,
+                R.string.OEInlineTimeZones,
+                R.string.OEInlineGrouping,
+                R.string.OEInlineAngle,
+                R.string.OEInlineMeasure,
+                R.string.OEInlineTargetCurrency
+        };
+        for (int i = 0; i < inlineResIds.length; i++) {
+            String title = getString(inlineResIds[i]);
+            if (title != null && !title.isEmpty()) {
+                items.add(new SettingsSearchResult(
+                        inlineUid + i + 1, title, e_title, inlineTitle, inlineIcon,
+                        () -> callback.presentFragment(new app.exteraless.settings.InlineResultsActivity())
+                ));
+            }
+        }
+
+        String appIconsTitle = getString(R.string.OEAppearanceAppIcon);
+        if (appIconsTitle != null && !appIconsTitle.isEmpty()) {
+            items.add(new SettingsSearchResult(
+                    996001, appIconsTitle, e_title, getString(R.string.OpenExteraAppearance), R.drawable.msg_theme,
+                    () -> callback.presentFragment(new app.exteraless.appicons.AppIconsActivity())
+            ));
+        }
+
+        String customCommandsTitle = getString(R.string.CustomCommandsTitle);
+        if (customCommandsTitle != null && !customCommandsTitle.isEmpty()) {
+            items.add(new SettingsSearchResult(
+                    996002, customCommandsTitle, e_title, getString(R.string.OpenExteraChats), R.drawable.msg_bot,
+                    () -> callback.presentFragment(new app.exteraless.plugins.ui.CustomCommandsActivity())
+            ));
+        }
+
+        String pluginsTitle = getString(R.string.OpenExteraPlugins);
+        if (pluginsTitle != null && !pluginsTitle.isEmpty()) {
+            items.add(new SettingsSearchResult(
+                    996003, pluginsTitle, e_title, e_title, R.drawable.msg_plugins_solar,
+                    () -> callback.presentFragment(new PluginsActivity())
+            ));
+        }
+
+        String emojiSetsTitle = getString(R.string.EmojiSets);
+        if (emojiSetsTitle != null && !emojiSetsTitle.isEmpty()) {
+            items.add(new SettingsSearchResult(
+                    996004, emojiSetsTitle, e_title, getString(R.string.OpenExteraAppearance), R.drawable.msg_emoji_smiles,
+                    () -> callback.presentFragment(new NekoEmojiSettingsActivity())
+            ));
+        }
+
+        String regexFiltersTitle = getString(R.string.RegexFilters);
+        if (regexFiltersTitle != null && !regexFiltersTitle.isEmpty()) {
+            items.add(new SettingsSearchResult(
+                    996005, regexFiltersTitle, e_title, getString(R.string.OpenExteraChats), R.drawable.msg_clear,
+                    () -> callback.presentFragment(new tw.nekomimi.nekogram.filters.RegexFiltersSettingActivity())
+            ));
         }
 
         String n_title = getString(R.string.Language);

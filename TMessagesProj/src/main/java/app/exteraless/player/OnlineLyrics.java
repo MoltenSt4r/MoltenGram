@@ -28,9 +28,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -281,9 +283,21 @@ public final class OnlineLyrics {
         });
     }
 
-    private static final ExecutorService fetchExecutor = Executors.newFixedThreadPool(4);
-    private static final ExecutorService executor = Executors.newFixedThreadPool(6);
+    private static final ExecutorService fetchExecutor = createWorkers(4, "lyrics-fetch-");
+    private static final ExecutorService executor = createWorkers(6, "lyrics-");
     private static final Map<String, List<Callback>> inFlightFetches = new HashMap<>();
+
+    private static ExecutorService createWorkers(int maxThreads, String namePrefix) {
+        AtomicInteger counter = new AtomicInteger();
+        ThreadPoolExecutor pool = new ThreadPoolExecutor(maxThreads, maxThreads, 30, TimeUnit.SECONDS,
+                new LinkedBlockingQueue<>(), runnable -> {
+                    Thread thread = new Thread(runnable, namePrefix + counter.incrementAndGet());
+                    thread.setDaemon(true);
+                    return thread;
+                });
+        pool.allowCoreThreadTimeOut(true);
+        return pool;
+    }
 
     private static String stripExtras(String s) {
         if (s == null) {
@@ -362,42 +376,50 @@ public final class OnlineLyrics {
 
                     if (!enabledProviders.isEmpty()) {
                         final Query qForTasks = currentQ;
-                        List<Future<Found>> futures = new ArrayList<>();
-                        for (String name : enabledProviders) {
-                            futures.add(executor.submit(() -> {
-                                try {
-                                    if ("BetterLyrics".equalsIgnoreCase(name)) return requestBetterLyrics(qForTasks);
-                                    if ("LrcLib".equalsIgnoreCase(name)) return requestLrclib(qForTasks);
-                                    if ("Paxsenix".equalsIgnoreCase(name)) return requestPaxsenix(qForTasks);
-                                    if ("LyricsPlus".equalsIgnoreCase(name)) return requestLyricsPlus(qForTasks);
-                                    if ("KuGou".equalsIgnoreCase(name)) return requestKuGou(qForTasks);
-                                    if ("Zemer".equalsIgnoreCase(name)) return requestZemer(qForTasks);
-                                } catch (Throwable t) {
-                                    FileLog.e(t);
-                                }
-                                return null;
-                            }));
-                        }
-
-                        // Pick highest-priority matching result respecting user order
-                        Found firstPlain = null;
-                        for (int i = 0; i < enabledProviders.size(); i++) {
-                            try {
-                                Found f = futures.get(i).get(3500, TimeUnit.MILLISECONDS);
-                                if (f != null && f.lyrics != null) {
-                                    if (f.lyrics.synced || f.lyrics.instrumental) {
-                                        bestOnline = f;
-                                        break;
-                                    } else if (firstPlain == null) {
-                                        firstPlain = f;
+                        List<Future<Found>> futures = new ArrayList<>(enabledProviders.size());
+                        try {
+                            for (String name : enabledProviders) {
+                                futures.add(executor.submit(() -> {
+                                    try {
+                                        if ("BetterLyrics".equalsIgnoreCase(name)) return requestBetterLyrics(qForTasks);
+                                        if ("LrcLib".equalsIgnoreCase(name)) return requestLrclib(qForTasks);
+                                        if ("Paxsenix".equalsIgnoreCase(name)) return requestPaxsenix(qForTasks);
+                                        if ("LyricsPlus".equalsIgnoreCase(name)) return requestLyricsPlus(qForTasks);
+                                        if ("KuGou".equalsIgnoreCase(name)) return requestKuGou(qForTasks);
+                                        if ("Zemer".equalsIgnoreCase(name)) return requestZemer(qForTasks);
+                                    } catch (Throwable t) {
+                                        FileLog.e(t);
                                     }
-                                }
-                            } catch (Throwable e) {
-                                failed = true;
+                                    return null;
+                                }));
                             }
-                        }
-                        if (bestOnline == null && firstPlain != null) {
-                            bestOnline = firstPlain;
+
+                            // Pick highest-priority matching result respecting user order
+                            Found firstPlain = null;
+                            for (int i = 0; i < enabledProviders.size(); i++) {
+                                try {
+                                    Found f = futures.get(i).get(3500, TimeUnit.MILLISECONDS);
+                                    if (f != null && f.lyrics != null) {
+                                        if (f.lyrics.synced || f.lyrics.instrumental) {
+                                            bestOnline = f;
+                                            break;
+                                        } else if (firstPlain == null) {
+                                            firstPlain = f;
+                                        }
+                                    }
+                                } catch (Throwable e) {
+                                    failed = true;
+                                }
+                            }
+                            if (bestOnline == null && firstPlain != null) {
+                                bestOnline = firstPlain;
+                            }
+                        } finally {
+                            for (Future<Found> future : futures) {
+                                if (!future.isDone()) {
+                                    future.cancel(true);
+                                }
+                            }
                         }
                     }
                 }

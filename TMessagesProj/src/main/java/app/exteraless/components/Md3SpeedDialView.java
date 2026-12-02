@@ -2,6 +2,7 @@ package app.exteraless.components;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
 
+import android.animation.TimeInterpolator;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -22,6 +23,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.view.ViewTreeObserver;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.OvershootInterpolator;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -328,6 +331,49 @@ public class Md3SpeedDialView extends FrameLayout {
     private org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory blurGlassFactory;
     private boolean isOpen;
     private ViewTreeObserver.OnPreDrawListener pendingOpenPreDraw;
+    private Runnable pendingCloseRunnable;
+
+    private static TimeInterpolator buildCurveInterpolator(int style) {
+        switch (style) {
+            case AppearanceConfig.FAB_ANIM_STYLE_SMOOTH:
+                return CubicBezierInterpolator.EASE_OUT_QUINT;
+            case AppearanceConfig.FAB_ANIM_STYLE_CASCADE:
+                return CubicBezierInterpolator.EASE_OUT_BACK;
+            case AppearanceConfig.FAB_ANIM_STYLE_SNAP:
+                return new DecelerateInterpolator(2.2f);
+            case AppearanceConfig.FAB_ANIM_STYLE_SPRING:
+            default:
+                return new OvershootInterpolator(1.35f);
+        }
+    }
+
+    private static long baseDurationMs(int style) {
+        switch (style) {
+            case AppearanceConfig.FAB_ANIM_STYLE_SMOOTH:
+                return 230L;
+            case AppearanceConfig.FAB_ANIM_STYLE_CASCADE:
+                return 290L;
+            case AppearanceConfig.FAB_ANIM_STYLE_SNAP:
+                return 125L;
+            case AppearanceConfig.FAB_ANIM_STYLE_SPRING:
+            default:
+                return 280L;
+        }
+    }
+
+    private static long baseStaggerMs(int style) {
+        switch (style) {
+            case AppearanceConfig.FAB_ANIM_STYLE_SMOOTH:
+                return 28L;
+            case AppearanceConfig.FAB_ANIM_STYLE_CASCADE:
+                return 52L;
+            case AppearanceConfig.FAB_ANIM_STYLE_SNAP:
+                return 0L;
+            case AppearanceConfig.FAB_ANIM_STYLE_SPRING:
+            default:
+                return 34L;
+        }
+    }
 
     private static boolean isRussianLocale() {
         try {
@@ -446,6 +492,10 @@ public class Md3SpeedDialView extends FrameLayout {
     public void open() {
         if (isOpen) return;
         isOpen = true;
+        if (pendingCloseRunnable != null) {
+            removeCallbacks(pendingCloseRunnable);
+            pendingCloseRunnable = null;
+        }
 
         if (mainFab != null) {
             mainFab.bringToFront();
@@ -457,6 +507,12 @@ public class Md3SpeedDialView extends FrameLayout {
         }
 
         rebuildItems();
+
+        final int animStyle = AppearanceConfig.getFabAnimStyle();
+        final float animMult = AppearanceConfig.getFabAnimDurationMultiplier();
+        final long dur = Math.max(80L, Math.round(baseDurationMs(animStyle) * animMult));
+        final long stagger = Math.round(baseStaggerMs(animStyle) * animMult);
+        final TimeInterpolator interp = buildCurveInterpolator(animStyle);
 
         final boolean isLeft = AppearanceConfig.fabAlignment() == AppearanceConfig.FAB_ALIGN_LEFT;
         int activeSize = AppearanceConfig.fabActiveSize();
@@ -485,11 +541,13 @@ public class Md3SpeedDialView extends FrameLayout {
         }
 
         setVisibility(VISIBLE);
+        scrimView.animate().cancel();
         scrimView.setAlpha(0f);
-        scrimView.animate().alpha(1f).setDuration(240).setInterpolator(CubicBezierInterpolator.EASE_OUT).start();
+        scrimView.animate().alpha(1f).setDuration(Math.min(340L, dur)).setInterpolator(CubicBezierInterpolator.EASE_OUT).start();
 
         if (mainFab != null && mainFab.imageView != null) {
-            mainFab.imageView.animate().rotation(45f).setDuration(240).setInterpolator(CubicBezierInterpolator.EASE_OUT).start();
+            mainFab.imageView.animate().cancel();
+            mainFab.imageView.animate().rotation(45f).setDuration(dur).setInterpolator(interp).start();
         }
 
         if (storiesFab != null) {
@@ -501,7 +559,7 @@ public class Md3SpeedDialView extends FrameLayout {
                     .alpha(0f)
                     .scaleX(0.4f)
                     .scaleY(0.4f)
-                    .setDuration(180)
+                    .setDuration(Math.max(100L, dur / 2))
                     .withEndAction(() -> {
                         if (isOpen && storiesFab != null) {
                             storiesFab.setVisibility(INVISIBLE);
@@ -528,9 +586,10 @@ public class Md3SpeedDialView extends FrameLayout {
             final float w = item.getWidth() > 0 ? item.getWidth() : item.getMeasuredWidth();
             final float h = item.getHeight() > 0 ? item.getHeight() : item.getMeasuredHeight();
             item.setAlpha(0f);
-            item.setScaleX(0.45f);
-            item.setScaleY(0.45f);
-            item.setTranslationY(dp(16));
+            item.setScaleX(animStyle == AppearanceConfig.FAB_ANIM_STYLE_SNAP ? 0.85f : 0.48f);
+            item.setScaleY(animStyle == AppearanceConfig.FAB_ANIM_STYLE_SNAP ? 0.85f : 0.48f);
+            item.setTranslationY(dp(animStyle == AppearanceConfig.FAB_ANIM_STYLE_CASCADE ? 22 : 14));
+            item.setTranslationX(animStyle == AppearanceConfig.FAB_ANIM_STYLE_CASCADE ? dp(isLeft ? -14 : 14) : 0f);
             item.setPivotX(isLeft ? 0f : w);
             item.setPivotY(h);
         }
@@ -544,15 +603,16 @@ public class Md3SpeedDialView extends FrameLayout {
                 final float h = item.getHeight() > 0 ? item.getHeight() : item.getMeasuredHeight();
                 item.setPivotX(isLeft ? 0f : w);
                 item.setPivotY(h);
-                long delay = (n - 1 - i) * 32L;
+                long delay = (n - 1 - i) * stagger;
                 item.animate()
                         .alpha(1f)
                         .scaleX(1f)
                         .scaleY(1f)
                         .translationY(0f)
-                        .setDuration(220)
+                        .translationX(0f)
+                        .setDuration(dur)
                         .setStartDelay(delay)
-                        .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
+                        .setInterpolator(interp)
                         .start();
             }
         };
@@ -581,6 +641,10 @@ public class Md3SpeedDialView extends FrameLayout {
     public void close(boolean animated) {
         if (!isOpen) return;
         isOpen = false;
+        if (pendingCloseRunnable != null) {
+            removeCallbacks(pendingCloseRunnable);
+            pendingCloseRunnable = null;
+        }
         if (pendingOpenPreDraw != null) {
             if (itemsContainer.getViewTreeObserver().isAlive()) {
                 itemsContainer.getViewTreeObserver().removeOnPreDrawListener(pendingOpenPreDraw);
@@ -601,9 +665,18 @@ public class Md3SpeedDialView extends FrameLayout {
                 || ((org.telegram.ui.Components.FragmentFloatingButton) storiesFab).getButtonVisible());
 
         if (animated) {
-            scrimView.animate().alpha(0f).setDuration(180).start();
+            final int animStyle = AppearanceConfig.getFabAnimStyle();
+            final float animMult = AppearanceConfig.getFabAnimDurationMultiplier();
+            final long dur = Math.max(80L, Math.round(baseDurationMs(animStyle) * animMult));
+            final long closeDur = Math.max(90L, dur / 2);
+            final long scrimCloseDur = Math.max(110L, dur * 2 / 3);
+            final TimeInterpolator interp = buildCurveInterpolator(animStyle);
+
+            scrimView.animate().cancel();
+            scrimView.animate().alpha(0f).setDuration(scrimCloseDur).start();
             if (mainFab != null && mainFab.imageView != null) {
-                mainFab.imageView.animate().rotation(0f).setDuration(200).setInterpolator(CubicBezierInterpolator.EASE_OUT).start();
+                mainFab.imageView.animate().cancel();
+                mainFab.imageView.animate().rotation(0f).setDuration(scrimCloseDur).setInterpolator(interp).start();
             }
             if (storiesFab != null) {
                 storiesFab.animate().cancel();
@@ -612,7 +685,7 @@ public class Md3SpeedDialView extends FrameLayout {
                     storiesFab.setClickable(true);
                     storiesFab.setEnabled(true);
                     storiesFab.setFocusable(true);
-                    storiesFab.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(200).start();
+                    storiesFab.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(scrimCloseDur).start();
                 } else {
                     storiesFab.setClickable(false);
                     storiesFab.setAlpha(0f);
@@ -620,23 +693,28 @@ public class Md3SpeedDialView extends FrameLayout {
             }
 
             for (CapsuleItemView item : itemViews) {
+                item.animate().cancel();
                 item.animate()
                         .alpha(0f)
-                        .scaleX(0.5f)
-                        .scaleY(0.5f)
-                        .translationY(dp(12))
-                        .setDuration(150)
+                        .scaleX(0.55f)
+                        .scaleY(0.55f)
+                        .translationY(dp(10))
+                        .setDuration(closeDur)
                         .start();
             }
 
-            postDelayed(() -> {
+            pendingCloseRunnable = () -> {
+                pendingCloseRunnable = null;
                 if (!isOpen) {
                     setVisibility(GONE);
                 }
-            }, 190);
+            };
+            postDelayed(pendingCloseRunnable, Math.max(110L, closeDur + 20));
         } else {
+            scrimView.animate().cancel();
             scrimView.setAlpha(0f);
             if (mainFab != null && mainFab.imageView != null) {
+                mainFab.imageView.animate().cancel();
                 mainFab.imageView.setRotation(0f);
             }
             if (storiesFab != null) {

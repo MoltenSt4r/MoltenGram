@@ -37,6 +37,7 @@ public final class PluginsConstants {
     public static final String KEY_PLUGIN_PERMS_PREFIX = "plugin_perms_";
     /** Уровень доступа плагина: {@code plugin_level_<id>}, значение — int. */
     public static final String KEY_PLUGIN_LEVEL_PREFIX = "plugin_level_";
+    public static final String KEY_PLUGIN_NEW_PREFIX = "plugin_new_";
 
     /** Watchdog: id плагина, которого грузили/выполняли в момент падения. */
     /** Устарел: маркер исполняемого плагина уехал в файл plugins/.watchdog. */

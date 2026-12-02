@@ -374,6 +374,8 @@ public final class TelegramAiReplacement {
                     return "as concisely as possible";
                 case "biblical":
                     return "in a solemn archaic style";
+                case "voice":
+                    return "as clean voice dictation, removing filler words and repetitions and fixing punctuation while keeping the original wording";
                 case "neutral":
                     return null;
             }
@@ -401,6 +403,8 @@ public final class TelegramAiReplacement {
                     return "as briefly as possible, keeping only the essential meaning";
                 case "biblical":
                     return "in archaic biblical language like the King James Bible, with words such as \"thee\", \"thou\" and \"verily\"";
+                case "voice":
+                    return "as clean transcribed speech: remove filler words, false starts and repetitions, and fix capitalization and punctuation while keeping the speaker's original wording and meaning";
                 case "neutral":
                     return null;
             }

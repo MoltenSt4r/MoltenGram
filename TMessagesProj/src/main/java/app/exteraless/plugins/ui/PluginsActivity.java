@@ -245,14 +245,20 @@ public class PluginsActivity extends BaseFragment {
     private void showSortDialog() {
         android.app.Activity activity = getParentActivity();
         if (activity == null) return;
+        int current = getSortMode();
         CharSequence[] options = {
                 getString(R.string.PluginsSortName),
                 getString(R.string.PluginsSortEnabled),
                 getString(R.string.PluginsSortRecent)
         };
+        int[] icons = {
+                current == SORT_BY_NAME ? R.drawable.msg_select : 0,
+                current == SORT_BY_ENABLED ? R.drawable.msg_select : 0,
+                current == SORT_BY_RECENT ? R.drawable.msg_select : 0
+        };
         new org.telegram.ui.ActionBar.AlertDialog.Builder(activity)
                 .setTitle(getString(R.string.PluginsSort))
-                .setItems(options, (d, which) -> {
+                .setItems(options, icons, (d, which) -> {
                     org.telegram.messenger.ApplicationLoader.applicationContext
                             .getSharedPreferences("exteraless_plugins_ui", Context.MODE_PRIVATE)
                             .edit().putInt("sort_mode", which).apply();
@@ -862,6 +868,20 @@ public class PluginsActivity extends BaseFragment {
             FileLog.e("PluginsActivity: cannot resolve file name", e);
         }
         return uri.getLastPathSegment();
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        clearNewBadges();
+    }
+
+    private void clearNewBadges() {
+        for (Plugin plugin : plugins) {
+            if (PluginsController.isPluginNew(plugin.id)) {
+                PluginsController.setPluginNew(plugin.id, false);
+            }
+        }
     }
 
     @Override

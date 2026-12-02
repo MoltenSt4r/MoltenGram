@@ -141,6 +141,8 @@ _MARKERS = (
     ("ctypes.CDLL", PERM_NATIVE, "ctypes"),
     ("CDLL(", PERM_NATIVE, "ctypes"),
     ("loadLibrary", PERM_NATIVE, "loadLibrary"),
+    ("ExtensionFileLoader", PERM_NATIVE, "native module"),
+    ("create_dynamic", PERM_NATIVE, "native module"),
     (".so\"", PERM_NATIVE, "native library"),
     (".so'", PERM_NATIVE, "native library"),
 )
@@ -412,11 +414,12 @@ def _scan_source(source: str) -> Dict[str, List[str]]:
             found[permission].append(evidence)
 
     _merge(found, _scan_imports(source))
-    _merge(found, _scan_embedded_dex(source))
 
     obfuscation = _detect_obfuscation(source)
     if obfuscation:
         found[KEY_OBFUSCATION] = obfuscation
+
+    _merge(found, _scan_embedded_dex(source))
 
     return {perm: names for perm, names in found.items() if names}
 

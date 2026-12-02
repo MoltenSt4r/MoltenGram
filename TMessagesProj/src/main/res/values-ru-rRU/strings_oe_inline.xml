@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="OEInlineTitle">Результаты вычислений</string>
+    <string name="OEInlineTitleInfo">Калькулятор, валюты, единицы и часовые пояса</string>
+    <string name="OEInlineShow">Показывать результат</string>
+    <string name="OEInlineFeatures">Функции</string>
+    <string name="OEInlineCalculator">Калькулятор</string>
+    <string name="OEInlineCurrencies">Валюты</string>
+    <string name="OEInlineUnits">Единицы измерения</string>
+    <string name="OEInlineTimeZones">Часовые пояса</string>
+    <string name="OEInlineGrouping">Разделять разряды</string>
+    <string name="OEInlineAngle">Углы в sin, cos, tan</string>
+    <string name="OEInlineAngleDegrees">Градусы</string>
+    <string name="OEInlineAngleRadians">Радианы</string>
+    <string name="OEInlineMeasure">Система мер</string>
+    <string name="OEInlineMeasureMetric">Метрическая</string>
+    <string name="OEInlineMeasureImperial">Имперская</string>
+    <string name="OEInlineTargetCurrency">Валюта по умолчанию</string>
+    <string name="OEInlineAuto">Авто</string>
+    <string name="OEInlineDocArithmetic">Арифметика и функции</string>
+    <string name="OEInlineDocPercent">Проценты и сокращения</string>
+    <string name="OEInlineTapToCopy">Нажмите на пример, чтобы скопировать его.</string>
+</resources>

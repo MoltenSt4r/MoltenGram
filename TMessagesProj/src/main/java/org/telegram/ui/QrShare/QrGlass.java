@@ -14,8 +14,11 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.SweepGradient;
+import android.util.LruCache;
 
-import java.util.HashMap;
+import org.telegram.ui.ActionBar.Theme;
+
+import tw.nekomimi.nekogram.helpers.MonetHelper;
 
 /**
  * The parts of the QR glass shared by every view that draws it (the QR screen, the scanner, the emoji islands): the top
@@ -34,6 +37,21 @@ public final class QrGlass {
     /** The white fill of the controls' glass on a dark scene. */
     public static int controlFill() {
         return ((int) (255 * RimTune.v[RimTune.FILL] / 100f + 0.5f) << 24) | 0xFFFFFF;
+    }
+
+    private static final String FLAT_FILL_TOKEN = "secondary_container_dark";
+
+    public static boolean isFlat() {
+        return Theme.isCurrentThemeMonet();
+    }
+
+    public static int flatFill() {
+        return MonetHelper.getColor(FLAT_FILL_TOKEN);
+    }
+
+    public static void applyFlatFill(Paint paint, float alpha) {
+        paint.setColor(flatFill());
+        paint.setAlpha(Math.round(255 * Math.max(0f, Math.min(1f, alpha))));
     }
 
     // ---- the sheen: white 25% (light scene) / 8% (dark scene, a faint top highlight) → 0 over the top 40dp, a 1 × 64
@@ -86,7 +104,12 @@ public final class QrGlass {
     // radius / size into a bitmap and drawn in 9 slices (the corners as they are, the straight parts stretched). The
     // light is from above (no tilt), the crescents plain white at their level (the Plus of a grey of it, over the glass)
 
-    private static final HashMap<Long, Bitmap> rimBakes = new HashMap<>();
+    private static final LruCache<Long, Bitmap> rimBakes = new LruCache<Long, Bitmap>(4 * 1024 * 1024) {
+        @Override
+        protected int sizeOf(Long key, Bitmap bitmap) {
+            return Math.max(1, bitmap.getByteCount());
+        }
+    };
     private static final SweepGradient[] rimSweeps = new SweepGradient[RimTune.NG];
     private static int rimVersion = -1;
     private static final Paint rimPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -155,11 +178,15 @@ public final class QrGlass {
         return true;
     }
 
+    public static void clearCache() {
+        rimBakes.evictAll();
+    }
+
     /** The dark ring's sweeps a(θ) = tb + (dA − tb)·|cos θ|^exp (73 stops, every 5°), black at that alpha; per group. */
     private static void ensureRims() {
         if (rimVersion == RimTune.version) return;
         rimVersion = RimTune.version;
-        rimBakes.clear();
+        rimBakes.evictAll();
         final int n = 73;
         for (int k = 0; k < RimTune.NG; k++) {
             final float[] gk = RimTune.g[k];

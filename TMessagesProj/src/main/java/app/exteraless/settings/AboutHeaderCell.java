@@ -15,6 +15,7 @@ import app.exteraless.icons.IconPacksConfig;
 import app.exteraless.icons.IconShapeHelper;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.BuildConfig;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
@@ -100,11 +101,16 @@ public class AboutHeaderCell extends LinearLayout {
         logo.setOnClickListener(listener);
     }
 
-    /** "Affogato · 13.2.2" — кодовое имя релиза и строка версии. */
+    /** "Affogato · 13.3.1" (или с " · Canary" для staging-сборок). */
     public static String buildVersionString() {
+        StringBuilder sb = new StringBuilder();
         if (!TextUtils.isEmpty(BuildVars.BUILD_CODENAME)) {
-            return BuildVars.BUILD_CODENAME + " · " + BuildVars.BUILD_VERSION_STRING;
+            sb.append(BuildVars.BUILD_CODENAME).append(" · ");
         }
-        return BuildVars.BUILD_VERSION_STRING;
+        sb.append(BuildVars.BUILD_VERSION_STRING);
+        if ("staging".equals(BuildConfig.BUILD_TYPE)) {
+            sb.append(" · Canary");
+        }
+        return sb.toString();
     }
 }

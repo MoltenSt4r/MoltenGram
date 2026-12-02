@@ -26,6 +26,24 @@ class DataclassPluginLoadTest(unittest.TestCase):
         self.assertEqual(mapping["ITEM"].name, "ok")
         self.assertEqual(mapping["ITEM"].count, 1)
 
+        meta_source = (
+            "from __future__ import annotations\n"
+            "from dataclasses import dataclass\n"
+            "@dataclass(frozen=True)\n"
+            "class MetaCfg:\n"
+            "    plugin_id: str\n"
+            "    version: str\n"
+            "_cfg = MetaCfg('demo_dc', '1.2.3')\n"
+            "id = _cfg.plugin_id\n"
+            "name = 'Demo Dataclass'\n"
+            "version = _cfg.version\n"
+        )
+        meta_mapping = _exec_python_mapping("metainfo.py", meta_source)
+        self.assertEqual(meta_mapping["id"], "demo_dc")
+        self.assertEqual(meta_mapping["name"], "Demo Dataclass")
+        self.assertEqual(meta_mapping["version"], "1.2.3")
+        self.assertEqual([k for k in sys.modules if k.startswith("__elyx_data_")], [])
+
     def test_plugin_loader_import_module_supports_future_annotations_dataclass(self):
         from extera_utils import plugin_loader
 

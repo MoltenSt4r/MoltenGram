@@ -199,7 +199,7 @@ public class Md3FabAppearanceActivity extends BaseNekoSettingsActivity {
 
         // 1. Sticky interactive live preview stage pinned at top
         liveStage = new LiveFabStageView(context);
-        root.addView(liveStage, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 240));
+        root.addView(liveStage, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 220));
 
         // 2. Pinned 3-tab segmented bar + scrollable tab content
         studioController = new StudioTabsController(context);
@@ -368,26 +368,21 @@ public class Md3FabAppearanceActivity extends BaseNekoSettingsActivity {
     private class LiveFabStageView extends FrameLayout {
 
         private final FrameLayout stageCard;
-        private final MockChatBackgroundView mockBackground;
         private final View scrimView;
         private final LinearLayout speedDialContainer;
         private final List<StageCapsuleView> capsuleViews = new ArrayList<>();
         private final MorphingFabView mainFabView;
         private final MorphingFabView cameraFabView;
-        private final LinearLayout controlsBar;
-        private final TextView previewToggleChip;
-        private final TextView slowMoChip;
         private final TextView statusBadge;
 
         private boolean isStageOpen = false;
-        private boolean slowMoEnabled = false;
         private boolean highlightCameraNotice = false;
         private Runnable pendingReplay;
 
         public LiveFabStageView(Context context) {
             super(context);
             setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
-            setPadding(dp(14), dp(8), dp(14), dp(8));
+            setPadding(dp(16), dp(8), dp(16), dp(10));
 
             stageCard = new FrameLayout(context);
             stageCard.setClipChildren(true);
@@ -400,11 +395,8 @@ public class Md3FabAppearanceActivity extends BaseNekoSettingsActivity {
             });
             addView(stageCard, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
-            mockBackground = new MockChatBackgroundView(context);
-            stageCard.addView(mockBackground, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-
             scrimView = new View(context);
-            scrimView.setBackgroundColor(ColorUtils.setAlphaComponent(Color.BLACK, 130));
+            scrimView.setBackgroundColor(ColorUtils.setAlphaComponent(Color.BLACK, 110));
             scrimView.setAlpha(0f);
             scrimView.setVisibility(GONE);
             scrimView.setOnClickListener(v -> setStageOpen(false, true));
@@ -431,31 +423,7 @@ public class Md3FabAppearanceActivity extends BaseNekoSettingsActivity {
             mainFabView.setOnClickListener(v -> onMainFabTapped());
             stageCard.addView(mainFabView, LayoutHelper.createFrame(76, 76));
 
-            // Top action pills (Test / Close + 0.5x Slow-Mo)
-            controlsBar = new LinearLayout(context);
-            controlsBar.setOrientation(LinearLayout.HORIZONTAL);
-            controlsBar.setGravity(Gravity.CENTER_VERTICAL);
-
-            previewToggleChip = createOverlayPill(context);
-            previewToggleChip.setOnClickListener(v -> onMainFabTapped());
-            controlsBar.addView(previewToggleChip, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 28, 0, 0, 6, 0));
-
-            slowMoChip = createOverlayPill(context);
-            slowMoChip.setText(getString(R.string.OEFabPreviewSlowMo));
-            slowMoChip.setOnClickListener(v -> {
-                v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                slowMoEnabled = !slowMoEnabled;
-                updateOverlayControls();
-                if (AppearanceConfig.md3FabSpeedDial()) {
-                    replayOpenAnimation();
-                }
-            });
-            controlsBar.addView(slowMoChip, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 28));
-
-            stageCard.addView(controlsBar, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT,
-                    Gravity.TOP | Gravity.LEFT, 10, 10, 10, 0));
-
-            // Status / warning badge at bottom opposite side of FAB
+            // Warning badge shown only when FAB or camera sub-FAB is disabled/hidden
             statusBadge = new TextView(context);
             statusBadge.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
             statusBadge.setTypeface(AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM));
@@ -464,20 +432,9 @@ public class Md3FabAppearanceActivity extends BaseNekoSettingsActivity {
             statusBadge.setEllipsize(TextUtils.TruncateAt.END);
             statusBadge.setVisibility(GONE);
             stageCard.addView(statusBadge, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT,
-                    Gravity.BOTTOM | Gravity.LEFT, 10, 0, 10, 42));
+                    Gravity.TOP | Gravity.LEFT, 12, 12, 12, 0));
 
             updateTheme();
-        }
-
-        private TextView createOverlayPill(Context context) {
-            TextView tv = new TextView(context);
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
-            tv.setTypeface(AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM));
-            tv.setGravity(Gravity.CENTER);
-            tv.setPadding(dp(10), 0, dp(10), 0);
-            tv.setClickable(true);
-            tv.setFocusable(true);
-            return tv;
         }
 
         private void onMainFabTapped() {
@@ -534,7 +491,7 @@ public class Md3FabAppearanceActivity extends BaseNekoSettingsActivity {
             applyFabVisuals(animated);
 
             final int style = getFabAnimStyle();
-            final float mult = getFabAnimDurationMultiplier() * (slowMoEnabled ? 2.0f : 1.0f);
+            final float mult = getFabAnimDurationMultiplier();
             final long dur = Math.max(80L, Math.round(baseDurationMs(style) * mult));
             final long stagger = Math.round(baseStaggerMs(style) * mult);
             final TimeInterpolator interp = buildCurveInterpolator(style);
@@ -645,7 +602,6 @@ public class Md3FabAppearanceActivity extends BaseNekoSettingsActivity {
                 scrimView.setAlpha(0f);
                 speedDialContainer.setVisibility(GONE);
             }
-            mockBackground.invalidate();
             rebuildCapsules();
             positionElements();
             applyFabVisuals(animateMorph);
@@ -674,13 +630,15 @@ public class Md3FabAppearanceActivity extends BaseNekoSettingsActivity {
         }
 
         public void updateTheme() {
-            setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
-            GradientDrawable border = new GradientDrawable();
-            border.setCornerRadius(dp(18));
-            border.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
-            border.setStroke(dp(1), Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundWhiteBlackText), 0.08f));
-            stageCard.setBackground(border);
-            mockBackground.invalidate();
+            int windowBg = getThemedColor(Theme.key_windowBackgroundWhite);
+            int primaryText = getThemedColor(Theme.key_windowBackgroundWhiteBlackText);
+            boolean dark = Theme.isCurrentThemeDark();
+            setBackgroundColor(windowBg);
+            GradientDrawable surface = new GradientDrawable();
+            surface.setCornerRadius(dp(18));
+            surface.setColor(ColorUtils.blendARGB(windowBg, dark ? Color.WHITE : Color.BLACK, dark ? 0.05f : 0.03f));
+            surface.setStroke(dp(1), Theme.multAlpha(primaryText, 0.08f));
+            stageCard.setBackground(surface);
             rebuildCapsules();
             applyFabVisuals(false);
             updateOverlayControls();
@@ -697,7 +655,7 @@ public class Md3FabAppearanceActivity extends BaseNekoSettingsActivity {
             int iconCode = isStageOpen ? AppearanceConfig.fabActiveIconColor() : AppearanceConfig.fabIconColor();
             float rot = (isStageOpen && speedDial) ? 45f : 0f;
 
-            long dur = Math.max(80L, Math.round(baseDurationMs(getFabAnimStyle()) * getFabAnimDurationMultiplier() * (slowMoEnabled ? 2.0f : 1.0f)));
+            long dur = Math.max(80L, Math.round(baseDurationMs(getFabAnimStyle()) * getFabAnimDurationMultiplier()));
             mainFabView.setAnimParams(dur, buildCurveInterpolator(getFabAnimStyle()));
             mainFabView.setGlassLook(LiquidGlassConfig.glassFab);
             mainFabView.updateAppearance(shape, size, bgCode, iconCode, rot, speedDial, animated);
@@ -736,10 +694,9 @@ public class Md3FabAppearanceActivity extends BaseNekoSettingsActivity {
         private void positionElements() {
             boolean isLeft = AppearanceConfig.fabAlignment() == AppearanceConfig.FAB_ALIGN_LEFT;
             boolean isEdge = AppearanceConfig.subFabAlignment() == AppearanceConfig.SUB_FAB_ALIGN_EDGE;
-            boolean hasNavBar = MainTabsLayout.isBottomNavigationVisible();
-            boolean isExpressive = MainTabsUiHelper.isExpressiveToolbar();
 
-            int navBottomOffsetDp = !hasNavBar ? 10 : (isExpressive ? 12 : 44);
+            int bottomMarginDp = 14;
+            int sideMarginDp = 14;
             int mainDisplayDp = scaledFabDp(Math.max(AppearanceConfig.fabSize(), AppearanceConfig.fabActiveSize()));
             int mainBoxDp = Math.max(54, mainDisplayDp + 8);
             int subDisplayDp = scaledSubFabDp(AppearanceConfig.subFabSize());
@@ -750,39 +707,34 @@ public class Md3FabAppearanceActivity extends BaseNekoSettingsActivity {
             mainLp.width = dp(mainBoxDp);
             mainLp.height = dp(mainBoxDp);
             mainLp.gravity = Gravity.BOTTOM | (isLeft ? Gravity.LEFT : Gravity.RIGHT);
-            mainLp.leftMargin = isLeft ? dp(12) : 0;
-            mainLp.rightMargin = isLeft ? 0 : dp(12);
-            mainLp.bottomMargin = dp(navBottomOffsetDp);
+            mainLp.leftMargin = isLeft ? dp(sideMarginDp) : 0;
+            mainLp.rightMargin = isLeft ? 0 : dp(sideMarginDp);
+            mainLp.bottomMargin = dp(bottomMarginDp);
             mainFabView.setLayoutParams(mainLp);
 
             // Camera sub-FAB positioned above Main FAB (centered vs aligned to outer edge)
-            int subHorizMarginDp = isEdge ? 10 : (12 + (mainBoxDp - subBoxDp) / 2);
+            int subHorizMarginDp = isEdge ? sideMarginDp : (sideMarginDp + (mainBoxDp - subBoxDp) / 2);
             FrameLayout.LayoutParams camLp = (FrameLayout.LayoutParams) cameraFabView.getLayoutParams();
             camLp.width = dp(subBoxDp);
             camLp.height = dp(subBoxDp);
             camLp.gravity = Gravity.BOTTOM | (isLeft ? Gravity.LEFT : Gravity.RIGHT);
-            camLp.leftMargin = isLeft ? dp(Math.max(6, subHorizMarginDp)) : 0;
-            camLp.rightMargin = isLeft ? 0 : dp(Math.max(6, subHorizMarginDp));
-            camLp.bottomMargin = dp(navBottomOffsetDp + mainBoxDp + 4);
+            camLp.leftMargin = isLeft ? dp(Math.max(8, subHorizMarginDp)) : 0;
+            camLp.rightMargin = isLeft ? 0 : dp(Math.max(8, subHorizMarginDp));
+            camLp.bottomMargin = dp(bottomMarginDp + mainBoxDp + 6);
             cameraFabView.setLayoutParams(camLp);
 
             // Speed-Dial stack right above Main FAB
             speedDialContainer.setGravity(isLeft ? Gravity.LEFT : Gravity.RIGHT);
             FrameLayout.LayoutParams sdLp = (FrameLayout.LayoutParams) speedDialContainer.getLayoutParams();
             sdLp.gravity = Gravity.BOTTOM | (isLeft ? Gravity.LEFT : Gravity.RIGHT);
-            sdLp.leftMargin = isLeft ? dp(14) : 0;
-            sdLp.rightMargin = isLeft ? 0 : dp(14);
-            sdLp.bottomMargin = dp(navBottomOffsetDp + mainBoxDp + 6);
+            sdLp.leftMargin = isLeft ? dp(sideMarginDp) : 0;
+            sdLp.rightMargin = isLeft ? 0 : dp(sideMarginDp);
+            sdLp.bottomMargin = dp(bottomMarginDp + mainBoxDp + 8);
             speedDialContainer.setLayoutParams(sdLp);
 
-            // Keep top preview controls on opposite side of the FAB so they never overlap capsules
-            FrameLayout.LayoutParams ctrlLp = (FrameLayout.LayoutParams) controlsBar.getLayoutParams();
-            ctrlLp.gravity = Gravity.TOP | (isLeft ? Gravity.RIGHT : Gravity.LEFT);
-            controlsBar.setLayoutParams(ctrlLp);
-
+            // Place warning badge in top opposite corner so it never collides with FAB or capsules
             FrameLayout.LayoutParams badgeLp = (FrameLayout.LayoutParams) statusBadge.getLayoutParams();
-            badgeLp.gravity = Gravity.BOTTOM | (isLeft ? Gravity.RIGHT : Gravity.LEFT);
-            badgeLp.bottomMargin = dp(hasNavBar && !isExpressive ? 46 : 16);
+            badgeLp.gravity = Gravity.TOP | (isLeft ? Gravity.RIGHT : Gravity.LEFT);
             statusBadge.setLayoutParams(badgeLp);
         }
 
@@ -820,31 +772,9 @@ public class Md3FabAppearanceActivity extends BaseNekoSettingsActivity {
         }
 
         private void updateOverlayControls() {
-            int accent = accentColor();
-            int onAccent = UIUtil.getOnAccentColor(accent);
             int textColor = getThemedColor(Theme.key_windowBackgroundWhiteBlackText);
             boolean dark = Theme.isCurrentThemeDark();
             int surfacePill = ColorUtils.setAlphaComponent(dark ? 0xFF1F2229 : 0xFFFFFFFF, 224);
-
-            boolean speedDialOn = AppearanceConfig.md3FabSpeedDial();
-            previewToggleChip.setVisibility(speedDialOn ? VISIBLE : GONE);
-            previewToggleChip.setText(isStageOpen
-                    ? ("✕ " + getString(R.string.OEFabPreviewClose))
-                    : ("▶ " + getString(R.string.OEFabPreviewOpen)));
-            GradientDrawable toggleBg = new GradientDrawable();
-            toggleBg.setCornerRadius(dp(14));
-            toggleBg.setColor(isStageOpen ? accent : surfacePill);
-            toggleBg.setStroke(dp(1), Theme.multAlpha(isStageOpen ? accent : textColor, isStageOpen ? 0f : 0.12f));
-            previewToggleChip.setBackground(toggleBg);
-            previewToggleChip.setTextColor(isStageOpen ? onAccent : textColor);
-
-            slowMoChip.setVisibility(speedDialOn ? VISIBLE : GONE);
-            GradientDrawable slowBg = new GradientDrawable();
-            slowBg.setCornerRadius(dp(14));
-            slowBg.setColor(slowMoEnabled ? accent : surfacePill);
-            slowBg.setStroke(dp(1), Theme.multAlpha(slowMoEnabled ? accent : textColor, slowMoEnabled ? 0f : 0.12f));
-            slowMoChip.setBackground(slowBg);
-            slowMoChip.setTextColor(slowMoEnabled ? onAccent : textColor);
 
             boolean fabHidden = NaConfig.INSTANCE.getDisableDialogsFloatingButton().Bool();
             boolean expressiveCameraHidden = highlightCameraNotice && MainTabsUiHelper.isExpressiveToolbar();
@@ -865,15 +795,6 @@ public class Md3FabAppearanceActivity extends BaseNekoSettingsActivity {
                 statusBadge.setBackground(bg);
                 statusBadge.setTextColor(textColor);
                 statusBadge.setVisibility(VISIBLE);
-            } else if (!isStageOpen && speedDialOn) {
-                statusBadge.setText(getString(R.string.OEFabPreviewTapHint));
-                GradientDrawable bg = new GradientDrawable();
-                bg.setCornerRadius(dp(12));
-                bg.setColor(surfacePill);
-                bg.setStroke(dp(1), Theme.multAlpha(textColor, 0.10f));
-                statusBadge.setBackground(bg);
-                statusBadge.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
-                statusBadge.setVisibility(VISIBLE);
             } else {
                 statusBadge.setVisibility(GONE);
             }
@@ -886,124 +807,6 @@ public class Md3FabAppearanceActivity extends BaseNekoSettingsActivity {
 
     private static int scaledSubFabDp(int rawDp) {
         return Math.round(Math.max(26f, Math.min(54f, rawDp * 0.76f)));
-    }
-
-    private class MockChatBackgroundView extends View {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint subPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF rect = new RectF();
-
-        public MockChatBackgroundView(Context context) {
-            super(context);
-            textPaint.setTextSize(dp(12.5f));
-            textPaint.setTypeface(AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM));
-            subPaint.setTextSize(dp(11f));
-        }
-
-        @Override
-        protected void onDraw(Canvas canvas) {
-            int w = getWidth();
-            int h = getHeight();
-            if (w <= 0 || h <= 0) return;
-
-            int bg = getThemedColor(Theme.key_windowBackgroundWhite);
-            int primaryText = getThemedColor(Theme.key_windowBackgroundWhiteBlackText);
-            int grayText = getThemedColor(Theme.key_windowBackgroundWhiteGrayText2);
-            int accent = accentColor();
-            boolean dark = Theme.isCurrentThemeDark();
-
-            // Chat list canvas background
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(ColorUtils.blendARGB(bg, dark ? Color.BLACK : accent, dark ? 0.18f : 0.03f));
-            canvas.drawRect(0, 0, w, h, paint);
-
-            // 3 compact mock chat rows
-            String[] names = {
-                    getString(R.string.OEFabPreviewChat1),
-                    getString(R.string.OEFabPreviewChat2),
-                    getString(R.string.OEFabPreviewChat3)
-            };
-            String[] msgs = {
-                    getString(R.string.OEFabPreviewMsg1),
-                    getString(R.string.OEFabPreviewMsg2),
-                    getString(R.string.OEFabPreviewMsg3)
-            };
-            int[] avatarColors = {
-                    ColorUtils.blendARGB(accent, 0xFF42A5F5, 0.35f),
-                    ColorUtils.blendARGB(accent, 0xFFAB47BC, 0.45f),
-                    ColorUtils.blendARGB(accent, 0xFF26A69A, 0.45f)
-            };
-
-            textPaint.setColor(Theme.multAlpha(primaryText, 0.82f));
-            subPaint.setColor(Theme.multAlpha(grayText, 0.85f));
-            float rowStartY = dp(44);
-            float rowStep = dp(46);
-            for (int i = 0; i < 3; i++) {
-                float cy = rowStartY + i * rowStep + dp(16);
-                paint.setColor(avatarColors[i]);
-                canvas.drawCircle(dp(28), cy, dp(16), paint);
-                canvas.drawText(names[i], dp(54), cy - dp(2), textPaint);
-                canvas.drawText(msgs[i], dp(54), cy + dp(13), subPaint);
-                if (i < 2) {
-                    paint.setColor(Theme.multAlpha(primaryText, 0.06f));
-                    canvas.drawRect(dp(54), cy + dp(23), w - dp(14), cy + dp(23.7f), paint);
-                }
-            }
-
-            // Bottom NavBar silhouette reflecting real MainTabsLayout mode
-            if (MainTabsLayout.isBottomNavigationVisible()) {
-                boolean expressive = MainTabsUiHelper.isExpressiveToolbar();
-                boolean floating = MainTabsLayout.isBottomNavigationFloating() || AppearanceConfig.iosNavigationBarStyle.Bool();
-                boolean m3 = AppearanceConfig.newNavigationBarStyle.Bool() && !floating && !expressive;
-                boolean fabLeft = AppearanceConfig.fabAlignment() == AppearanceConfig.FAB_ALIGN_LEFT;
-
-                int barBg = ColorUtils.blendARGB(bg, primaryText, dark ? 0.08f : 0.04f);
-                int activePill = Theme.multAlpha(accent, dark ? 0.28f : 0.16f);
-
-                if (expressive) {
-                    float fabReserve = dp(76);
-                    float left = fabLeft ? fabReserve : dp(12);
-                    float right = fabLeft ? (w - dp(12)) : (w - fabReserve);
-                    float bottom = h - dp(10);
-                    float top = bottom - dp(38);
-                    rect.set(left, top, right, bottom);
-                    paint.setColor(barBg);
-                    canvas.drawRoundRect(rect, dp(19), dp(19), paint);
-                    drawNavDots(canvas, left, right, (top + bottom) / 2f, activePill, accent, grayText, 3);
-                } else if (floating) {
-                    float left = dp(24);
-                    float right = w - dp(24);
-                    float bottom = h - dp(8);
-                    float top = bottom - dp(32);
-                    rect.set(left, top, right, bottom);
-                    paint.setColor(barBg);
-                    canvas.drawRoundRect(rect, dp(16), dp(16), paint);
-                    drawNavDots(canvas, left, right, (top + bottom) / 2f, activePill, accent, grayText, 4);
-                } else {
-                    float top = h - dp(36);
-                    paint.setColor(barBg);
-                    canvas.drawRect(0, top, w, h, paint);
-                    paint.setColor(Theme.multAlpha(primaryText, 0.07f));
-                    canvas.drawRect(0, top, w, top + dp(0.7f), paint);
-                    drawNavDots(canvas, dp(16), w - dp(16), top + dp(18), m3 ? activePill : 0, accent, grayText, 4);
-                }
-            }
-        }
-
-        private void drawNavDots(Canvas canvas, float left, float right, float cy, int pillColor, int accent, int inactive, int count) {
-            float span = (right - left) / count;
-            for (int i = 0; i < count; i++) {
-                float cx = left + span * (i + 0.5f);
-                if (i == 0 && pillColor != 0) {
-                    paint.setColor(pillColor);
-                    rect.set(cx - dp(16), cy - dp(9), cx + dp(16), cy + dp(9));
-                    canvas.drawRoundRect(rect, dp(9), dp(9), paint);
-                }
-                paint.setColor(i == 0 ? accent : Theme.multAlpha(inactive, 0.65f));
-                canvas.drawCircle(cx, cy, dp(4), paint);
-            }
-        }
     }
 
     private class StageCapsuleView extends LinearLayout {

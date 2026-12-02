@@ -124,17 +124,18 @@ jobs:
           prerelease: true
           make_latest: false
           body: |
-            ### 🔥 MoltenGram Canary Build (Unstable / Test)
+            ## 🔥 MoltenGram 13.3.1 Affogato · Canary
+            - **База и AI / Core & AI:** Telegram **13.3.1** (layer 234), MoltenGram Phases 0–4, Gemini Nano & Dictation AI, Android System STT, исправления для Android 17, устранение утечек памяти/OOM и настройка размера окна на десктопе — [Основные](tg://moltengram/general) и [Инструменты](tg://moltengram/tools)
 
-            **Полный ребрендинг проекта в MoltenGram!**
+            ## 🎨 Интерфейс и оформление / UI & Appearance
+            - **Material 3 & Monet:** настройка уровня контрастности Monet, доработанный UI/FAB/M3, контурный шрифт для мемов, боковая панель для каждого форума, широкие посты в каналах, кастомные пиллы (PillStack) и стеклянные меню — [Оформление](tg://moltengram/appearance) и [Пиллы](tg://moltengram/appearance?r=pillStack)
 
-            **Новый функционал и изменения:**
-            - Полный ребрендинг: **MoltenGram** (`com.moltengram.app`)
-            - 9 кураторских стилей иконки (MaterialYou, Monochrome, EndeavourOS, Sunrise, Frutiger Aero, Star, Coffee, Glacier, Google style)
-            - Новый полноэкранный выбор иконки с живой анимацией сжатия, акцентным свечением и чекбоксами (PR #98)
-            - Исправлен вылет приложения с Resource ID #0x0 в IconsResources
-            - Полноценная поддержка монохромных иконок Android 13+ для Nothing OS и Google Pixel
-            - Новый логотип MoltenGram на экране входа (Intro) и при запуске (Splash Screen)
+            ## 💬 Чаты, Лента и Медиа / Beta 16 Parity
+            - **Лента и навигация:** категории в Ленте каналов с сохранением позиции прокрутки, быстрые вычисления `=`, пересылка между аккаунтами, локальные кастомные эмодзи для иконок папок и стартовая папка
+            - **Чаты и медиа:** отключение Markdown, улучшения Ghost Mode, полоса перемотки GIF, автовыбор качества видео и очистка незавершённых загрузок — [Чаты](tg://moltengram/chats)
+
+            ## 🧩 Плагины и приватность / Plugins & Privacy
+            - **SDK 1.4.6.5:** полная совместимость с SDK 1.4.6.5, усиление песочницы плагинов, а также исправления приватности ботов и карт Geo/OSM — [Плагины](tg://moltengram/plugins)
           files: |
             TMessagesProj/build/outputs/apk/staging/*.apk
 

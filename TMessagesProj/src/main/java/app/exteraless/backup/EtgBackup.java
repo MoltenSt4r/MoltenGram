@@ -537,7 +537,12 @@ public final class EtgBackup {
         bool(list, Category.CHATS, "disableGreetingSticker", NekoConfig.dontSendGreetingSticker);
         bool(list, Category.CHATS, "hideKeyboardOnScroll", NekoConfig.hideKeyboardOnChatScroll);
         bool(list, Category.CHATS, "addCommaAfterMention", OpenExteraConfig.addCommaAfterMention);
-        bool(list, Category.CHATS, "inlineMathResult", ChatsConfig.inlineMathResult);
+        bool(list, Category.CHATS, "inlineResults", ChatsConfig.inlineMathResult);
+        bool(list, Category.CHATS, "inlineMathResult", ChatsConfig.inlineMathCalculator);
+        bool(list, Category.CHATS, "inlineCurrencyRates", ChatsConfig.inlineMathCurrency);
+        bool(list, Category.CHATS, "inlineUnitConversion", ChatsConfig.inlineMathUnits);
+        bool(list, Category.CHATS, "inlineTimeZones", ChatsConfig.inlineMathTimeZones);
+        bool(list, Category.CHATS, "inlineDigitGrouping", ChatsConfig.inlineMathGrouping);
         bool(list, Category.CHATS, "hideSendAsPeer", NekoConfig.hideSendAsChannel);
         bool(list, Category.CHATS, "removeMessageTail", ChatsConfig.removeMessageTail);
         bool(list, Category.CHATS, "replaceEditedWithIcon", NaConfig.INSTANCE.getUseEditedIcon());

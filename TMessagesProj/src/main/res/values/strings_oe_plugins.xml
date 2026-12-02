@@ -356,4 +356,15 @@ Source:
     <string name="PluginsSortName">By name (A–Z)</string>
     <string name="PluginsSortEnabled">Enabled first</string>
     <string name="PluginsSortRecent">Recently updated</string>
+    <string name="PluginsInstalledOpenSettings">Settings</string>
+    <string name="PluginsNewBadge">New</string>
+    <string name="PluginVersionValue">Version %1$s</string>
+    <string name="PluginRequired">Required Plugins</string>
+    <string name="PluginRequiredMissing">Not installed</string>
+    <string name="PluginRequiredVersion">Requires version %1$s</string>
+    <string name="PluginRequiredDisabled">Installed, but disabled</string>
+    <string name="PluginRequiredOutdated">Version %1$s, requires %2$s</string>
+    <string name="PluginRequiredDownload">Download</string>
+    <string name="PluginRequiredUpdate">Update</string>
+    <string name="PluginRequiredInstalled">Installed</string>
 </resources>

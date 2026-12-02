@@ -439,6 +439,27 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         return customResources;
     }
 
+    private static String getUnknownSettingsOptionText() {
+        String raw = LocaleController.getString(R.string.UnknownNekoSettingsOption);
+        String appName = LocaleController.getString(R.string.OpenExtera);
+        if (TextUtils.isEmpty(appName)) {
+            appName = "MoltenGram";
+        }
+        return raw
+                .replace("N-Settings", appName + " settings")
+                .replace("«Настройках N»", "настройках " + appName)
+                .replace("Настройках N", "настройках " + appName)
+                .replace("«N-налаштуваннях»", "налаштуваннях " + appName)
+                .replace("N-налаштуваннях", "налаштуваннях " + appName)
+                .replace("N-设置", appName)
+                .replace("N-設定", appName)
+                .replace("N-Impostazioni", appName)
+                .replace("N-Ayarları", appName)
+                .replace("N-Configurações", appName)
+                .replace("Pengaturan-N", appName)
+                .replace("установках N", "установках " + appName);
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         isActive = true;
@@ -2360,7 +2381,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                                             actionBarLayout.showLastFragment();
                                                             rightActionBarLayout.showLastFragment();
                                                         }
-                                                    }, () -> showBulletin(factory -> factory.createErrorBulletin(LocaleController.getString("UnknownNekoSettingsOption", R.string.UnknownNekoSettingsOption))));
+                                                    }, () -> showBulletin(factory -> factory.createErrorBulletin(getUnknownSettingsOptionText())));
                                                 }
                                                 intent.setAction(null);
                                                 intent.setData(null);
@@ -2903,7 +2924,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                                         actionBarLayout.showLastFragment();
                                                         rightActionBarLayout.showLastFragment();
                                                     }
-                                                }, () -> showBulletin(factory -> factory.createErrorBulletin(LocaleController.getString("UnknownNekoSettingsOption", R.string.UnknownNekoSettingsOption))));
+                                                }, () -> showBulletin(factory -> factory.createErrorBulletin(getUnknownSettingsOptionText())));
                                             }
                                             intent.setAction(null);
                                             intent.setData(null);
@@ -3003,7 +3024,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                                     actionBarLayout.showLastFragment();
                                                     rightActionBarLayout.showLastFragment();
                                                 }
-                                            }, () -> showBulletin(factory -> factory.createErrorBulletin(LocaleController.getString("UnknownNekoSettingsOption", R.string.UnknownNekoSettingsOption))));
+                                            }, () -> showBulletin(factory -> factory.createErrorBulletin(getUnknownSettingsOptionText())));
                                         }
                                         intent.setAction(null);
                                         intent.setData(null);

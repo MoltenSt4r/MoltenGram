@@ -67,6 +67,8 @@ public final class PluginSinkGate {
     private static final String[] DENIED_CLASSES = {
             "java.lang.ProcessBuilder",
             "java.lang.Process",
+            "java.lang.ProcessImpl",
+            "java.lang.UNIXProcess",
             "app.exteraless.plugins.PluginPermissions",
             "app.exteraless.plugins.PluginTrustLevel",
             "app.exteraless.plugins.PluginGrantStore",
@@ -109,12 +111,14 @@ public final class PluginSinkGate {
             "java.net.HttpURLConnection",
             "java.net.URLConnection",
             "java.net.DatagramSocket",
+            "java.net.MulticastSocket",
             "java.net.ServerSocket",
             "javax.net.ssl.",
             "okhttp3.",
             "org.apache.http.",
             "java.nio.channels.SocketChannel",
             "java.nio.channels.DatagramChannel",
+            "java.nio.channels.ServerSocketChannel",
     };
 
     private PluginSinkGate() {
@@ -180,6 +184,10 @@ public final class PluginSinkGate {
         ok += hookNativeLoad();
         ok += hookNetwork(URL.class, "openConnection", "open a network connection");
         ok += hookNetwork(Socket.class, "connect", "connect to the network");
+        ok += hookNetwork(java.net.DatagramSocket.class, "send", "send network data");
+        ok += hookNetworkByName("sun.nio.ch.SocketChannelImpl", "connect", "connect to the network");
+        ok += hookNetworkByName("sun.nio.ch.DatagramChannelImpl", "connect", "connect to the network");
+        ok += hookNetworkByName("sun.nio.ch.DatagramChannelImpl", "send", "send network data");
         ok += hookOverlayWindows();
         ok += hookMessengerSinks();
         ok += hookGrantStore();
@@ -236,6 +244,11 @@ public final class PluginSinkGate {
                 }
             }
         });
+    }
+
+    private static int hookNetworkByName(String className, String methodName, String what) {
+        final Class<?> owner = classForName(className);
+        return owner == null ? 0 : hookNetwork(owner, methodName, what);
     }
 
     /**
@@ -1031,6 +1044,8 @@ public final class PluginSinkGate {
             count += hookPathSink(os, "open", "open a file", p -> arg(p, 0));
             count += hookPathSink(os, "remove", "delete a file", p -> arg(p, 0));
             count += hookPathSink(os, "rename", "rename a file", p -> arg(p, 0));
+            count += hookDeny(os, "execv", "replace the process image", "process");
+            count += hookDeny(os, "execve", "replace the process image", "process");
         }
         Class<?> pfd = classForName("android.os.ParcelFileDescriptor");
         if (pfd != null) {
@@ -1251,7 +1266,7 @@ public final class PluginSinkGate {
     }
 
     public static boolean allowDatabaseAccess() {
-        if (!PluginRuntime.isInPlugin()) {
+        if (!sandboxInstalled || (!PluginRuntime.isInPlugin() && !calledFromNative())) {
             return true;
         }
         String pluginId = enterCheck();
@@ -1277,7 +1292,7 @@ public final class PluginSinkGate {
     }
 
     public static String callingPlugin() {
-        if (!PluginRuntime.isInPlugin()) {
+        if (!PluginRuntime.isInPlugin() && !calledFromNative()) {
             return null;
         }
         String pluginId = enterCheck();
@@ -1315,7 +1330,11 @@ public final class PluginSinkGate {
 
     /** id плагина, если проверять надо; null — приложение или мы уже внутри проверки. */
     private static String enterCheck() {
-        if (!PluginRuntime.isInPlugin()) {
+        return enterCheck(true);
+    }
+
+    private static String enterCheck(boolean probeNative) {
+        if (!PluginRuntime.isInPlugin() && !(probeNative && calledFromNative())) {
             return null;
         }
         if (Boolean.TRUE.equals(INSIDE.get())) {
@@ -1341,6 +1360,24 @@ public final class PluginSinkGate {
 
     private static void leaveCheck() {
         INSIDE.remove();
+    }
+
+    private static boolean calledFromNative() {
+        Thread thread = Thread.currentThread();
+        if (thread.getClass() != Thread.class) {
+            return false;
+        }
+        android.os.Looper main = android.os.Looper.getMainLooper();
+        if (main != null && main.getThread() == thread) {
+            return false;
+        }
+        StackTraceElement[] stack = thread.getStackTrace();
+        for (StackTraceElement element : stack) {
+            if (!isInfrastructureFrame(element)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static boolean isInfrastructureFrame(StackTraceElement element) {

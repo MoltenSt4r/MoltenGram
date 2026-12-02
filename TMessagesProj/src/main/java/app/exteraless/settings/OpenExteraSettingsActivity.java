@@ -264,8 +264,10 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
                     } else if (position == otherRow) {
                         cell.setTextAndIcon(getString(R.string.OpenExteraOther), R.drawable.msg_fave, false);
                     } else if (position == whatsNewRow) {
+                        String versionValue = org.telegram.messenger.BuildVars.BUILD_VERSION_STRING
+                                + ("staging".equals(org.telegram.messenger.BuildConfig.BUILD_TYPE) ? " · Canary" : "");
                         cell.setTextAndValueAndIcon(getString(R.string.OpenExteraWhatsNew),
-                                org.telegram.messenger.BuildVars.BUILD_VERSION_STRING, R.drawable.msg_info, true);
+                                versionValue, R.drawable.msg_info, true);
                     } else if (position == channelRow) {
                         cell.setTextAndValueAndIcon(getString(R.string.ProfileChannel),
                                 "@MoltenGram", R.drawable.msg_channel, true);

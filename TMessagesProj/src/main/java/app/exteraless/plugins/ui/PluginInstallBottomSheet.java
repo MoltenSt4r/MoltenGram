@@ -21,6 +21,7 @@ import androidx.core.graphics.ColorUtils;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.browser.Browser;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.BulletinFactory;
@@ -40,8 +41,11 @@ import app.exteraless.ai.ui.AiSettingsActivity;
 import app.exteraless.plugins.Plugin;
 import app.exteraless.plugins.PluginCapabilityScan;
 import app.exteraless.plugins.PluginPermissions;
+import app.exteraless.plugins.PluginsController;
 import app.exteraless.plugins.ui.components.PluginAiReview;
 import app.exteraless.plugins.ui.components.PluginFileViewer;
+import app.exteraless.plugins.ui.components.RequiredPluginCell;
+import app.exteraless.plugins.ui.components.RequiredPluginInfo;
 
 /**
  * Лист установки плагина.
@@ -184,6 +188,36 @@ public class PluginInstallBottomSheet extends com.exteragram.messenger.plugins.u
                     LayoutHelper.WRAP_CONTENT, 21, 18, 21, 0));
         }
 
+        if (plugin != null && plugin.requires != null && !plugin.requires.isEmpty()) {
+            TextView requiredSection = new TextView(context);
+            requiredSection.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+            requiredSection.setTypeface(AndroidUtilities.bold());
+            requiredSection.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader));
+            requiredSection.setText(getString(R.string.PluginRequired));
+            content.addView(requiredSection, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT,
+                    LayoutHelper.WRAP_CONTENT, 21, 18, 21, 6));
+
+            LinearLayout requiredGroup = new LinearLayout(context);
+            requiredGroup.setOrientation(LinearLayout.VERTICAL);
+            requiredGroup.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(16),
+                    Theme.getColor(Theme.key_windowBackgroundGray)));
+            requiredGroup.setClipToOutline(true);
+            int index = 0;
+            final int count = plugin.requires.size();
+            for (Map.Entry<String, String[]> entry : plugin.requires.entrySet()) {
+                final String[] meta = entry.getValue();
+                final RequiredPluginInfo info = new RequiredPluginInfo(entry.getKey());
+                info.requiredVersion = meta != null && meta.length > 0 ? meta[0] : null;
+                info.downloadUrl = meta != null && meta.length > 1 ? meta[1] : null;
+                final RequiredPluginCell cell = new RequiredPluginCell(context, resourcesProvider);
+                cell.setNeedDivider(++index < count);
+                refreshInfo(info, cell);
+                requiredGroup.addView(cell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            }
+            content.addView(requiredGroup, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT,
+                    LayoutHelper.WRAP_CONTENT, 16, 0, 16, 0));
+        }
+
         TextView note = new TextView(context);
         note.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         note.setTextColor(Theme.getColor(Theme.key_dialogTextGray2));
@@ -254,6 +288,40 @@ public class PluginInstallBottomSheet extends com.exteragram.messenger.plugins.u
         }
         setCustomView(root);
         applyButtonState();
+    }
+
+    private void refreshInfo(RequiredPluginInfo info, RequiredPluginCell cell) {
+        final Plugin dep = PluginsController.getInstance().getPlugin(info.id);
+        if (dep == null) {
+            info.state = RequiredPluginInfo.STATE_MISSING;
+            info.name = null;
+            info.currentVersion = null;
+        } else {
+            info.name = dep.getDisplayName();
+            info.currentVersion = dep.version;
+            if (!dep.enabled) {
+                info.state = RequiredPluginInfo.STATE_DISABLED;
+            } else if (info.requiredVersion != null
+                    && !PluginsController.checkVersionConstraint(">=" + info.requiredVersion, dep.version)) {
+                info.state = RequiredPluginInfo.STATE_OUTDATED;
+            } else {
+                info.state = RequiredPluginInfo.STATE_SATISFIED;
+            }
+        }
+        cell.set(info, i -> onRequiredAction(i, cell));
+    }
+
+    private void onRequiredAction(RequiredPluginInfo info, RequiredPluginCell cell) {
+        if (info.state == RequiredPluginInfo.STATE_DISABLED) {
+            cell.setLoading(true);
+            PluginsController.getInstance().setPluginEnabled(info.id, true, err -> {
+                cell.setLoading(false);
+                refreshInfo(info, cell);
+            });
+        } else if ((info.state == RequiredPluginInfo.STATE_MISSING || info.state == RequiredPluginInfo.STATE_OUTDATED)
+                && !TextUtils.isEmpty(info.downloadUrl)) {
+            Browser.openUrl(getContext(), info.downloadUrl);
+        }
     }
 
     private android.view.View createAiReview(Context context, File file, Plugin plugin,

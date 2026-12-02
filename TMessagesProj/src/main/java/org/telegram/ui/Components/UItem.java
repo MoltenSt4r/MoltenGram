@@ -37,6 +37,9 @@ public class UItem extends AdapterWithDiffUtils.Item implements Cloneable {
     public boolean reordering;
     public int pad;
     public boolean hideDivider;
+    public int checkBoxIconResId;
+    public Integer iconColor;
+    public boolean prioritizeTitleOverValue;
     public int iconResId;
     public Drawable drawable;
     public CharSequence text, subtext, textValue;
@@ -794,6 +797,37 @@ public class UItem extends AdapterWithDiffUtils.Item implements Cloneable {
         return this;
     }
 
+    public UItem setCheckBoxIcon(int resId) {
+        this.checkBoxIconResId = resId;
+        return this;
+    }
+
+    public UItem showDivider(boolean show) {
+        this.hideDivider = !show;
+        return this;
+    }
+
+    public UItem setColorfulIcon(int iconResId, int color) {
+        setIcon(iconResId);
+        this.iconColor = color;
+        return this;
+    }
+
+    public UItem prioritizeTitleOverValue(boolean value) {
+        this.prioritizeTitleOverValue = value;
+        return this;
+    }
+
+    public UItem setSearchable(com.exteragram.messenger.preferences.BasePreferencesActivity fragment) {
+        app.exteraless.settings.utils.SettingsRegistry.getInstance().addSearchEntry(fragment, this);
+        return this;
+    }
+
+    public UItem setLinkAlias(String alias, com.exteragram.messenger.preferences.BasePreferencesActivity fragment) {
+        app.exteraless.settings.utils.SettingsRegistry.getInstance().addLinkAliasForOption(alias, fragment, this);
+        return this;
+    }
+
     public UItem setSpanCount(int spanCount) {
         this.spanCount = spanCount;
         return this;
@@ -934,6 +968,40 @@ public class UItem extends AdapterWithDiffUtils.Item implements Cloneable {
                 factories.put(factory.viewType, factory);
             }
         };
+
+        public static void refresh(UItemFactory factory) {
+            if (factoryInstances == null) factoryInstances = new HashMap<>();
+            if (factories == null) factories = new LongSparseArray<>();
+            final Class factoryClass = factory.getClass();
+            if (factoryInstances.get(factoryClass) == factory) {
+                return;
+            }
+            factoryInstances.put(factoryClass, factory);
+            for (int i = 0; i < factories.size(); i++) {
+                UItemFactory<?> registered = factories.valueAt(i);
+                if (registered != null && registered.getClass() == factoryClass) {
+                    factories.setValueAt(i, factory);
+                }
+            }
+            factories.put(factory.viewType, factory);
+        }
+
+        public static void unregister(Class<?> factoryClass) {
+            if (factoryClass == null) {
+                return;
+            }
+            if (factoryInstances != null) {
+                factoryInstances.remove(factoryClass);
+            }
+            if (factories != null) {
+                for (int i = factories.size() - 1; i >= 0; i--) {
+                    UItemFactory<?> registered = factories.valueAt(i);
+                    if (registered == null || registered.getClass() == factoryClass) {
+                        factories.removeAt(i);
+                    }
+                }
+            }
+        }
 
         public final int viewType;
 

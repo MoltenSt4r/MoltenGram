@@ -221,6 +221,7 @@ public class NotificationCenter {
     public static final int themeUploadedToServer = totalEvents++;
     public static final int themeUploadError = totalEvents++;
     public static final int dialogFiltersUpdated = totalEvents++;
+    public static final int localFolderIconsChanged = totalEvents++;
     public static final int dialogFiltersUnreadOnlyChanged = totalEvents++;
     public static final int dialogsReadKeptReleased = totalEvents++;
     public static final int filterSettingsUpdated = totalEvents++;

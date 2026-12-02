@@ -728,6 +728,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private CharSequence sharedTextSeed;
     private ShareTopView shareTopView;
     private Runnable shareLinkSearchRunnable;
+    private NotificationCenter.NotificationCenterDelegate selectAllObserver;
+
+    private void removeSelectAllObserver() {
+        if (selectAllObserver != null) {
+            NotificationCenter.getInstance(currentAccount).removeObserver(selectAllObserver, NotificationCenter.dialogsNeedReload);
+            selectAllObserver = null;
+        }
+    }
 
     private ArrayList<Long> selectedDialogs = new ArrayList<>();
     public boolean notify = true;
@@ -2921,6 +2929,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             selectAlertStringGroup = arguments.getString("selectAlertStringGroup");
             addToGroupAlertString = arguments.getString("addToGroupAlertString");
             allowSwitchAccount = arguments.getBoolean("allowSwitchAccount");
+            if (arguments.containsKey("forwardSourceAccount")) {
+                allowSwitchAccount = true;
+                currentAccount = arguments.getInt("forwardTargetAccount", currentAccount);
+                if (currentAccount != arguments.getInt("forwardSourceAccount")) {
+                    forwardOriginalChannel = 0;
+                }
+            }
             checkCanWrite = arguments.getBoolean("checkCanWrite", true);
             afterSignup = arguments.getBoolean("afterSignup", false);
             folderId = arguments.getInt("folderId", 0);
@@ -3204,6 +3219,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     public void onFragmentDestroy() {
         AndroidUtilities.cancelRunOnUIThread(resortAfterTopicsLoaded);
         super.onFragmentDestroy();
+        removeSelectAllObserver();
         searchTabsViewBackground = null;
         topPanelLayoutBackground = null;
         filterTabsViewBackground = null;
@@ -3412,7 +3428,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             doneItem.setVisibility(View.GONE);
             proxyDrawable = new ProxyDrawable(context);
             proxyMenuSubItem = new ActionBarMenuSubItem(context, false, true, resourceProvider);
-            proxyMenuSubItem.setItemHeight(56);
+            proxyMenuSubItem.setItemHeight(48);
             proxyMenuSubItem.setTextAndIcon(getString(R.string.MenuProxyTitle), 0, proxyDrawable);
             proxyMenuSubItem.setContentDescription(getString(R.string.ProxySettings));
 
@@ -3726,7 +3742,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             (initialDialogsType == DIALOGS_TYPE_DEFAULT && !onlySelect || initialDialogsType == DIALOGS_TYPE_FORWARD) &&
             folderId == 0 && communityId == 0 && TextUtils.isEmpty(searchString)
         ) {
-            filterTabsView = new FilterTabsView(context, resourceProvider) {
+            filterTabsView = new FilterTabsView(context, resourceProvider, currentAccount) {
                 @Override
                 public boolean onInterceptTouchEvent(MotionEvent ev) {
                     getParent().requestDisallowInterceptTouchEvent(true);
@@ -3956,6 +3972,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         }
                     }
 
+                    final ArrayList<MessagesController.DialogFilter> allFilters = getMessagesController().getDialogFilters();
+                    final MessagesController.DialogFilter startupMenuFilter = !isMainFolderList() || allFilters.size() < 2 || tabView.getId() < 0 || tabView.getId() >= allFilters.size()
+                            ? null : allFilters.get(tabView.getId());
+                    final boolean startupMenuSelected = startupMenuFilter != null && app.exteraless.chats.StartupFolder.getMode(currentAccount) == startupMenuFilter.id;
+
                     final boolean md3ChipMode = app.exteraless.appearance.Md3ChipTabHelper.isEnabled();
                     final int chipPos = md3ChipMode ? Math.max(0, filterTabsView.getTabsContainer().getChildAdapterPosition(tabView)) : 0;
                     final int chipCount = md3ChipMode ? Math.max(1, filterTabsView.getTabsCount()) : 1;
@@ -4041,6 +4062,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                                 filterTabsView.setIsEditing(true);
                                 showDoneItem(true);
                             })
+                            .addIf(startupMenuFilter != null, R.drawable.msg_home, getString(startupMenuSelected ? R.string.OEStartupFolderDontOpen : R.string.OEStartupFolderOpen), () -> {
+                                toggleStartupFolder(startupMenuFilter);
+                            })
                             .add(R.drawable.msg_edit, defaultTab ? LocaleController.getString(R.string.FilterEditAll) : LocaleController.getString(R.string.FilterEdit), () -> {
                                 presentFragment(defaultTab ? new FiltersSetupActivity() : new FilterCreateActivity(dialogFilter));
                             })
@@ -4099,6 +4123,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 @Override
                 public void onTabSelected(FilterTabsView.Tab tab, boolean forward, boolean animated) {
                     if (actionBar == null) return;
+                    final ArrayList<MessagesController.DialogFilter> startupFilters = getMessagesController().getDialogFilters();
+                    if (startupFolderApplied && isMainFolderList() && tab.id >= 0 && tab.id < startupFilters.size()) {
+                        app.exteraless.chats.StartupFolder.rememberLast(currentAccount, startupFilters.get(tab.id).id);
+                    }
                     if (AppearanceConfig.folderNameAsTitle()) {
                         CharSequence title = tab.isDefault ? actionBarTitleNax : EmojiHelper.removeEmojiSpans(tab.realTitle);
                         actionBar.setTitleAnimatedX(title, tab.isDefault ? statusDrawable : null, forward, 250);
@@ -4303,17 +4331,26 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     if (getMessagesController().isDialogsEndReached(folderId)) {
                         selectAllAction.run();
                     } else {
-                        NotificationCenter.getInstance(currentAccount).addObserver(new NotificationCenter.NotificationCenterDelegate() {
+                        removeSelectAllObserver();
+                        selectAllObserver = new NotificationCenter.NotificationCenterDelegate() {
                             @Override
                             public void didReceivedNotification(int id, int account, Object... args) {
                                 if (id == NotificationCenter.dialogsNeedReload) {
+                                    final NotificationCenter.NotificationCenterDelegate observer = this;
                                     AndroidUtilities.runOnUIThread(() -> {
-                                        NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.dialogsNeedReload);
+                                        if (selectAllObserver != observer) {
+                                            return;
+                                        }
+                                        removeSelectAllObserver();
+                                        if (isFinished || fragmentView == null) {
+                                            return;
+                                        }
                                         selectAllAction.run();
                                     });
                                 }
                             }
-                        }, NotificationCenter.dialogsNeedReload);
+                        };
+                        NotificationCenter.getInstance(currentAccount).addObserver(selectAllObserver, NotificationCenter.dialogsNeedReload);
                         checkListLoad(viewPages[0], 0, viewPages[0].dialogsAdapter.getCurrentCount(), true);
                     }
                 }
@@ -7244,6 +7281,22 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
+    private boolean startupFolderApplied;
+
+    private boolean isMainFolderList() {
+        return initialDialogsType == DIALOGS_TYPE_DEFAULT && !onlySelect && folderId == 0 && communityId == 0;
+    }
+
+    private void toggleStartupFolder(MessagesController.DialogFilter filter) {
+        boolean selected = app.exteraless.chats.StartupFolder.getMode(currentAccount) == filter.id;
+        app.exteraless.chats.StartupFolder.setMode(currentAccount, selected ? app.exteraless.chats.StartupFolder.MODE_FIRST : filter.id);
+        CharSequence text = selected
+                ? getString(R.string.OEStartupFolderReset)
+                : AndroidUtilities.replaceTags(LocaleController.formatString(R.string.OEStartupFolderSet,
+                        filter.isDefault() ? getString(R.string.FilterAllChats) : filter.name));
+        BulletinFactory.of(this).createSimpleBulletin(R.raw.contact_check, text).show();
+    }
+
     private void updateFilterTabs(boolean force, boolean animated) {
         if (filterTabsView == null || inPreviewMode || searchIsShowed || (rightSlidingDialogContainer != null && rightSlidingDialogContainer.hasFragment())) {
             return;
@@ -7278,10 +7331,19 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         if (filterTabsView.showAllChatsTab) filterTabsView.addTab(a, 0, LocaleController.getString(R.string.FilterAllChats), filters.get(a).emoticon, null, false, true, filters.get(a).locked);
                     } else {
                         final MessagesController.DialogFilter filter = filters.get(a);
-                        filterTabsView.addTab(a, filter.localId, filter.name, filter.emoticon, filter.entities, filter.title_noanimate, false, filters.get(a).locked);
+                        filterTabsView.addFolderTab(a, filter);
                     }
                 }
-                if (NekoConfig.hideAllTab.Bool() && stableId <= 0) {
+                int startupIndex = -1;
+                if (!startupFolderApplied) {
+                    startupFolderApplied = true;
+                    startupIndex = isMainFolderList() ? app.exteraless.chats.StartupFolder.targetIndex(currentAccount, filters) : -1;
+                }
+                if (startupIndex >= 0 && filterTabsView.selectTabWithStableId(filters.get(startupIndex).isDefault() ? 0 : filters.get(startupIndex).localId)) {
+                    id = startupIndex;
+                    updateCurrentTab = true;
+                    viewPages[0].selectedType = id;
+                } else if (NekoConfig.hideAllTab.Bool() && stableId <= 0) {
                     id = filterTabsView.getFirstTabId();
                     updateCurrentTab = true;
                     viewPages[0].selectedType = id;
@@ -11003,6 +11065,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
         boolean proxyEnabled = preferences.getBoolean("proxy_enabled", false);
         final boolean connected = currentConnectionState == ConnectionsManager.ConnectionStateConnected || currentConnectionState == ConnectionsManager.ConnectionStateUpdating;
+        proxyMenuSubItem.setItemHeight(proxyEnabled ? 56 : 48);
         if (proxyEnabled) {
             proxyMenuSubItem.setSubtext(getString(proxyEnabled ? (connected ? R.string.MenuProxyConnected : R.string.MenuProxyConnecting) : R.string.MenuProxyDisabled));
         } else {
@@ -14354,7 +14417,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                             presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_NIGHT));
                         });
                     });
-            io.addGap();
+            addMenuSectionGap(io);
             // Пользователь настроил свой порядок пунктов (dialogs-03) — берём его вместо
             // захардкоженного списка. Пока OEAppearanceMainMenuLayout пуст, меню в точности
             // такое же, как было. BOTS и SETTINGS пропускаем: они уже есть ниже по коду.
@@ -14393,8 +14456,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     presentFragment(new ContactsActivity(args));
                 });
             }
-            io.addGapIf(hideBottomNavigationBar);
             if (hideBottomNavigationBar) {
+                addMenuSectionGap(io);
                 io.add(R.drawable.menu_recent, getString(R.string.RecentChats), () -> {
                     io.dismiss();
                     BackButtonMenuRecent.show(currentAccount, this, optionsItem);
@@ -14437,7 +14500,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.mainUserInfoChanged);
                 });
             }
-            io.addGapIf(hideBottomNavigationBar);
+            if (hideBottomNavigationBar) {
+                addMenuSectionGap(io);
+            }
             if (ApplicationLoader.applicationLoaderInstance != null) {
                 ApplicationLoader.applicationLoaderInstance.addItemOptions(io);
             }
@@ -14486,17 +14551,52 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             final boolean proxyVisible = !SharedConfig.proxyList.isEmpty();
 
             if (proxyVisible) {
-                io.addGap();
+                addMenuSectionGap(io);
+                proxyMenuSubItem.setItemHeight(proxyEnabled ? 56 : 48);
                 io.add(proxyMenuSubItem);
                 proxyDrawable.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_actionBarDefaultSubmenuItemIcon), PorterDuff.Mode.SRC_IN));
             }
         }
 
         // exteraless plugins: пункты плагинов (MAIN_MENU) в конце меню «⋮».
+        trimTrailingMenuGap(io);
         app.exteraless.plugins.menus.MenuInjector.appendMainMenuItems(io, currentAccount, this);
+        trimTrailingMenuGap(io);
 
         io.show();
         io.setTranslationY(-dp(64));
+    }
+
+    private static ActionBarPopupWindow.ActionBarPopupWindowLayout getMenuPopupLayout(ItemOptions io) {
+        final ViewGroup layout = io.getLayout();
+        return layout instanceof ActionBarPopupWindow.ActionBarPopupWindowLayout ? (ActionBarPopupWindow.ActionBarPopupWindowLayout) layout : null;
+    }
+
+    private static View getLastMenuItem(ItemOptions io) {
+        final ActionBarPopupWindow.ActionBarPopupWindowLayout layout = getMenuPopupLayout(io);
+        if (layout == null) {
+            return null;
+        }
+        final int count = layout.getItemsCount();
+        return count > 0 ? layout.getItemAt(count - 1) : null;
+    }
+
+    private static void addMenuSectionGap(ItemOptions io) {
+        final View last = getLastMenuItem(io);
+        if (last == null || last instanceof ActionBarPopupWindow.GapView) {
+            return;
+        }
+        io.addGap();
+    }
+
+    private static void trimTrailingMenuGap(ItemOptions io) {
+        View last;
+        while ((last = getLastMenuItem(io)) instanceof ActionBarPopupWindow.GapView) {
+            if (!(last.getParent() instanceof ViewGroup)) {
+                return;
+            }
+            ((ViewGroup) last.getParent()).removeView(last);
+        }
     }
 
     @Override
@@ -15372,6 +15472,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     o.dismiss();
 
                     if (getParentActivity() == null) return;
+                    if (arguments != null && arguments.containsKey("forwardSourceAccount")) {
+                        final Bundle args = new Bundle(arguments);
+                        args.putInt("forwardTargetAccount", account);
+                        final DialogsActivity dialogsActivity = new DialogsActivity(args);
+                        dialogsActivity.setDelegate(delegate);
+                        presentFragment(dialogsActivity, true);
+                        return;
+                    }
                     final DialogsActivityDelegate oldDelegate = delegate;
                     final LaunchActivity launchActivity = (LaunchActivity) getParentActivity();
                     final ArrayList<MediaController.PhotoEntry> carryEntries = sharedMediaEntries;

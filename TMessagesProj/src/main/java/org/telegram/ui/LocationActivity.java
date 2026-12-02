@@ -79,7 +79,6 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.IMapsProvider;
 import org.telegram.messenger.ImageReceiver;
 import org.telegram.messenger.LocaleController;
-import org.telegram.messenger.ILocationServiceProvider;
 import org.telegram.messenger.LocationController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
@@ -257,8 +256,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
     private CompassHeading compassHeading;
     private IMapsProvider.IMarker myDirectionMarker;
     private boolean myHasRotation;
-    private ILocationServiceProvider.ILocationRequest locationRequest;
-    private ILocationServiceProvider.ILocationListener locationListener;
+    private final ChatAttachAlertLocationLayout.UserLocationFetcher locationFetcher = new ChatAttachAlertLocationLayout.UserLocationFetcher(this::onUserLocation);
 
     private TLRPC.TL_channelLocation chatLocation;
     private TLRPC.TL_channelLocation initialLocation;
@@ -2414,9 +2412,14 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
 
     @SuppressLint("MissingPermission")
     private Location getLastLocation() {
-        if (Build.VERSION.SDK_INT >= 23 && getParentActivity().checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED && getParentActivity().checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+        Location fetched = locationFetcher.getLocation();
+        if (fetched != null) {
+            return fetched;
+        }
+        if (!ChatAttachAlertLocationLayout.UserLocationFetcher.hasPermission(getParentActivity())) {
             return null;
-        } else {
+        }
+        try {
             LocationManager lm = (LocationManager) ApplicationLoader.applicationContext.getSystemService(Context.LOCATION_SERVICE);
             List<String> providers = lm.getProviders(true);
             Location l = null;
@@ -2430,6 +2433,9 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
                 }
             }
             return l;
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return null;
         }
     }
 
@@ -2466,7 +2472,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
                     map.moveCamera(position);
                 }
             }
-        } else {
+        } else if (adapter != null) {
             adapter.setGpsLocation(myLocation);
         }
         if (proximitySheet != null) {
@@ -2539,45 +2545,29 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
         }
     }
 
+    private void onUserLocation(Location location) {
+        if (location == null || fragmentView == null) {
+            return;
+        }
+        positionMarker(location);
+        getLocationController().setMapLocation(location, isFirstLocation);
+        isFirstLocation = false;
+    }
+
     /**
      * Location updates used to come from the map's own my-location layer, which also drew the dot
      * and turned it into a chevron while moving. The direction on my point is the compass now, so
      * the layer is off and the updates are ours.
      */
     private void startLocationUpdates() {
-        if (!onResumeCalled || locationDenied) {
+        if (!onResumeCalled || fragmentView == null || disablePermissionCheck() || !ChatAttachAlertLocationLayout.UserLocationFetcher.hasPermission(getParentActivity())) {
             return;
         }
-        if (locationListener == null) {
-            locationRequest = ApplicationLoader.getLocationServiceProvider().onCreateLocationRequest();
-            locationRequest.setPriority(ILocationServiceProvider.PRIORITY_HIGH_ACCURACY);
-            locationRequest.setInterval(1000);
-            locationRequest.setFastestInterval(1000);
-            locationListener = location -> {
-                if (location == null) {
-                    return;
-                }
-                positionMarker(location);
-                getLocationController().setMapLocation(location, isFirstLocation);
-                isFirstLocation = false;
-            };
-        }
-        try {
-            ApplicationLoader.getLocationServiceProvider().requestLocationUpdates(locationRequest, locationListener);
-        } catch (Exception e) {
-            FileLog.e(e);
-        }
+        locationFetcher.start(getParentActivity());
     }
 
     private void stopLocationUpdates() {
-        if (locationListener == null) {
-            return;
-        }
-        try {
-            ApplicationLoader.getLocationServiceProvider().removeLocationUpdates(locationListener);
-        } catch (Exception e) {
-            FileLog.e(e);
-        }
+        locationFetcher.stop();
     }
 
     public void setMessageObject(MessageObject message) {
@@ -2818,6 +2808,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
             startLocationUpdates();
         } else if (id == NotificationCenter.locationPermissionDenied) {
             locationDenied = true;
+            stopLocationUpdates();
             if (adapter != null) {
                 adapter.setMyLocationDenied(locationDenied, false);
             }

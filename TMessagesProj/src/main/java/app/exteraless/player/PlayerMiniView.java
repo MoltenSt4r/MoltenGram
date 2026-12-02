@@ -4,6 +4,7 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.animation.ValueAnimator;
+import android.app.Activity;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -93,6 +94,7 @@ public class PlayerMiniView extends FrameLayout implements NotificationCenter.No
     private float hostFactor = 1f;
     private float baseTranslation;
     private Runnable offsetListener;
+    private boolean bottomOnly;
 
     public PlayerMiniView(Context context, BaseFragment fragment, Theme.ResourcesProvider resourcesProvider) {
         this(context, fragment, resourcesProvider, false);
@@ -277,6 +279,25 @@ public class PlayerMiniView extends FrameLayout implements NotificationCenter.No
 
     public void setOffsetListener(Runnable listener) {
         offsetListener = listener;
+    }
+
+    public void setBottomOnly(boolean value) {
+        if (bottomOnly == value) {
+            return;
+        }
+        bottomOnly = value;
+        applyTransform();
+        notifyOffset();
+    }
+
+    public static PlayerMiniView findTransitionSource(Activity activity) {
+        for (int i = instances.size() - 1; i >= 0; i--) {
+            PlayerMiniView view = instances.get(i).get();
+            if (view != null && view.fragment != null && view.fragment.getParentActivity() == activity && view.canTransition()) {
+                return view;
+            }
+        }
+        return null;
     }
 
     public static PlayerMiniView preview(Context context) {

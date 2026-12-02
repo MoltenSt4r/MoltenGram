@@ -2523,6 +2523,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
+        if (miniPlayer != null) {
+            miniPlayer.setOffsetListener(null);
+        }
         if (sharedMediaLayout != null) {
             sharedMediaLayout.onDestroy();
         }
@@ -6273,6 +6276,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             captureHeaderImage(avatarsBlurView, c, p, root);
         };
         setupHeaderGlass();
+        createMiniPlayer(context);
 
         ViewCompat.setOnApplyWindowInsetsListener(fragmentView, this::onApplyWindowInsets);
         return fragmentView;
@@ -6327,6 +6331,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             .translationY(0)
             .setDuration(180)
             .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
+            .setUpdateListener(a -> updateMiniPlayerPosition())
             .start();
     }
 
@@ -6338,7 +6343,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             .translationY(dp(69) + navigationBarHeight + additionNavigationBarHeight)
             .setDuration(180)
             .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
-            .withEndAction(() -> bottomButton2Container.setVisibility(View.GONE))
+            .setUpdateListener(a -> updateMiniPlayerPosition())
+            .withEndAction(() -> {
+                bottomButton2Container.setVisibility(View.GONE);
+                updateMiniPlayerPosition();
+            })
             .start();
 
         BulletinFactory.of(this)
@@ -6593,6 +6602,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         bottomButtonsContainer.setTranslationY(lerp(dp(60), 0, factor));
         bottomButtonsContainer.setAlpha(factor);
         bottomButtonsContainer.setVisibility(factor > 0 ? View.VISIBLE : View.INVISIBLE);
+        updateMiniPlayerPosition();
         final Bulletin bulletin = Bulletin.getVisibleBulletin();
         if (bulletin != null) {
             bulletin.updatePosition();
@@ -10249,6 +10259,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        if (miniPlayer != null) {
+            miniPlayer.update(true);
+        }
         if (sharedMediaLayout != null) {
             sharedMediaLayout.onResume();
         }
@@ -11187,6 +11200,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         boolean hasJoinRow = false;
 
         int prevRowsCount = rowCount;
+        final boolean hadSharedMedia = sharedMediaRow != -1;
         rowCount = 0;
 
         setAvatarRow = -1;
@@ -11847,7 +11861,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             bottomPaddingRow = rowCount++;
         }
         final int actionBarHeight = actionBar != null ? ActionBar.getCurrentActionBarHeight() + (actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0) : 0;
-        if (listView == null || prevRowsCount > rowCount || listContentHeight != 0 && listContentHeight + actionBarHeight + getHeaderExtraHeight() < listView.getMeasuredHeight()) {
+        if (listView == null || prevRowsCount > rowCount || hadSharedMedia != (sharedMediaRow != -1) || listContentHeight != 0 && listContentHeight + actionBarHeight + getHeaderExtraHeight() < listView.getMeasuredHeight()) {
             lastMeasuredContentWidth = 0;
         }
         if (listView != null) {
@@ -11886,9 +11900,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
         if (!savedMusicList.list.isEmpty()) {
             boolean sameList = false;
+            final MessageObject playingMessage = MediaController.getInstance().getPlayingMessageObject();
             if (
                 MediaController.getInstance().currentSavedMusicList != savedMusicList ||
-                !MediaController.getInstance().isPlayingMessage(savedMusicList.list.get(0))
+                !MediaController.getInstance().isPlayingMessage(playingMessage) ||
+                !savedMusicList.list.contains(playingMessage)
             ) {
                 MediaController.getInstance().cleanup();
             } else {
@@ -11897,8 +11913,19 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             MediaController.getInstance().currentSavedMusicList = savedMusicList;
             MediaController.getInstance().getPlaylist().clear();
             MediaController.getInstance().getPlaylist().addAll(savedMusicList.list);
-            if (!sameList) MediaController.getInstance().playMessage(savedMusicList.list.get(0));
-            showDialog(app.exteraless.player.Md3Player.create(getContext(), getResourceProvider()));
+            final boolean started = !sameList && MediaController.getInstance().playMessage(savedMusicList.list.get(0));
+            if (!app.exteraless.player.Md3Player.miniEnabled() || !sameList && !started) {
+                showDialog(app.exteraless.player.Md3Player.create(getContext(), getResourceProvider()));
+                return;
+            }
+            if (!sameList) {
+                return;
+            }
+            if (MediaController.getInstance().isMessagePaused()) {
+                MediaController.getInstance().playMessage(playingMessage);
+                return;
+            }
+            app.exteraless.player.Md3Player.open(this, getMiniPlayerTransitionSource());
         }
     }
 
@@ -13260,7 +13287,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void createCustomForumTabsItem() {
-        var customForumTabsPopupWrapper = new CustomForumTabsPopupWrapper(ProfileActivity.this, otherItem.getPopupLayout().getSwipeBack(), -chatId, getResourceProvider());
+        var customForumTabsPopupWrapper = new CustomForumTabsPopupWrapper(ProfileActivity.this, otherItem.getPopupLayout().getSwipeBack(), -chatId, getResourceProvider(), otherItem::toggleSubMenu);
         otherItem.addSwipeBackItem(R.drawable.msg_topics, null, LocaleController.getString(R.string.Topics), customForumTabsPopupWrapper.windowLayout);
     }
 
@@ -15504,6 +15531,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         }
                     }).withLink("tg://settings/privacy/auto-delete"),
                     new SearchResult(108, getString(R.string.Passcode), getString(R.string.PrivacySettings), R.drawable.msg2_secret, () -> f.presentFragment(PasscodeActivity.determineOpenFragment())).withLink("tg://settings/privacy/passcode"),
+                    SharedConfig.passcodeHash.isEmpty() ? null : new SearchResult(918, getString(R.string.ScreenCapture), null, getString(R.string.PrivacySettings), getString(R.string.Passcode), R.drawable.msg2_secret, () -> f.presentFragment(PasscodeActivity.determineOpenFragment())),
                     PasscodeHelper.isSettingsHidden() ? null : new SearchResult(915, getString(R.string.OEPrivacyFalseBottom), getString(R.string.PrivacySettings), R.drawable.msg_archive_hide, () -> f.presentFragment(new NekoPasscodeSettingsActivity())),
                     SharedConfig.hasEmailLogin ? new SearchResult(125, getString(R.string.EmailLogin), "emailLoginRow", getString(R.string.PrivacySettings), R.drawable.msg2_secret, () -> f.presentFragment(new PrivacySettingsActivity())).withLink("tg://settings/privacy/login-email") : null,
                     new SearchResult(101, getString(R.string.BlockedUsers), getString(R.string.PrivacySettings), R.drawable.msg_secret, () -> f.presentFragment(new PrivacyUsersActivity().loadBlocked())).withLink("tg://settings/privacy/blocked"),
@@ -17905,6 +17933,58 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int additionFloatingButtonOffset;
     private int navigationBarHeight;
     private int miniPlayerPadding;
+    private app.exteraless.player.PlayerMiniView miniPlayer;
+
+    private void createMiniPlayer(Context context) {
+        if (hasMainTabs || inPreviewMode || contentView == null) {
+            miniPlayer = null;
+            return;
+        }
+        miniPlayer = new app.exteraless.player.PlayerMiniView(context, this, resourcesProvider);
+        miniPlayer.setBottomOnly(true);
+        miniPlayer.setOffsetListener(this::onMiniPlayerOffsetChanged);
+        final FrameLayout.LayoutParams lp = LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, app.exteraless.player.PlayerMiniView.HEIGHT_DP + 16, Gravity.BOTTOM);
+        contentView.addView(miniPlayer, lp);
+        updateMiniPlayerPosition();
+        miniPlayer.update(false);
+    }
+
+    private void updateMiniPlayerPosition() {
+        if (miniPlayer == null) {
+            return;
+        }
+        float offset = navigationBarHeight;
+        if (bottomButtonsContainer != null && bottomButtonsContainer.getParent() == contentView && bottomButtonsContainer.getVisibility() == View.VISIBLE) {
+            offset = Math.max(offset, navigationBarHeight + additionFloatingButtonOffset + dp(60) * bottomButtonsContainer.getAlpha());
+        }
+        if (bottomButton2Container != null && bottomButton2Container.getVisibility() == View.VISIBLE) {
+            offset = Math.max(offset, bottomButton2Container.getHeight() - bottomButton2Container.getTranslationY());
+        }
+        miniPlayer.setHostPosition(-offset, 1f);
+    }
+
+    private void onMiniPlayerOffsetChanged() {
+        if (miniPlayer == null) {
+            return;
+        }
+        setMiniPlayerInset(miniPlayer.getVisibleOffset(), miniPlayer.getTargetOffset(false));
+        updateGiftsButtonOffset();
+    }
+
+    private void updateGiftsButtonOffset() {
+        if (sharedMediaLayout == null || sharedMediaLayout.giftsContainer == null) {
+            return;
+        }
+        final int miniPlayerOffset = miniPlayer != null ? miniPlayer.getTargetOffset(false) : 0;
+        sharedMediaLayout.giftsContainer.setButtonOffset(navigationBarHeight + additionFloatingButtonOffset + miniPlayerOffset);
+    }
+
+    private app.exteraless.player.PlayerMiniView getMiniPlayerTransitionSource() {
+        if (miniPlayer != null && miniPlayer.canTransition()) {
+            return miniPlayer;
+        }
+        return hasMainTabs ? app.exteraless.player.PlayerMiniView.findTransitionSource(getParentActivity()) : null;
+    }
 
     @Override
     public void setMiniPlayerInset(float inset, int padding) {
@@ -17949,9 +18029,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
             }
         }
-        if (sharedMediaLayout != null && sharedMediaLayout.giftsContainer != null) {
-            sharedMediaLayout.giftsContainer.setButtonOffset(navigationBarHeight + additionFloatingButtonOffset);
-        }
+        updateGiftsButtonOffset();
     }
 
     @NonNull
@@ -17962,7 +18040,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         if (sharedMediaLayout != null) {
             applyPagesInsets();
+            updateGiftsButtonOffset();
         }
+        updateMiniPlayerPosition();
 
         // listView.setPadding(0, 0, 0, navigationBarHeight + additionNavigationBarHeight);
         return WindowInsetsCompat.CONSUMED;

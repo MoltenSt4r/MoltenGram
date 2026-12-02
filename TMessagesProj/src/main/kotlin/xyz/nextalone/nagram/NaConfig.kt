@@ -1167,6 +1167,12 @@ object NaConfig {
             ConfigItem.configTypeString,
             ""
         )
+    val transcribeProviderSystemService =
+        addConfig(
+            "TranscribeProviderSystemService",
+            ConfigItem.configTypeString,
+            ""
+        )
     val hideDividers =
         addConfig(
             "HideDividers",

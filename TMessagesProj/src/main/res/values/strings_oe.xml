@@ -129,7 +129,7 @@
     <string name="OpenExteraUpdatesBeta">Include Beta</string>
     <string name="OpenExteraUpdatesBetaDesc">Receive beta builds and pre-releases</string>
     <string name="OpenExteraUpdatesCanary">Include Canary</string>
-    <string name="OpenExteraUpdatesCanaryDesc">Receive experimental canary builds</string>
+    <string name="OpenExteraUpdatesCanaryDesc">Experimental Canary builds (v13.3.1, Beta 16 parity &amp; MoltenGram features)</string>
     <string name="OpenExteraUpdatesAutoDownload">Auto-download updates</string>
     <string name="OpenExteraUpdatesAutoDownloadDesc">Download update files automatically without permission</string>
     <string name="OpenExteraUpdatesAutoDownloadAsk">Ask before downloading</string>

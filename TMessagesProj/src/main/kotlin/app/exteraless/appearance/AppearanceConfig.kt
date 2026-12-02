@@ -198,7 +198,7 @@ object AppearanceConfig {
             override fun setConfigInt(v: Int) {
                 val changed = Int() != v
                 super.setConfigInt(v)
-                if (changed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (changed) {
                     try {
                         MonetHelper.invalidateCache()
                     } catch (_: Throwable) {
@@ -953,6 +953,26 @@ object AppearanceConfig {
     fun md3MiniPlayer(): Boolean {
         ensureLoaded()
         return md3MiniPlayer.Bool()
+    }
+
+    @JvmField
+    val md3QrScanner =
+        addConfig("OEAppearanceMd3QrScanner", ConfigItem.configTypeBool, false)
+
+    @JvmStatic
+    fun md3QrScanner(): Boolean {
+        ensureLoaded()
+        return md3QrScanner.Bool()
+    }
+
+    @JvmField
+    val localPremiumFolderIcons =
+        addConfig("OEAppearanceLocalPremiumFolderIcons", ConfigItem.configTypeBool, false)
+
+    @JvmStatic
+    fun localPremiumFolderIcons(): Boolean {
+        ensureLoaded()
+        return localPremiumFolderIcons.Bool()
     }
 
     @JvmField
@@ -2433,6 +2453,26 @@ object AppearanceConfig {
         val resolved = resolveSchemeToken(scheme, token, isDark && isCurrentThemeAmoled())
         return resolved ?: (if (defaultColor != 0) defaultColor else seed)
     }
+
+    const val FAB_ANIM_STYLE_SPRING = 0
+    const val FAB_ANIM_STYLE_SMOOTH = 1
+    const val FAB_ANIM_STYLE_CASCADE = 2
+    const val FAB_ANIM_STYLE_SNAP = 3
+
+    @JvmStatic
+    fun getFabAnimStyle(): Int {
+        val value = getPreferences().getInt("OEAppearanceFabAnimStyle", FAB_ANIM_STYLE_SPRING)
+        return if (value < FAB_ANIM_STYLE_SPRING || value > FAB_ANIM_STYLE_SNAP) FAB_ANIM_STYLE_SPRING else value
+    }
+
+    @JvmStatic
+    fun getFabAnimSpeedPercent(): Int {
+        val value = getPreferences().getInt("OEAppearanceFabAnimSpeed", 100)
+        return value.coerceIn(50, 200)
+    }
+
+    @JvmStatic
+    fun getFabAnimDurationMultiplier(): Float = 100f / getFabAnimSpeedPercent()
 
     /** Сбрасывает настройки экрана Appearance к значениям по умолчанию. */
     @JvmStatic

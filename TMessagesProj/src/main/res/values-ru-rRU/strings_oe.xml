@@ -102,7 +102,7 @@
     <string name="OpenExteraUpdatesBeta">Включать Beta</string>
     <string name="OpenExteraUpdatesBetaDesc">Получать бета-сборки и предварительные релизы</string>
     <string name="OpenExteraUpdatesCanary">Включать Canary</string>
-    <string name="OpenExteraUpdatesCanaryDesc">Получать экспериментальные canary-сборки</string>
+    <string name="OpenExteraUpdatesCanaryDesc">Экспериментальные Canary-сборки (v13.3.1, функции Beta 16 и улучшения MoltenGram)</string>
     <string name="OpenExteraUpdatesAutoDownload">Автозагрузка обновлений</string>
     <string name="OpenExteraUpdatesAutoDownloadDesc">Скачивать файлы обновлений автоматически без разрешения</string>
     <string name="OpenExteraUpdatesAutoDownloadAsk">Спрашивать перед скачиванием</string>

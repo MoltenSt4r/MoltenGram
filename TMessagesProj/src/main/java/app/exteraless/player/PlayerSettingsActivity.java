@@ -83,7 +83,6 @@ public class PlayerSettingsActivity extends BaseNekoSettingsActivity {
     private int classicPlayerSeekbarRow;
     private int mediaSeekbarStyleRow;
     private int mediaSeekbarIndicatorRow;
-    private int appearanceMoreRow;
     private int appearanceShadowRow;
 
     private int lyricsHeaderRow;
@@ -98,11 +97,7 @@ public class PlayerSettingsActivity extends BaseNekoSettingsActivity {
     private int lyricsAlignmentRow;
     private int lyricsAutoscrollRow;
     private int lyricsTextSizeRow;
-    private int lyricsMoreRow;
     private int lyricsShadowRow;
-
-    private boolean appearanceMoreExpanded;
-    private boolean lyricsMoreExpanded;
 
     private int audioHeaderRow;
     private int pauseOnMuteRow;
@@ -157,22 +152,15 @@ public class PlayerSettingsActivity extends BaseNekoSettingsActivity {
         }
         seekbarThicknessRow = addRow("seekbarThickness");
         seekbarIndicatorRow = addRow("seekbarIndicator");
-        appearanceMoreRow = addRow();
-        if (appearanceMoreExpanded) {
-            swipeTrackRow = addRow("swipeTrack");
-            cropCoverRow = addRow("cropCover");
-            keepScreenOnRow = addRow("keepScreenOn");
-            actionButtonsRow = addRow("actionButtons");
-            miniPlayerWavyRow = addRow("miniPlayerWavy");
-            chatMediaSeekbarRow = addRow("chatMediaSeekbar");
-            classicPlayerSeekbarRow = addRow("classicPlayerSeekbar");
-            mediaSeekbarStyleRow = addRow("mediaSeekbarStyle");
-            mediaSeekbarIndicatorRow = addRow("mediaSeekbarIndicator");
-        } else {
-            swipeTrackRow = cropCoverRow = keepScreenOnRow = actionButtonsRow = -1;
-            miniPlayerWavyRow = chatMediaSeekbarRow = classicPlayerSeekbarRow = -1;
-            mediaSeekbarStyleRow = mediaSeekbarIndicatorRow = -1;
-        }
+        swipeTrackRow = addRow("swipeTrack");
+        cropCoverRow = addRow("cropCover");
+        keepScreenOnRow = addRow("keepScreenOn");
+        actionButtonsRow = addRow("actionButtons");
+        miniPlayerWavyRow = addRow("miniPlayerWavy");
+        chatMediaSeekbarRow = addRow("chatMediaSeekbar");
+        classicPlayerSeekbarRow = addRow("classicPlayerSeekbar");
+        mediaSeekbarStyleRow = addRow("mediaSeekbarStyle");
+        mediaSeekbarIndicatorRow = addRow("mediaSeekbarIndicator");
         appearanceShadowRow = addRow();
 
         // Lyrics
@@ -183,17 +171,11 @@ public class PlayerSettingsActivity extends BaseNekoSettingsActivity {
         lyricsTranslateRow = addRow("lyricsTranslate");
         lyricsAlignmentRow = addRow("lyricsAlignment");
         lyricsTextSizeRow = addRow("lyricsTextSize");
-        lyricsMoreRow = addRow();
-        if (lyricsMoreExpanded) {
-            songrecFetchCoverRow = addRow("songrecFetchCover");
-            songrecBackgroundRecognitionRow = addRow("songrecBackgroundRecognition");
-            lyricsExperimentalRow = addRow("lyricsExperimental");
-            lyricsPriorityRow = addRow("lyricsPriority");
-            lyricsAutoscrollRow = addRow("lyricsAutoscroll");
-        } else {
-            songrecFetchCoverRow = songrecBackgroundRecognitionRow = -1;
-            lyricsExperimentalRow = lyricsPriorityRow = lyricsAutoscrollRow = -1;
-        }
+        songrecFetchCoverRow = addRow("songrecFetchCover");
+        songrecBackgroundRecognitionRow = addRow("songrecBackgroundRecognition");
+        lyricsExperimentalRow = addRow("lyricsExperimental");
+        lyricsPriorityRow = addRow("lyricsPriority");
+        lyricsAutoscrollRow = addRow("lyricsAutoscroll");
         lyricsShadowRow = addRow();
 
         // Audio
@@ -213,25 +195,7 @@ public class PlayerSettingsActivity extends BaseNekoSettingsActivity {
     }
 
     @Override
-    protected java.util.List<CollapsibleGroup> collapsibleGroups() {
-        return java.util.Arrays.asList(
-                new CollapsibleGroup(() -> appearanceMoreExpanded, expanded -> appearanceMoreExpanded = expanded),
-                new CollapsibleGroup(() -> lyricsMoreExpanded, expanded -> lyricsMoreExpanded = expanded));
-    }
-
-    @Override
     protected void onItemClick(View view, int position, float x, float y) {
-        if (position == appearanceMoreRow) {
-            appearanceMoreExpanded = !appearanceMoreExpanded;
-            updateRows();
-            if (listAdapter != null) listAdapter.notifyDataSetChanged();
-            return;
-        } else if (position == lyricsMoreRow) {
-            lyricsMoreExpanded = !lyricsMoreExpanded;
-            updateRows();
-            if (listAdapter != null) listAdapter.notifyDataSetChanged();
-            return;
-        }
         if (position == bgStyleRow) {
             CharSequence[] options = {
                     getString(R.string.OEAppearancePlayerBackgroundStyleTheme),
@@ -365,8 +329,10 @@ public class PlayerSettingsActivity extends BaseNekoSettingsActivity {
             showSelector(getString(R.string.MonetPaletteHeader), options, which -> {
                 int paletteVal = which - 1; // 0 -> -1 (FOLLOW_THEME), 1..9 -> 0..8
                 AppearanceConfig.monetPaletteStyle.setConfigInt(paletteVal);
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                    tw.nekomimi.nekogram.helpers.MonetHelper.invalidateCache();
+                tw.nekomimi.nekogram.helpers.MonetHelper.invalidateCache();
+                Theme.ThemeInfo activeTheme = Theme.getActiveTheme();
+                if (activeTheme != null) {
+                    Theme.applyTheme(activeTheme, false, Theme.isCurrentThemeNight());
                 }
                 refreshPlayerUi();
                 if (listAdapter != null) listAdapter.notifyItemChanged(monetPaletteRow);
@@ -546,8 +512,6 @@ public class PlayerSettingsActivity extends BaseNekoSettingsActivity {
         public int getItemViewType(int position) {
             if (position == appearanceHeaderRow || position == lyricsHeaderRow || position == audioHeaderRow) {
                 return TYPE_HEADER;
-            } else if (position == appearanceMoreRow || position == lyricsMoreRow) {
-                return TYPE_COLLAPSIBLE_HEADER;
             } else if (position == lyricsStyleRow) {
                 return TYPE_DETAIL_SETTINGS;
             } else if (position == seekbarThicknessRow || position == seekbarWaveAmplitudeRow || position == seekbarWaveSpeedRow) {
@@ -583,14 +547,7 @@ public class PlayerSettingsActivity extends BaseNekoSettingsActivity {
         @Override
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position, boolean partial) {
             int type = holder.getItemViewType();
-            if (type == TYPE_COLLAPSIBLE_HEADER) {
-                tw.nekomimi.nekogram.ui.cells.CollapsibleHeaderCell cell = (tw.nekomimi.nekogram.ui.cells.CollapsibleHeaderCell) holder.itemView;
-                if (position == appearanceMoreRow) {
-                    cell.set(getString(R.string.OEAppearancePlayerAppearanceMore), appearanceMoreExpanded);
-                } else if (position == lyricsMoreRow) {
-                    cell.set(getString(R.string.OEAppearancePlayerLyricsMore), lyricsMoreExpanded);
-                }
-            } else if (type == TYPE_SLIDER) {
+            if (type == TYPE_SLIDER) {
                 if (position == seekbarThicknessRow) {
                     SlideIntChooseView cell = (SlideIntChooseView) holder.itemView;
                     SlideIntChooseView.Options options = SlideIntChooseView.Options.make(0, 2, 16, val -> val + " dp");
