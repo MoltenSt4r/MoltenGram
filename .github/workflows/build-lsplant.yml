@@ -96,18 +96,18 @@ jobs:
               for n in sorted(fresh_names):
                   if "prefab/" in n:
                       print("  fresh:", n)
-              assert any(n.startswith("prefab/modules/lsplant/") and n.endswith(".a") for n in fresh_names), \
-                  "Fresh AAR missing prefab/modules/lsplant static libs!"
+              assert any(n.startswith("prefab/modules/lsplant/") and n.endswith((".a", ".so")) for n in fresh_names), \
+                  "Fresh AAR missing prefab/modules/lsplant libs!"
 
               with zipfile.ZipFile(target_aar, "r") as zold, zipfile.ZipFile(merged_aar, "w", zipfile.ZIP_DEFLATED) as zout:
-                  # Keep everything from old AAR except prefab/modules/lsplant/
+                  # Keep everything from old AAR except prefab/modules/lsplant/ and jni/
                   for item in zold.infolist():
-                      if item.filename.startswith("prefab/modules/lsplant/"):
+                      if item.filename.startswith(("prefab/modules/lsplant/", "jni/")):
                           continue
                       zout.writestr(item, zold.read(item.filename))
-                  # Inject all prefab/modules/lsplant/ entries from fresh AAR
+                  # Inject all prefab/modules/lsplant/ and jni/ entries from fresh AAR
                   for item in zf.infolist():
-                      if item.filename.startswith("prefab/modules/lsplant/"):
+                      if item.filename.startswith(("prefab/modules/lsplant/", "jni/")):
                           zout.writestr(item, zf.read(item.filename))
 
           shutil.copy2(merged_aar, target_aar)
