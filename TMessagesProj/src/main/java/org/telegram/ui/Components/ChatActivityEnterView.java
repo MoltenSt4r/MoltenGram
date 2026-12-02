@@ -10003,8 +10003,8 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     private void aiAlwaysCancel(boolean error) {
-        if (aiReqId >= 0) {
-            ConnectionsManager.getInstance(currentAccount).cancelRequest(aiReqId, true);
+        if (aiReqId != -1) {
+            AiAlways.cancel(currentAccount, aiReqId);
             aiReqId = -1;
         }
         if (aiSendRunnable != null) {

@@ -203,6 +203,24 @@ public class AiAlways {
 
     // ---------------------------------------------------------------- the rewrite (the sheet's own request)
 
+    private static final android.util.SparseArray<Runnable> customCancels = new android.util.SparseArray<>();
+    private static final java.util.concurrent.atomic.AtomicInteger nextCustomReqId = new java.util.concurrent.atomic.AtomicInteger(-100);
+
+    public static void cancel(int account, int reqId) {
+        if (reqId < -1) {
+            Runnable cancel;
+            synchronized (customCancels) {
+                cancel = customCancels.get(reqId);
+                customCancels.remove(reqId);
+            }
+            if (cancel != null) {
+                cancel.run();
+            }
+        } else if (reqId >= 0) {
+            ConnectionsManager.getInstance(account).cancelRequest(reqId, true);
+        }
+    }
+
     /** Rewrites {@code text} with the stored setting. {@code done(result, error)} on the UI thread; returns the request id. */
     public static int request(int account, CharSequence text, Setting s, Utilities.Callback2<CharSequence, TLRPC.TL_error> done) {
         final TLRPC.TL_textWithEntities from = new TLRPC.TL_textWithEntities();
@@ -215,6 +233,33 @@ public class AiAlways {
         req.emojify = s.emojify;
         req.translate_to_lang = s.lang;
         req.tone = s.tone instanceof TL_aicompose.inputAiComposeToneSingleUse ? s.tone : normalizeTone(s.tone);
+        if (app.exteraless.ai.TelegramAiReplacement.replacesEditor(account)) {
+            final int customId = nextCustomReqId.decrementAndGet();
+            final Runnable cancel = app.exteraless.ai.TelegramAiReplacement.compose(req, null, null, res -> {
+                synchronized (customCancels) {
+                    customCancels.remove(customId);
+                }
+                if (res == null || res.result_text == null) {
+                    done.run(null, new TLRPC.TL_error());
+                    return;
+                }
+                done.run(MessageObject.formatTextWithEntities(res.result_text), null);
+            }, (code, msg) -> {
+                synchronized (customCancels) {
+                    customCancels.remove(customId);
+                }
+                TLRPC.TL_error err = new TLRPC.TL_error();
+                err.code = code != null ? code : 0;
+                err.text = msg != null ? msg : "AI_ERROR";
+                done.run(null, err);
+            });
+            if (cancel != null) {
+                synchronized (customCancels) {
+                    customCancels.put(customId, cancel);
+                }
+            }
+            return customId;
+        }
         return ConnectionsManager.getInstance(account).sendRequestTyped(req, AndroidUtilities::runOnUIThread, (res, err) -> {
             if (err != null || res == null || res.result_text == null) {
                 done.run(null, err != null ? err : new TLRPC.TL_error());

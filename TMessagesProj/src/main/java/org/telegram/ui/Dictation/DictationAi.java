@@ -50,6 +50,7 @@ public class DictationAi {
 
     private final int currentAccount;
     private int requestId = -1;
+    private Runnable customCancel;
 
     public DictationAi(int currentAccount) {
         this.currentAccount = currentAccount;
@@ -72,6 +73,11 @@ public class DictationAi {
     }
 
     public void cancel() {
+        if (customCancel != null) {
+            Runnable c = customCancel;
+            customCancel = null;
+            c.run();
+        }
         if (requestId >= 0) {
             ConnectionsManager.getInstance(currentAccount).cancelRequest(requestId, true);
             requestId = -1;
@@ -102,6 +108,28 @@ public class DictationAi {
             cancel();
             result.done(null, null);
         }, TIMEOUT_MS);
+        if (app.exteraless.ai.TelegramAiReplacement.replacesEditor(currentAccount)) {
+            customCancel = app.exteraless.ai.TelegramAiReplacement.compose(req, style.tone, null, res -> {
+                customCancel = null;
+                if (done[0]) return;
+                done[0] = true;
+                if (res != null && res.result_text != null && !TextUtils.isEmpty(res.result_text.text)) {
+                    final long wait = Math.max(0, 900 - (System.currentTimeMillis() - started));
+                    AndroidUtilities.runOnUIThread(() -> result.done(res.result_text.text, null), wait);
+                } else {
+                    result.done(null, null);
+                }
+            }, (code, msg) -> {
+                customCancel = null;
+                if (done[0]) return;
+                done[0] = true;
+                TLRPC.TL_error err = new TLRPC.TL_error();
+                err.code = code != null ? code : 0;
+                err.text = msg != null ? msg : "AI_ERROR";
+                result.done(null, err);
+            });
+            return;
+        }
         requestId = ConnectionsManager.getInstance(currentAccount).sendRequestTyped(req, AndroidUtilities::runOnUIThread, (res, err) -> {
             requestId = -1;
             if (done[0]) return;
