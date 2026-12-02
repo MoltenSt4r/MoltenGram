@@ -54,6 +54,19 @@ jobs:
           cd /tmp/lsplant
           git checkout "$LSPLANT_REF"
           git submodule update --init --recursive
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          for p in [Path("build.gradle.kts"), Path("lsplant/build.gradle.kts")]:
+              if not p.exists():
+                  continue
+              txt = p.read_text()
+              txt = re.sub(r'^\s*alias\(libs\.plugins\.lsplugin\.publish\).*\n?', '', txt, flags=re.M)
+              txt = re.sub(r'^\s*id\("org\.lsposed\.lsplugin\.publish"\).*\n?', '', txt, flags=re.M)
+              txt = re.sub(r'\bpublish\s*\{[\s\S]*?\n\}', '', txt)
+              p.write_text(txt)
+              print(f"Stripped lsplugin.publish from {p}")
+          PY
           echo "sdk.dir=${ANDROID_HOME}" > local.properties
           echo "ndk.dir=${ANDROID_HOME}/ndk/27.2.12479018" >> local.properties
           chmod +x gradlew
