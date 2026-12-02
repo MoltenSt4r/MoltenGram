@@ -323,15 +323,17 @@ public class OpenExteraUpdatesActivity extends BaseNekoSettingsActivity implemen
 
         @Override
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position, boolean partial) {
+            boolean isRu = LocaleController.getInstance().getCurrentLocale() != null
+                    && "ru".equalsIgnoreCase(LocaleController.getInstance().getCurrentLocale().getLanguage());
             switch (holder.getItemViewType()) {
                 case TYPE_HEADER: {
                     HeaderCell cell = (HeaderCell) holder.itemView;
                     if (position == statusHeaderRow) {
                         cell.setText(getString(R.string.OpenExteraUpdates));
                     } else if (position == aboutHeaderRow) {
-                        cell.setText("О клиенте");
+                        cell.setText(isRu ? "О клиенте" : "About Client");
                     } else if (position == settingsHeaderRow) {
-                        cell.setText("Параметры обновления");
+                        cell.setText(isRu ? "Параметры обновления" : "Update Settings");
                     }
                     break;
                 }
@@ -339,15 +341,21 @@ public class OpenExteraUpdatesActivity extends BaseNekoSettingsActivity implemen
                     TextDetailSettingsCell cell = (TextDetailSettingsCell) holder.itemView;
                     if (position == statusRow) {
                         if (otaManager.isInstalling()) {
-                            cell.setTextAndValue("Установка обновления...", "Выполняется установка новой версии...", false);
+                            cell.setTextAndValue(
+                                    isRu ? "Установка обновления..." : "Installing update...",
+                                    isRu ? "Выполняется установка новой версии..." : "Installing the new version...",
+                                    false);
                         } else if (otaManager.isChecking()) {
-                            cell.setTextAndValue("Проверка обновлений...", "Связь с сервером обновлений...", false);
+                            cell.setTextAndValue(
+                                    isRu ? "Проверка обновлений..." : "Checking for updates...",
+                                    isRu ? "Связь с сервером обновлений..." : "Contacting update server...",
+                                    false);
                         } else if (otaManager.isUpdateAvailable()) {
                             MoltenGramOtaManager.OtaUpdate u = otaManager.getPendingUpdate();
                             String sizeStr = u != null && u.fileSize > 0 ? AndroidUtilities.formatFileSize(u.fileSize) : "";
                             android.text.SpannableStringBuilder sub = new android.text.SpannableStringBuilder();
                             if (!TextUtils.isEmpty(sizeStr)) {
-                                sub.append("Размер: ").append(sizeStr);
+                                sub.append(isRu ? "Размер: " : "Size: ").append(sizeStr);
                             }
                             if (u != null && !TextUtils.isEmpty(u.changelog)) {
                                 if (sub.length() > 0) {
@@ -355,9 +363,9 @@ public class OpenExteraUpdatesActivity extends BaseNekoSettingsActivity implemen
                                 }
                                 sub.append(app.exteraless.ota.ChangelogFormatter.format(u.changelog));
                             }
-                            cell.setTextAndValue("Доступно обновление: MoltenGram " + (u != null ? u.version : ""), sub, false);
+                            cell.setTextAndValue((isRu ? "Доступно обновление: MoltenGram " : "Update available: MoltenGram ") + (u != null ? u.version : ""), sub, false);
                         } else {
-                            cell.setTextAndValue(getString(R.string.OpenExteraUpdatesLatest), "Сейчас установлена " + getCurrentVersionString(), false);
+                            cell.setTextAndValue(getString(R.string.OpenExteraUpdatesLatest), (isRu ? "Сейчас установлена " : "Installed: ") + getCurrentVersionString(), false);
                         }
                     }
                     break;
@@ -366,10 +374,10 @@ public class OpenExteraUpdatesActivity extends BaseNekoSettingsActivity implemen
                     TextSettingsCell cell = (TextSettingsCell) holder.itemView;
                     cell.setIcon(0);
                     if (position == versionRow) {
-                        cell.setTextAndValue("Версия MoltenGram", getCurrentVersionString(), true);
+                        cell.setTextAndValue(isRu ? "Версия MoltenGram" : "MoltenGram Version", getCurrentVersionString(), true);
                         cell.setIcon(R.drawable.msg_info);
                     } else if (position == buildNumberRow) {
-                        cell.setTextAndValue("Номер сборки", BuildConfig.VERSION_CODE + " (Telegram " + BuildVars.BUILD_VERSION_STRING + ")", true);
+                        cell.setTextAndValue(isRu ? "Номер сборки" : "Build Number", BuildConfig.VERSION_CODE + " (Telegram " + BuildVars.BUILD_VERSION_STRING + ")", true);
                         cell.setIcon(R.drawable.msg_permissions);
                     } else if (position == autoDownloadRow) {
                         cell.setTextAndValue(getString(R.string.OpenExteraUpdatesAutoDownload), getAutoDownloadModeString(), false);
@@ -381,13 +389,13 @@ public class OpenExteraUpdatesActivity extends BaseNekoSettingsActivity implemen
                     if (position == actionRow) {
                         cell.setColors(Theme.key_featuredStickers_addButton, Theme.key_featuredStickers_addButton);
                         if (otaManager.isInstalling()) {
-                            cell.setTextAndIcon("Установка обновления...", R.drawable.msg_retry, false);
+                            cell.setTextAndIcon(isRu ? "Установка обновления..." : "Installing update...", R.drawable.msg_retry, false);
                         } else if (otaManager.isUpdateAvailable()) {
                             if (otaManager.isDownloaded()) {
                                 cell.setTextAndIcon(getString(R.string.OpenExteraUpdatesInstallNow), R.drawable.baseline_check_circle_24, false);
                             } else if (otaManager.isDownloading()) {
                                 int pct = (int) (otaManager.getDownloadProgress() * 100);
-                                cell.setTextAndIcon(formatString("OpenExteraUpdatesDownloading", R.string.OpenExteraUpdatesDownloading, pct) + " (отмена)", R.drawable.msg_retry, false);
+                                cell.setTextAndIcon(formatString("OpenExteraUpdatesDownloading", R.string.OpenExteraUpdatesDownloading, pct) + (isRu ? " (отмена)" : " (cancel)"), R.drawable.msg_retry, false);
                             } else {
                                 MoltenGramOtaManager.OtaUpdate u = otaManager.getPendingUpdate();
                                 String sizeStr = u != null && u.fileSize > 0 ? " (" + AndroidUtilities.formatFileSize(u.fileSize) + ")" : "";
