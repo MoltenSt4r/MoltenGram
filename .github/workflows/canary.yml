@@ -115,16 +115,25 @@ jobs:
           path: |
             TMessagesProj/build/outputs/apk/staging/*.apk
 
+      - name: Prepare Canary Release Metadata
+        id: release_meta
+        if: ${{ success() && !contains(github.event.head_commit.message, '[skip publish]') }}
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          echo "short_sha=$SHORT_SHA" >> "$GITHUB_OUTPUT"
+          echo "tag=canary-13.3.1-${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+
       - name: Create Canary Pre-Release
         uses: softprops/action-gh-release@v2
         if: ${{ success() && !contains(github.event.head_commit.message, '[skip publish]') }}
         with:
-          tag_name: canary
-          name: MoltenGram Canary (Unstable)
+          tag_name: ${{ steps.release_meta.outputs.tag }}
+          name: MoltenGram 13.3.1 Canary #${{ github.run_number }} (${{ steps.release_meta.outputs.short_sha }})
           prerelease: true
           make_latest: false
           body: |
-            ## 🔥 MoltenGram 13.3.1 Affogato · Canary
+            ## 🔥 MoltenGram 13.3.1 Affogato · Canary `#${{ github.run_number }}` (`${{ steps.release_meta.outputs.short_sha }}`)
+            - **Коммит / Commit:** [`${{ steps.release_meta.outputs.short_sha }}`](${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}) — ${{ github.event.head_commit.message }}
             - **База и AI / Core & AI:** Telegram **13.3.1** (layer 234), MoltenGram Phases 0–4, Gemini Nano & Dictation AI, Android System STT, исправления для Android 17, устранение утечек памяти/OOM и настройка размера окна на десктопе — [Основные](tg://moltengram/general) и [Инструменты](tg://moltengram/tools)
 
             ## 🎨 Интерфейс и оформление / UI & Appearance
