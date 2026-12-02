@@ -23,7 +23,7 @@ import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextCheckCell2;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Cells.TextSettingsCell;
-import org.telegram.ui.Components.DualCameraView;
+import org.telegram.ui.Stories.recorder.DualCameraView;
 import org.telegram.ui.Components.RecyclerListView;
 
 import java.util.ArrayList;
