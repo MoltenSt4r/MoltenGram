@@ -199,7 +199,7 @@ public class Md3FabAppearanceActivity extends BaseNekoSettingsActivity {
 
         // 1. Sticky interactive live preview stage pinned at top
         liveStage = new LiveFabStageView(context);
-        root.addView(liveStage, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 220));
+        root.addView(liveStage, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 260));
 
         // 2. Pinned 3-tab segmented bar + scrollable tab content
         studioController = new StudioTabsController(context);
@@ -368,6 +368,7 @@ public class Md3FabAppearanceActivity extends BaseNekoSettingsActivity {
     private class LiveFabStageView extends FrameLayout {
 
         private final FrameLayout stageCard;
+        private final View mockChatBackdrop;
         private final View scrimView;
         private final LinearLayout speedDialContainer;
         private final List<StageCapsuleView> capsuleViews = new ArrayList<>();
@@ -381,11 +382,14 @@ public class Md3FabAppearanceActivity extends BaseNekoSettingsActivity {
 
         public LiveFabStageView(Context context) {
             super(context);
+            setClipChildren(false);
+            setClipToPadding(false);
             setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
-            setPadding(dp(16), dp(8), dp(16), dp(10));
+            setPadding(dp(16), dp(8), dp(16), dp(8));
 
             stageCard = new FrameLayout(context);
-            stageCard.setClipChildren(true);
+            stageCard.setClipChildren(false);
+            stageCard.setClipToPadding(false);
             stageCard.setClipToOutline(true);
             stageCard.setOutlineProvider(new android.view.ViewOutlineProvider() {
                 @Override
@@ -394,6 +398,45 @@ public class Md3FabAppearanceActivity extends BaseNekoSettingsActivity {
                 }
             });
             addView(stageCard, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+
+            mockChatBackdrop = new View(context) {
+                private final Paint rowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                private final RectF barRect = new RectF();
+
+                @Override
+                protected void onDraw(Canvas canvas) {
+                    int w = getWidth();
+                    int h = getHeight();
+                    if (w <= 0 || h <= 0) return;
+                    int baseColor = getThemedColor(Theme.key_windowBackgroundWhiteBlackText);
+                    int avatarColor = Theme.multAlpha(baseColor, 0.065f);
+                    int titleColor = Theme.multAlpha(baseColor, 0.075f);
+                    int subColor = Theme.multAlpha(baseColor, 0.045f);
+                    float padX = dp(16);
+                    float avatarR = dp(18);
+                    float rowH = dp(52);
+                    float startY = dp(18);
+                    float[] titleWidths = {0.42f, 0.34f, 0.48f, 0.30f};
+                    float[] subWidths = {0.58f, 0.46f, 0.52f, 0.40f};
+                    for (int i = 0; i < 4; i++) {
+                        float cy = startY + i * rowH + avatarR;
+                        if (cy - avatarR > h - dp(12)) break;
+                        rowPaint.setColor(avatarColor);
+                        canvas.drawCircle(padX + avatarR, cy, avatarR, rowPaint);
+
+                        float textLeft = padX + avatarR * 2f + dp(12);
+                        float availW = Math.max(dp(40), w - textLeft - dp(24));
+                        rowPaint.setColor(titleColor);
+                        barRect.set(textLeft, cy - dp(10), textLeft + availW * titleWidths[i], cy - dp(2));
+                        canvas.drawRoundRect(barRect, dp(4), dp(4), rowPaint);
+
+                        rowPaint.setColor(subColor);
+                        barRect.set(textLeft, cy + dp(4), textLeft + availW * subWidths[i], cy + dp(11));
+                        canvas.drawRoundRect(barRect, dp(3.5f), dp(3.5f), rowPaint);
+                    }
+                }
+            };
+            stageCard.addView(mockChatBackdrop, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
             scrimView = new View(context);
             scrimView.setBackgroundColor(ColorUtils.setAlphaComponent(Color.BLACK, 110));
@@ -639,6 +682,7 @@ public class Md3FabAppearanceActivity extends BaseNekoSettingsActivity {
             surface.setColor(ColorUtils.blendARGB(windowBg, dark ? Color.WHITE : Color.BLACK, dark ? 0.05f : 0.03f));
             surface.setStroke(dp(1), Theme.multAlpha(primaryText, 0.08f));
             stageCard.setBackground(surface);
+            mockChatBackdrop.invalidate();
             rebuildCapsules();
             applyFabVisuals(false);
             updateOverlayControls();
@@ -695,12 +739,12 @@ public class Md3FabAppearanceActivity extends BaseNekoSettingsActivity {
             boolean isLeft = AppearanceConfig.fabAlignment() == AppearanceConfig.FAB_ALIGN_LEFT;
             boolean isEdge = AppearanceConfig.subFabAlignment() == AppearanceConfig.SUB_FAB_ALIGN_EDGE;
 
-            int bottomMarginDp = 14;
+            int bottomMarginDp = 12;
             int sideMarginDp = 14;
             int mainDisplayDp = scaledFabDp(Math.max(AppearanceConfig.fabSize(), AppearanceConfig.fabActiveSize()));
-            int mainBoxDp = Math.max(54, mainDisplayDp + 8);
+            int mainBoxDp = Math.max(48, mainDisplayDp + 8);
             int subDisplayDp = scaledSubFabDp(AppearanceConfig.subFabSize());
-            int subBoxDp = Math.max(40, subDisplayDp + 8);
+            int subBoxDp = Math.max(38, subDisplayDp + 8);
 
             // Main FAB
             FrameLayout.LayoutParams mainLp = (FrameLayout.LayoutParams) mainFabView.getLayoutParams();
@@ -754,7 +798,7 @@ public class Md3FabAppearanceActivity extends BaseNekoSettingsActivity {
                         R.drawable.msg_list, "+" + hiddenCount, true);
                 capsuleViews.add(morePill);
                 speedDialContainer.addView(morePill, LayoutHelper.createLinear(
-                        LayoutHelper.WRAP_CONTENT, 28, isLeft ? Gravity.LEFT : Gravity.RIGHT, 0, 0, 0, 5));
+                        LayoutHelper.WRAP_CONTENT, 26, isLeft ? Gravity.LEFT : Gravity.RIGHT, 0, 0, 0, 4));
             }
 
             for (int i = startIndex; i < total; i++) {
@@ -767,7 +811,7 @@ public class Md3FabAppearanceActivity extends BaseNekoSettingsActivity {
                 capsuleViews.add(pill);
                 boolean isLast = (i == total - 1);
                 speedDialContainer.addView(pill, LayoutHelper.createLinear(
-                        LayoutHelper.WRAP_CONTENT, 32, isLeft ? Gravity.LEFT : Gravity.RIGHT, 0, 0, 0, isLast ? 0 : 6));
+                        LayoutHelper.WRAP_CONTENT, 30, isLeft ? Gravity.LEFT : Gravity.RIGHT, 0, 0, 0, isLast ? 0 : 5));
             }
         }
 
@@ -802,11 +846,11 @@ public class Md3FabAppearanceActivity extends BaseNekoSettingsActivity {
     }
 
     private static int scaledFabDp(int rawDp) {
-        return Math.round(Math.max(32f, Math.min(68f, rawDp * 0.78f)));
+        return Math.round(Math.max(34f, Math.min(66f, rawDp * 0.74f)));
     }
 
     private static int scaledSubFabDp(int rawDp) {
-        return Math.round(Math.max(26f, Math.min(54f, rawDp * 0.76f)));
+        return Math.round(Math.max(26f, Math.min(50f, rawDp * 0.72f)));
     }
 
     private class StageCapsuleView extends LinearLayout {
@@ -916,6 +960,7 @@ public class Md3FabAppearanceActivity extends BaseNekoSettingsActivity {
             glassStrokePaint.setStrokeWidth(dp(1.25f));
             setClickable(true);
             setFocusable(true);
+            setClipToOutline(false);
             setElevation(dp(4));
         }
 

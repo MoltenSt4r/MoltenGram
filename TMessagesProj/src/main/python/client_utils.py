@@ -16,6 +16,7 @@ around hook callbacks, work posted via ``run_on_queue`` from them and
 import os
 import sys
 import threading
+import weakref
 from contextlib import contextmanager
 
 # Make sibling top-level modules importable regardless of interpreter setup.
@@ -312,6 +313,57 @@ def run_on_queue(fn, queue_name: str = PLUGINS_QUEUE, delay: int = 0, *,
 
 # TL requests
 
+class _SubclassableDynamicProxy:
+    """Base for SDK dynamic_proxy wrappers that plugins may subclass freely.
+
+    Chaquopy's ProxyClass.__new__ rejects multi-level inheritance from a
+    dynamic_proxy subclass (`TypeError: dynamic_proxy must be used first in
+    class bases`). Keeping the SDK class a normal Python type and synthesizing
+    a cached `(dynamic_proxy(iface), cls)` proxy class at instantiation time
+    lets plugins subclass `NotificationCenterDelegate` and `RequestCallback`
+    to any depth while preserving `isinstance()` and Java interface dispatch.
+    """
+
+    _proxy_base_factory = None
+    _proxy_class_cache = None
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        if "_exteraless_proxy_cls" not in cls.__dict__ and cls._proxy_class_cache is None:
+            cls._proxy_class_cache = weakref.WeakKeyDictionary()
+
+    def __new__(cls, *args, **kwargs):
+        if "_exteraless_proxy_cls" in cls.__dict__:
+            return super().__new__(cls)
+        cache = cls._proxy_class_cache
+        if cache is None:
+            cache = weakref.WeakKeyDictionary()
+            cls._proxy_class_cache = cache
+        proxy_cls = cache.get(cls)
+        if proxy_cls is None:
+            factory = cls._proxy_base_factory
+            base = factory() if factory is not None else object
+            if base is object:
+                return object.__new__(cls)
+
+            def _proxy_init(self, *a, **kw):
+                base.__init__(self)
+                if cls.__init__ is not object.__init__:
+                    cls.__init__(self, *a, **kw)
+
+            proxy_cls = type(
+                f"{cls.__name__}_JavaProxy",
+                (base, cls),
+                {
+                    "_exteraless_proxy_cls": True,
+                    "__module__": cls.__module__,
+                    "__init__": _proxy_init,
+                },
+            )
+            cache[cls] = proxy_cls
+        return proxy_cls.__mro__[1].__new__(proxy_cls)
+
+
 def _request_delegate_base():
     try:
         from java import dynamic_proxy
@@ -320,7 +372,7 @@ def _request_delegate_base():
         return object
 
 
-class RequestCallback(_request_delegate_base()):
+class RequestCallback(_SubclassableDynamicProxy):
     """Wrap ``fn(response, error)`` as a Java ``RequestDelegate``.
 
     Plugins use this in two ways, both supported:
@@ -335,6 +387,7 @@ class RequestCallback(_request_delegate_base()):
     target the account the request was sent on.
     """
 
+    _proxy_base_factory = staticmethod(_request_delegate_base)
     _exteraless_request_delegate = True
 
     def __init__(self, fn, account=None):
@@ -1228,7 +1281,7 @@ def _notification_delegate_base():
         return object
 
 
-class NotificationCenterDelegate(_notification_delegate_base()):
+class NotificationCenterDelegate(_SubclassableDynamicProxy):
     """Python base for NotificationCenter.NotificationCenterDelegate.
 
     The instance itself is the Java delegate: pass it straight to
@@ -1240,6 +1293,8 @@ class NotificationCenterDelegate(_notification_delegate_base()):
     didReceivedNotification — bind explicitly with get_client(account)
     (PLUGINS-API.md §4.1).
     """
+
+    _proxy_base_factory = staticmethod(_notification_delegate_base)
 
     def didReceivedNotification(self, id, account, args):
         """Override in a subclass. `args` is a Java Object[] array."""

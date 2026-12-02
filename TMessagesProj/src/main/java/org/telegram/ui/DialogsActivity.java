@@ -4358,6 +4358,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         });
 
         ContentView contentView = new ContentView(context);
+        contentView.setClipChildren(false);
+        contentView.setClipToPadding(false);
         fragmentView = contentView;
 
         final PointF tmpPoint = new PointF();
@@ -5087,6 +5089,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         searchTabsAndFiltersLayout.addView(filtersView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP));
 
         floatingButtonStories = new FragmentFloatingButton(context, resourceProvider, true);
+        floatingButtonStories.setClipChildren(false);
+        floatingButtonStories.setClipToPadding(false);
         floatingButtonStories.setContentDescription(getString(R.string.StoryPrivacyButtonPost));
         floatingButtonStories.setImageResource(R.drawable.camera);
         floatingButtonStories.setGlassFactory(iBlur3FactoryLiquidGlass);
@@ -5099,9 +5103,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         contentView.addView(floatingButtonStories, FragmentFloatingButton.createSubButtonLayoutParams());
 
         floatingButton3 = new FragmentFloatingButton(context, resourceProvider);
+        floatingButton3.setClipChildren(false);
+        floatingButton3.setClipToPadding(false);
         floatingButton3.setGlassFactory(iBlur3FactoryLiquidGlass);
 
         speedDialView = new app.exteraless.components.Md3SpeedDialView(context, this, floatingButton3, floatingButtonStories, resourceProvider);
+        speedDialView.setClipChildren(false);
+        speedDialView.setClipToPadding(false);
         speedDialView.setGlassFactories(iBlur3FactoryLiquidGlass, iBlur3FactoryBlur);
         contentView.addView(speedDialView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
@@ -9511,7 +9519,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     private void updateFloatingButtonOffset() {
         if (hasMainTabs && MainTabsLayout.isBottomNavigationVisible()) {
-            additionFloatingButtonOffset = dp(app.exteraless.appearance.MainTabsUiHelper.getTabsFabOffsetDp());
+            additionFloatingButtonOffset = Math.max(-dp(6), dp(app.exteraless.appearance.MainTabsUiHelper.getTabsFabOffsetDp()));
             additionNavigationBarHeight = (!MainTabsLayout.isBottomNavigationFloating() && !MainTabsLayout.isBottomNavigationExpressive()) ? dp(app.exteraless.appearance.MainTabsUiHelper.getTabsViewHeightDp()) : 0;
         }
         final boolean speedDialOpen = speedDialView != null && speedDialView.isOpen();

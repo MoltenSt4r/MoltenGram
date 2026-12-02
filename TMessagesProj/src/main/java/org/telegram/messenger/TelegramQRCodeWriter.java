@@ -355,15 +355,15 @@ public final class TelegramQRCodeWriter {
             float cr = imageSize / 2f;
             canvas.drawCircle(cx, cy, cr, centerPaint);
             try {
-                Drawable icon = ContextCompat.getDrawable(ApplicationLoader.applicationContext, R.drawable.splash_icon);
+                Drawable icon = ContextCompat.getDrawable(ApplicationLoader.applicationContext, R.drawable.exteraless_notification);
                 if (icon == null) {
-                    icon = ContextCompat.getDrawable(ApplicationLoader.applicationContext, R.drawable.moltengram_icon_foreground);
+                    icon = ContextCompat.getDrawable(ApplicationLoader.applicationContext, R.drawable.notification);
                 }
                 if (icon != null) {
                     icon = icon.mutate();
                     icon.setColorFilter(new PorterDuffColorFilter(app.exteraless.appearance.AppearanceConfig.contrastOnAccent(color1), PorterDuff.Mode.SRC_IN));
-                    int pad = (int) (cr * 0.25f);
-                    icon.setBounds((int) (cx - cr + pad), (int) (cy - cr + pad), (int) (cx + cr - pad), (int) (cy + cr - pad));
+                    int pad = Math.round(cr * 0.24f);
+                    icon.setBounds(Math.round(cx - cr + pad), Math.round(cy - cr + pad), Math.round(cx + cr - pad), Math.round(cy + cr - pad));
                     icon.draw(canvas);
                 }
             } catch (Exception ignore) {}
@@ -709,15 +709,15 @@ public final class TelegramQRCodeWriter {
             float cr = imageSize / 2f;
             canvas.drawCircle(cx, cy, cr, centerPaint);
             try {
-                Drawable icon = ContextCompat.getDrawable(ApplicationLoader.applicationContext, R.drawable.splash_icon);
+                Drawable icon = ContextCompat.getDrawable(ApplicationLoader.applicationContext, R.drawable.exteraless_notification);
                 if (icon == null) {
-                    icon = ContextCompat.getDrawable(ApplicationLoader.applicationContext, R.drawable.moltengram_icon_foreground);
+                    icon = ContextCompat.getDrawable(ApplicationLoader.applicationContext, R.drawable.notification);
                 }
                 if (icon != null) {
                     icon = icon.mutate();
                     icon.setColorFilter(new PorterDuffColorFilter(app.exteraless.appearance.AppearanceConfig.contrastOnAccent(color), PorterDuff.Mode.SRC_IN));
-                    int pad = (int) (cr * 0.25f);
-                    icon.setBounds((int) (cx - cr + pad), (int) (cy - cr + pad), (int) (cx + cr - pad), (int) (cy + cr - pad));
+                    int pad = Math.round(cr * 0.24f);
+                    icon.setBounds(Math.round(cx - cr + pad), Math.round(cy - cr + pad), Math.round(cx + cr - pad), Math.round(cy + cr - pad));
                     icon.draw(canvas);
                 }
             } catch (Exception ignore) {}

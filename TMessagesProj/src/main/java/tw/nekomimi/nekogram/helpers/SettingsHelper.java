@@ -31,8 +31,6 @@ import app.exteraless.appearance.ChipFoldersSettingsActivity;
 import app.exteraless.chats.TextAnimationSettingsActivity;
 import app.exteraless.icons.IconPacksActivity;
 import app.exteraless.pillstack.pills.weather.WeatherSettingsActivity;
-import app.exteraless.settings.OpenExteraCloudActivity;
-import app.exteraless.settings.OpenExteraGlyphActivity;
 import app.exteraless.pillstack.PillStackSettingsActivity;
 import app.exteraless.player.PlayerSettingsActivity;
 import app.exteraless.plugins.ui.PluginStoreSettingsActivity;
@@ -97,7 +95,6 @@ public class SettingsHelper {
         SEARCH_TITLE_ALIASES.put("OEAppearance:md3NavBar", "OEAppearanceMd3NavBar");
         SEARCH_TITLE_ALIASES.put("OEAppearance:md3ListItems", "OEAppearanceM3ListItems");
         SEARCH_TITLE_ALIASES.put("OEAppearance:fabStudio", "OEFabStudioTitle");
-        SEARCH_TITLE_ALIASES.put("OEAppearance:controlsPreview", "OEAppearanceControlsPreview");
         SEARCH_TITLE_ALIASES.put("OEAppearance:liquidGlass", "SG_GlassSettings");
         SEARCH_TITLE_ALIASES.put("OEAppearance:iosStyles", "OEAppearanceIosDesign");
         SEARCH_TITLE_ALIASES.put("OEAppearance:iosNavBar", "OEAppearanceIosNavigationBarStyle");

@@ -3946,15 +3946,15 @@ public class QrShareView extends View {
             fill.setColor(centerBg);
             c.drawCircle(lcx, lcy, lr, fill);
             try {
-                Drawable moltenLogo = d(R.drawable.splash_icon);
+                Drawable moltenLogo = d(R.drawable.exteraless_notification);
                 if (moltenLogo == null) {
-                    moltenLogo = d(R.drawable.moltengram_icon_foreground);
+                    moltenLogo = d(R.drawable.notification);
                 }
                 if (moltenLogo != null) {
                     moltenLogo = moltenLogo.mutate();
                     moltenLogo.setColorFilter(new PorterDuffColorFilter(AppearanceConfig.contrastOnAccent(centerBg), PorterDuff.Mode.SRC_IN));
-                    int lpad = (int) (lr * 0.25f);
-                    moltenLogo.setBounds((int) (lcx - lr + lpad), (int) (lcy - lr + lpad), (int) (lcx + lr - lpad), (int) (lcy + lr - lpad));
+                    int lpad = Math.round(lr * 0.24f);
+                    moltenLogo.setBounds(Math.round(lcx - lr + lpad), Math.round(lcy - lr + lpad), Math.round(lcx + lr - lpad), Math.round(lcy + lr - lpad));
                     moltenLogo.draw(c);
                 }
             } catch (Exception ignore) {}

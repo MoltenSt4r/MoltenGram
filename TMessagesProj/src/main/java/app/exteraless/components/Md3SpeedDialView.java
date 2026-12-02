@@ -173,7 +173,7 @@ public class Md3SpeedDialView extends FrameLayout {
         new IconChoice("location", R.drawable.msg_location, "Геолокация", "карта местоположение pin map gps location"),
         new IconChoice("pin", R.drawable.msg_pin, "Закрепить", "булавка pin unpin"),
         new IconChoice("archive", R.drawable.msg_archive, "Архив", "скрыть коробка box archive"),
-        new IconChoice("send", R.drawable.msg_send, "Отправить", "самолетик письмо send plane"),
+        new IconChoice("send", R.drawable.exteraless_notification, "MoltenGram", "moltengram логотип бренд отправить самолетик письмо send plane brand logo"),
         new IconChoice("contacts", R.drawable.msg_contacts, "Контакты", "люди друзья user person contacts"),
         new IconChoice("profile", R.drawable.msg_openprofile, "Профиль", "аккаунт юзер profile user account"),
         new IconChoice("help", R.drawable.msg_help, "Помощь", "вопрос справка faq question help"),
@@ -400,6 +400,8 @@ public class Md3SpeedDialView extends FrameLayout {
         this.mainFab = mainFab;
         this.storiesFab = storiesFab;
         this.resourcesProvider = resourcesProvider;
+        setClipChildren(false);
+        setClipToPadding(false);
 
         scrimView = new FrameLayout(context);
         scrimView.setBackgroundColor(ColorUtils.setAlphaComponent(Color.BLACK, 140));
@@ -413,7 +415,8 @@ public class Md3SpeedDialView extends FrameLayout {
         itemsContainer.setClipChildren(false);
         itemsContainer.setClipToPadding(false);
         int navOffset = activity != null ? activity.getFloatingButtonBottomOffset() : 0;
-        int initialBottomMargin = Math.max(dp(70), navOffset + dp(14 + 56 + 10));
+        int topFabSize = Math.max(AppearanceConfig.fabSize(), AppearanceConfig.fabActiveSize());
+        int initialBottomMargin = Math.max(dp(70), navOffset + dp(14 + topFabSize + 10));
         addView(itemsContainer, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT,
                 (isLeft ? Gravity.LEFT : Gravity.RIGHT) | Gravity.BOTTOM, isLeft ? 20 : 0, 0, isLeft ? 0 : 20, initialBottomMargin));
 
@@ -443,11 +446,12 @@ public class Md3SpeedDialView extends FrameLayout {
         FrameLayout.LayoutParams containerLp = (FrameLayout.LayoutParams) itemsContainer.getLayoutParams();
         if (containerLp != null) {
             int navOffset = activity != null ? activity.getFloatingButtonBottomOffset() : 0;
-            int minMargin = navOffset + dp(14 + 56 + 10);
+            int topFabSize = Math.max(AppearanceConfig.fabSize(), AppearanceConfig.fabActiveSize());
+            int minMargin = navOffset + dp(14 + topFabSize + 10);
             containerLp.gravity = (isLeft ? Gravity.LEFT : Gravity.RIGHT) | Gravity.BOTTOM;
             containerLp.leftMargin = isLeft ? dp(20) : 0;
             containerLp.rightMargin = isLeft ? 0 : dp(20);
-            containerLp.bottomMargin = Math.max(containerLp.bottomMargin, minMargin);
+            containerLp.bottomMargin = minMargin;
             itemsContainer.setLayoutParams(containerLp);
         }
 

@@ -382,6 +382,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
     protected void updateRows() {
         super.updateRows();
 
+        // 1. Messages & Bubbles (Stickers, Messages, Reactions, Double Tap)
         stickerSizeRow = addRow("stickerSize");
         hideTimeOnStickersRow = addRow("hideTimeOnStickers");
         repliesGroupRow = addRow("replies");
@@ -398,93 +399,18 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         stickerShapeRow = addRow("stickerShape");
         stickerShapeDividerRow = addRow();
 
-        linksHeaderRow = addRow("linksHeader");
-        aiChatRow = addRow("aiChat");
-        chatSettingsRow = addRow("chatSettings");
-        linksDividerRow = addRow();
-
-        stickersHeaderRow = addRow("stickersHeader");
-        disableTrendingRow = addRow("disableTrending", "DisableTrending");
-        customEmojiWithoutPremiumRow = addRow(NaConfig.INSTANCE.getCustomEmojiForNonPremium().getKey());
-        lockedEmojiAsStickerRow = addRow(NaConfig.INSTANCE.getSendLockedCustomEmojiAsSticker().getKey());
-        unlimitedGroupRow = addRow("unlimited", "unlimitedRecentStickers");
-        if (unlimitedExpanded) {
-            unlimitedStickersRow = addRow();
-            unlimitedGifsRow = addRow();
-        } else {
-            unlimitedStickersRow = unlimitedGifsRow = -1;
-        }
-        hideReactionsGroupRow = addRow("hideReactions");
-        if (hideReactionsExpanded) {
-            hideReactionsChannelsRow = addRow();
-            hideReactionsGroupsRow = addRow();
-            hideReactionsPrivateRow = addRow();
-        } else {
-            hideReactionsChannelsRow = hideReactionsGroupsRow = hideReactionsPrivateRow = -1;
-        }
-        stickersDividerRow = addRow();
-
-        doubleTapHeaderRow = addRow("doubleTapHeader");
-        doubleTapRow = addRow("doubleTapPreview");
-        doubleTapIncomingRow = addRow("doubleTapIncoming");
-        doubleTapOutgoingRow = addRow("doubleTapOutgoing");
-        if (NaConfig.INSTANCE.getDoubleTapAction().Int() == DoubleTap.DOUBLE_TAP_ACTION_SEND_REACTIONS
-                || NaConfig.INSTANCE.getDoubleTapActionOut().Int() == DoubleTap.DOUBLE_TAP_ACTION_SEND_REACTIONS) {
-            doubleTapReactionRow = addRow("doubleTapReaction");
-        } else {
-            doubleTapReactionRow = -1;
-        }
-        swipeActionsRow = addRow("swipeActions");
-        doubleTapDividerRow = addRow();
-
-        chatsHeaderRow = addRow("chatsHeader");
-        bottomButtonRow = addRow("bottomButton");
-        adminShortcutsRow = addRow("adminShortcuts");
-        quickTransitionGroupRow = addRow("quickTransition");
-        if (quickTransitionExpanded) {
-            quickTransitionChannelsRow = addRow();
-            quickTransitionTopicsRow = addRow();
-        } else {
-            quickTransitionChannelsRow = quickTransitionTopicsRow = -1;
-        }
-        voiceChangerRow = addRow("voiceChanger");
-        textAnimationRow = addRow("textAnimation");
-        coloredTextRow = addRow("coloredText");
-        botProfileSyncRow = addRow("botProfileSync");
-        customEmojiStatusRow = addRow("customEmojiStatus");
-        freeProfileAppearanceRow = addRow("freeProfileAppearance");
-        disableGreetingRow = addRow("disableGreeting");
-        deleteChatForBothSidesRow = addRow("deleteChatForBothSides", "DeleteChatForBothSides");
-        hideKeyboardOnScrollRow = addRow("hideKeyboardOnScroll");
-        disableGlobalSearchRow = addRow("disableGlobalSearch");
-        addCommaRow = addRow("addCommaAfterMention");
-        disableMarkdownRow = addRow("disableMarkdown");
-        inlineMathRow = addRow("inlineMathResult");
-        inlineMathSettingsRow = addRow("inlineMathSettings");
-        hideSendAsPeerRow = addRow("hideSendAsPeer");
-        tapToSwitchRecordRow = addRow("tapToSwitchRecord", "UseChatAttachEnterMenu");
-        keepAttachButtonRow = addRow("keepAttachButton");
-        autoRunWidgetsRow = addRow("autoRunWidgets");
-        chatsDividerRow = addRow();
-
-        commandsHeaderRow = addRow("commandsHeader");
-        pluginCommandSuggestionsRow = addRow("pluginCommandSuggestions");
-        pluginCommandPrefixesRow = OpenExteraConfig.pluginCommandSuggestions.Bool() ? addRow("pluginCommandPrefixes") : -1;
-        customCommandsRow = OpenExteraConfig.pluginCommandSuggestions.Bool() ? addRow("customCommands") : -1;
-        commandsDividerRow = addRow();
-
         messagesHeaderRow = addRow("messagesHeader");
         removeMessageTailRow = addRow("removeMessageTail");
         md3ChatInputRow = -1;
         incomingMessageAnimationRow = addRow("incomingMessageAnimation");
         outgoingMessageAnimationRow = addRow("outgoingMessageAnimation");
         replaceEditedRow = addRow("replaceEdited");
+        dateOfForwardedMsgRow = addRow("dateOfForwardedMsg", "DateOfForwardedMsg");
         showOnlineStatusRow = addRow("showOnlineStatus");
+        showResultsBeforeVotingRow = addRow("showResultsBeforeVoting");
         hideShareButtonRow = addRow("hideShareButton");
         hideGiftButtonRow = addRow("hideGiftButton");
         hideSearchButtonRow = addRow("hideSearchButton");
-        showResultsBeforeVotingRow = addRow("showResultsBeforeVoting");
-        dateOfForwardedMsgRow = addRow("dateOfForwardedMsg", "DateOfForwardedMsg");
         chatMenuGroupRow = addRow("chatMenu");
         if (chatMenuExpanded) {
             chatMenuAdminsRow = addRow();
@@ -592,37 +518,91 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         groupedMessageMenuRow = addRow("groupedMessageMenu");
         messagesDividerRow = addRow();
 
-        linkConfirmationsHeaderRow = addRow("linkConfirmationsHeader");
-        fixLinkPreviewRow = addRow("fixLinkPreview", "FixLinkPreview");
-        disableLinkPreviewRow = addRow("disableLinkPreviewByDefault", "DisableLinkPreviewByDefault");
-        openLinkConfirmationRow = addRow("openLinkConfirmation", "SkipOpenLinkConfirm", "ConfirmAllLinks");
-        askWhenGroupRow = addRow("askWhen", "confirmAVMessage", "ConfirmAVMessage", "askBeforeCalling",
-                "AskBeforeCalling", "repeatConfirm", "DisableClickCommandToSend");
-        if (askWhenExpanded) {
-            confirmAVMessageRow = NekoConfig.useChatAttachMediaMenu.Bool() ? -1 : addRow();
-            askBeforeCallRow = addRow();
-            repeatConfirmRow = addRow();
-            disableClickCommandToSendRow = addRow();
+        stickersHeaderRow = addRow("stickersHeader");
+        disableTrendingRow = addRow("disableTrending", "DisableTrending");
+        customEmojiWithoutPremiumRow = addRow(NaConfig.INSTANCE.getCustomEmojiForNonPremium().getKey());
+        lockedEmojiAsStickerRow = addRow(NaConfig.INSTANCE.getSendLockedCustomEmojiAsSticker().getKey());
+        unlimitedGroupRow = addRow("unlimited", "unlimitedRecentStickers");
+        if (unlimitedExpanded) {
+            unlimitedStickersRow = addRow();
+            unlimitedGifsRow = addRow();
         } else {
-            confirmAVMessageRow = askBeforeCallRow = repeatConfirmRow = disableClickCommandToSendRow = -1;
+            unlimitedStickersRow = unlimitedGifsRow = -1;
         }
-        stripTrackingGroupRow = addRow("stripTracking");
-        if (stripTrackingExpanded) {
-            stripTrackingOpenRow = addRow();
-            stripTrackingPasteRow = addRow();
+        hideReactionsGroupRow = addRow("hideReactions");
+        if (hideReactionsExpanded) {
+            hideReactionsChannelsRow = addRow();
+            hideReactionsGroupsRow = addRow();
+            hideReactionsPrivateRow = addRow();
         } else {
-            stripTrackingOpenRow = stripTrackingPasteRow = -1;
+            hideReactionsChannelsRow = hideReactionsGroupsRow = hideReactionsPrivateRow = -1;
         }
-        trackingFilterRow = addRow("trackingFilter");
-        linkConfirmationsDividerRow = addRow();
+        stickersDividerRow = addRow();
 
-        channelPostsHeaderRow = addRow("channelPostsHeader");
-        wideChannelPostsPreviewRow = addRow("wideChannelPostsPreview");
-        wideChannelPostsRow = addRow("wideChannelPosts");
-        wideFeedPostsRow = addRow("wideFeedPosts");
-        feedInChatMenuRow = addRow("feedInChatMenu");
-        feedSettingsRow = addRow("feedSettings");
-        channelPostsDividerRow = addRow();
+        doubleTapHeaderRow = addRow("doubleTapHeader");
+        doubleTapRow = addRow("doubleTapPreview");
+        doubleTapIncomingRow = addRow("doubleTapIncoming");
+        doubleTapOutgoingRow = addRow("doubleTapOutgoing");
+        if (NaConfig.INSTANCE.getDoubleTapAction().Int() == DoubleTap.DOUBLE_TAP_ACTION_SEND_REACTIONS
+                || NaConfig.INSTANCE.getDoubleTapActionOut().Int() == DoubleTap.DOUBLE_TAP_ACTION_SEND_REACTIONS) {
+            doubleTapReactionRow = addRow("doubleTapReaction");
+        } else {
+            doubleTapReactionRow = -1;
+        }
+        swipeActionsRow = addRow("swipeActions");
+        doubleTapDividerRow = addRow();
+
+        // 2. Input & Quick Results
+        chatsHeaderRow = addRow("chatsHeader");
+        inlineMathRow = addRow("inlineMathResult");
+        inlineMathSettingsRow = addRow("inlineMathSettings");
+        disableMarkdownRow = addRow("disableMarkdown");
+        addCommaRow = addRow("addCommaAfterMention");
+        textAnimationRow = addRow("textAnimation");
+        coloredTextRow = addRow("coloredText");
+        bottomButtonRow = addRow("bottomButton");
+        adminShortcutsRow = addRow("adminShortcuts");
+        quickTransitionGroupRow = addRow("quickTransition");
+        if (quickTransitionExpanded) {
+            quickTransitionChannelsRow = addRow();
+            quickTransitionTopicsRow = addRow();
+        } else {
+            quickTransitionChannelsRow = quickTransitionTopicsRow = -1;
+        }
+        tapToSwitchRecordRow = addRow("tapToSwitchRecord", "UseChatAttachEnterMenu");
+        keepAttachButtonRow = addRow("keepAttachButton");
+        hideKeyboardOnScrollRow = addRow("hideKeyboardOnScroll");
+        disableGlobalSearchRow = addRow("disableGlobalSearch");
+        disableGreetingRow = addRow("disableGreeting");
+        deleteChatForBothSidesRow = addRow("deleteChatForBothSides", "DeleteChatForBothSides");
+        autoRunWidgetsRow = addRow("autoRunWidgets");
+        botProfileSyncRow = addRow("botProfileSync");
+        customEmojiStatusRow = addRow("customEmojiStatus");
+        freeProfileAppearanceRow = addRow("freeProfileAppearance");
+        hideSendAsPeerRow = addRow("hideSendAsPeer");
+        chatsDividerRow = addRow();
+
+        commandsHeaderRow = addRow("commandsHeader");
+        pluginCommandSuggestionsRow = addRow("pluginCommandSuggestions");
+        pluginCommandPrefixesRow = OpenExteraConfig.pluginCommandSuggestions.Bool() ? addRow("pluginCommandPrefixes") : -1;
+        customCommandsRow = OpenExteraConfig.pluginCommandSuggestions.Bool() ? addRow("customCommands") : -1;
+        commandsDividerRow = addRow();
+
+        // 3. Voice, Video & Media
+        transcribeHeaderRow = addRow("transcribeHeader");
+        voiceChangerRow = addRow("voiceChanger");
+        transcribeProviderRow = addRow("transcribeProvider", "TranscribeProviderShort");
+        cloudflareCredentialsRow = addRow("cloudflareCredentials", "CloudflareCredentials");
+        geminiApiKeyRow = addRow("llmProviderGeminiKey", "LlmProviderGeminiKey");
+        openAiCredentialsRow = NaConfig.INSTANCE.getTranscribeProvider().Int() == TranscribeHelper.TRANSCRIBE_OPENAI
+                ? addRow("transcribeProviderOpenAI", "TranscribeProviderOpenAI") : -1;
+        voskModelsRow = NaConfig.INSTANCE.getTranscribeProvider().Int() == TranscribeHelper.TRANSCRIBE_VOSK
+                ? addRow("voskModels", "VoskModelsShort") : -1;
+        groqApiKeyRow = NaConfig.INSTANCE.getTranscribeProvider().Int() == TranscribeHelper.TRANSCRIBE_GROQ
+                ? addRow("groqApiKey", "LlmProviderGroqKey") : -1;
+        systemSttServiceRow = NaConfig.INSTANCE.getTranscribeProvider().Int() == TranscribeHelper.TRANSCRIBE_SYSTEM
+                ? addRow("systemSttService", "SystemSttService") : -1;
+        transcribeDividerRow = addRow();
 
         cameraHeaderRow = addRow("cameraHeader");
         cameraTypeRow = addRow("cameraType");
@@ -689,19 +669,44 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         }
         videosDividerRow = addRow();
 
-        transcribeHeaderRow = addRow("transcribeHeader");
-        transcribeProviderRow = addRow("transcribeProvider", "TranscribeProviderShort");
-        cloudflareCredentialsRow = addRow("cloudflareCredentials", "CloudflareCredentials");
-        geminiApiKeyRow = addRow("llmProviderGeminiKey", "LlmProviderGeminiKey");
-        openAiCredentialsRow = NaConfig.INSTANCE.getTranscribeProvider().Int() == TranscribeHelper.TRANSCRIBE_OPENAI
-                ? addRow("transcribeProviderOpenAI", "TranscribeProviderOpenAI") : -1;
-        voskModelsRow = NaConfig.INSTANCE.getTranscribeProvider().Int() == TranscribeHelper.TRANSCRIBE_VOSK
-                ? addRow("voskModels", "VoskModelsShort") : -1;
-        groqApiKeyRow = NaConfig.INSTANCE.getTranscribeProvider().Int() == TranscribeHelper.TRANSCRIBE_GROQ
-                ? addRow("groqApiKey", "LlmProviderGroqKey") : -1;
-        systemSttServiceRow = NaConfig.INSTANCE.getTranscribeProvider().Int() == TranscribeHelper.TRANSCRIBE_SYSTEM
-                ? addRow("systemSttService", "SystemSttService") : -1;
-        transcribeDividerRow = addRow();
+        // 4. Channel Feed & Forums
+        channelPostsHeaderRow = addRow("channelPostsHeader");
+        wideChannelPostsPreviewRow = addRow("wideChannelPostsPreview");
+        wideChannelPostsRow = addRow("wideChannelPosts");
+        wideFeedPostsRow = addRow("wideFeedPosts");
+        feedInChatMenuRow = addRow("feedInChatMenu");
+        feedSettingsRow = addRow("feedSettings");
+        channelPostsDividerRow = addRow();
+
+        // 5. Confirmations & Misc
+        linkConfirmationsHeaderRow = addRow("linkConfirmationsHeader");
+        fixLinkPreviewRow = addRow("fixLinkPreview", "FixLinkPreview");
+        disableLinkPreviewRow = addRow("disableLinkPreviewByDefault", "DisableLinkPreviewByDefault");
+        openLinkConfirmationRow = addRow("openLinkConfirmation", "SkipOpenLinkConfirm", "ConfirmAllLinks");
+        askWhenGroupRow = addRow("askWhen", "confirmAVMessage", "ConfirmAVMessage", "askBeforeCalling",
+                "AskBeforeCalling", "repeatConfirm", "DisableClickCommandToSend");
+        if (askWhenExpanded) {
+            confirmAVMessageRow = NekoConfig.useChatAttachMediaMenu.Bool() ? -1 : addRow();
+            askBeforeCallRow = addRow();
+            repeatConfirmRow = addRow();
+            disableClickCommandToSendRow = addRow();
+        } else {
+            confirmAVMessageRow = askBeforeCallRow = repeatConfirmRow = disableClickCommandToSendRow = -1;
+        }
+        stripTrackingGroupRow = addRow("stripTracking");
+        if (stripTrackingExpanded) {
+            stripTrackingOpenRow = addRow();
+            stripTrackingPasteRow = addRow();
+        } else {
+            stripTrackingOpenRow = stripTrackingPasteRow = -1;
+        }
+        trackingFilterRow = addRow("trackingFilter");
+        linkConfirmationsDividerRow = addRow();
+
+        linksHeaderRow = addRow("linksHeader");
+        aiChatRow = addRow("aiChat");
+        chatSettingsRow = addRow("chatSettings");
+        linksDividerRow = addRow();
     }
 
     @Override
@@ -2797,13 +2802,13 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
                         getString(R.string.OEChatsInlineMathInfo),
                         ChatsConfig.inlineMathResult.Bool(), true, true);
             } else if (position == hideSendAsPeerRow) {
-                cell.setTextAndCheck(getString(R.string.OEChatsHideSendAsPeer), NekoConfig.hideSendAsChannel.Bool(), true);
+                cell.setTextAndCheck(getString(R.string.OEChatsHideSendAsPeer), NekoConfig.hideSendAsChannel.Bool(), false);
             } else if (position == tapToSwitchRecordRow) {
                 cell.setTextAndCheck(getString(R.string.OEChatsTapToSwitchRecord), !NekoConfig.useChatAttachMediaMenu.Bool(), true);
             } else if (position == keepAttachButtonRow) {
                 cell.setTextAndCheck(getString(R.string.OEChatsKeepAttachButton), ChatsConfig.keepAttachButton.Bool(), true);
             } else if (position == autoRunWidgetsRow) {
-                cell.setTextAndCheck(getString(R.string.AutoRunWidgets), ChatsConfig.autoRunWidgets.Bool(), false);
+                cell.setTextAndCheck(getString(R.string.AutoRunWidgets), ChatsConfig.autoRunWidgets.Bool(), true);
             } else if (position == removeMessageTailRow) {
                 cell.setTextAndCheck(getString(R.string.OEChatsRemoveMessageTail), ChatsConfig.removeMessageTail.Bool(), true);
             } else if (position == md3ChatInputRow && md3ChatInputRow != -1) {
@@ -2921,7 +2926,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
                         DoubleTap.doubleTapActionMap.get(NaConfig.INSTANCE.getDoubleTapAction().Int()), true);
             } else if (position == doubleTapOutgoingRow) {
                 cell.setTextAndValue(getString(R.string.DoubleTapOutgoing),
-                        DoubleTap.doubleTapActionMap.get(NaConfig.INSTANCE.getDoubleTapActionOut().Int()), doubleTapReactionRow != -1);
+                        DoubleTap.doubleTapActionMap.get(NaConfig.INSTANCE.getDoubleTapActionOut().Int()), true);
             } else if (position == bottomButtonRow) {
                 CharSequence[] options = bottomButtonOptions();
                 cell.setTextAndValue(getString(R.string.OEChatsBottomButton),
@@ -2988,7 +2993,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
                 cell.setTextAndValue(getString(R.string.SystemSttService), getSystemSttServiceLabel(), false);
             } else if (position == textAnimationRow) {
                 cell.setTextAndValue(getString(R.string.OEChatsTextAnimation),
-                        ChatsConfig.textAnimationEnabled.Bool() ? getString(R.string.NotificationsOn) : getString(R.string.NotificationsOff), false);
+                        ChatsConfig.textAnimationEnabled.Bool() ? getString(R.string.NotificationsOn) : getString(R.string.NotificationsOff), true);
             } else if (position == trackingFilterRow) {
                 String updated = LinkCleaner.lastUpdated();
                 cell.setTextAndValue(getString(R.string.OEChatsTrackingFilter),
@@ -3015,7 +3020,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         }
 
         private void bindInfo(TextInfoPrivacyCell cell, int position) {
-            boolean bottom = position == transcribeDividerRow;
+            boolean bottom = position == linksDividerRow;
             cell.setFixedSize(0);
             if (position == doubleTapDividerRow) {
                 cell.setText(getString(R.string.OEChatsDoubleTapInfo));

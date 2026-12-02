@@ -7,6 +7,7 @@ import error.
 
 import contextlib
 import sys
+import weakref
 
 
 _internal_modules = {}
@@ -247,8 +248,63 @@ def _proxy_base(interface):
         return object
 
 
-class OnClickListener(_proxy_base("android.view.View$OnClickListener")):
+class _SubclassableDynamicProxy:
+    """Base for SDK dynamic_proxy wrappers that plugins may subclass freely.
+
+    Chaquopy's ProxyClass.__new__ rejects multi-level inheritance from a
+    dynamic_proxy subclass (`TypeError: dynamic_proxy must be used first in
+    class bases`). Keeping the SDK class a normal Python type and synthesizing
+    a cached `(dynamic_proxy(iface), cls)` proxy class at instantiation time
+    lets plugins subclass `NotificationCenterDelegate`, `RequestCallback`,
+    `OnClickListener`, etc. to any depth while preserving `isinstance()` and
+    Java interface dispatch.
+    """
+
+    _proxy_interface = None
+    _proxy_base_factory = None
+    _proxy_class_cache = None
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        if "_exteraless_proxy_cls" not in cls.__dict__ and cls._proxy_class_cache is None:
+            cls._proxy_class_cache = weakref.WeakKeyDictionary()
+
+    def __new__(cls, *args, **kwargs):
+        if "_exteraless_proxy_cls" in cls.__dict__:
+            return super().__new__(cls)
+        cache = cls._proxy_class_cache
+        if cache is None:
+            cache = weakref.WeakKeyDictionary()
+            cls._proxy_class_cache = cache
+        proxy_cls = cache.get(cls)
+        if proxy_cls is None:
+            factory = cls._proxy_base_factory
+            base = factory() if factory is not None else _proxy_base(cls._proxy_interface)
+            if base is object:
+                return object.__new__(cls)
+
+            def _proxy_init(self, *a, **kw):
+                base.__init__(self)
+                if cls.__init__ is not object.__init__:
+                    cls.__init__(self, *a, **kw)
+
+            proxy_cls = type(
+                f"{cls.__name__}_JavaProxy",
+                (base, cls),
+                {
+                    "_exteraless_proxy_cls": True,
+                    "__module__": cls.__module__,
+                    "__init__": _proxy_init,
+                },
+            )
+            cache[cls] = proxy_cls
+        return proxy_cls.__mro__[1].__new__(proxy_cls)
+
+
+class OnClickListener(_SubclassableDynamicProxy):
     """android.view.View.OnClickListener proxy calling fn(view)."""
+
+    _proxy_interface = "android.view.View$OnClickListener"
 
     def __init__(self, fn=None):
         super().__init__()
@@ -258,11 +314,13 @@ class OnClickListener(_proxy_base("android.view.View$OnClickListener")):
         safe_call(self._exteraless_fn, view)
 
 
-class OnLongClickListener(_proxy_base("android.view.View$OnLongClickListener")):
+class OnLongClickListener(_SubclassableDynamicProxy):
     """android.view.View.OnLongClickListener proxy; fn(view) returns whether the click is consumed.
 
     A callback returning None consumes the click; a failing one does not.
     """
+
+    _proxy_interface = "android.view.View$OnLongClickListener"
 
     def __init__(self, fn=None):
         super().__init__()
