@@ -84,7 +84,9 @@ jobs:
           echo "Detected memory size: ${MEMORY_GB}GB"
           if [ $MEMORY_GB -ge 12 ]; then
             sed -i '/^org\.gradle\.jvmargs=/d' gradle.properties
-            echo "org.gradle.jvmargs=-Xmx8G -XX:MaxMetaspaceSize=2G -XX:+UseParallelGC -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8" >> gradle.properties
+            sed -i '/^kotlin\.daemon\.jvmargs=/d' gradle.properties
+            echo "org.gradle.jvmargs=-Xmx6G -XX:MaxMetaspaceSize=2G -XX:+UseParallelGC -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8" >> gradle.properties
+            echo "kotlin.daemon.jvmargs=-Xmx4G -XX:+UseParallelGC -Dfile.encoding=UTF-8" >> gradle.properties
           fi
           cat gradle.properties
       - name: Restore signing key
