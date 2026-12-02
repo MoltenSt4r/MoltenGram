@@ -1,6 +1,11 @@
 name: Build Fresh LSPlant (xDL)
 
 on:
+  push:
+    branches:
+      - canary
+    paths:
+      - '.github/workflows/build-lsplant.yml'
   workflow_dispatch:
     inputs:
       lsplant_repo:
@@ -43,9 +48,11 @@ jobs:
 
       - name: Clone & Build LSPlant
         run: |
-          git clone --recurse-submodules "${{ inputs.lsplant_repo }}" /tmp/lsplant
+          LSPLANT_REPO="${{ inputs.lsplant_repo || 'https://github.com/JingMatrix/LSPlant.git' }}"
+          LSPLANT_REF="${{ inputs.lsplant_ref || '2d22a12' }}"
+          git clone --recurse-submodules "$LSPLANT_REPO" /tmp/lsplant
           cd /tmp/lsplant
-          git checkout "${{ inputs.lsplant_ref }}"
+          git checkout "$LSPLANT_REF"
           git submodule update --init --recursive
           echo "sdk.dir=${ANDROID_HOME}" > local.properties
           echo "ndk.dir=${ANDROID_HOME}/ndk/27.2.12479018" >> local.properties
@@ -105,8 +112,9 @@ jobs:
           path: Tools/maven/com/exteragram/hook/thirdparty/lsplant/6.4-extera.8/lsplant-6.4-extera.8.aar
 
       - name: Commit & Push updated AAR to canary
-        if: ${{ inputs.commit_to_canary }}
+        if: ${{ github.event_name == 'push' || inputs.commit_to_canary }}
         run: |
+          LSPLANT_REF="${{ inputs.lsplant_ref || '2d22a12' }}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add Tools/maven/com/exteragram/hook/thirdparty/lsplant/6.4-extera.8/
@@ -114,5 +122,5 @@ jobs:
             echo "No changes to commit."
             exit 0
           fi
-          git commit -m "chore(plugins): update lsplant native prefab to JingMatrix/LSPlant@${{ inputs.lsplant_ref }} (xDL) for Android 17"
+          git commit -m "chore(plugins): update lsplant native prefab to JingMatrix/LSPlant@${LSPLANT_REF} (xDL) for Android 17"
           git push origin HEAD:refs/heads/canary
