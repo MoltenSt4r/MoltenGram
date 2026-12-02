@@ -64,11 +64,11 @@ jobs:
               txt = re.sub(r'^\s*alias\(libs\.plugins\.lsplugin\.publish\).*\n?', '', txt, flags=re.M)
               txt = re.sub(r'^\s*id\("org\.lsposed\.lsplugin\.publish"\).*\n?', '', txt, flags=re.M)
               txt = re.sub(r'\bpublish\s*\{[\s\S]*?\n\}', '', txt)
+              txt = re.sub(r'ndkVersion\s*=\s*"[^"]+"', 'ndkVersion = "27.2.12479018"', txt)
               p.write_text(txt)
-              print(f"Stripped lsplugin.publish from {p}")
+              print(f"Patched {p}")
           PY
           echo "sdk.dir=${ANDROID_HOME}" > local.properties
-          echo "ndk.dir=${ANDROID_HOME}/ndk/27.2.12479018" >> local.properties
           chmod +x gradlew
           ./gradlew :lsplant:assembleRelease --no-daemon --stacktrace
           find /tmp/lsplant -name "*.aar" -ls
