@@ -4021,7 +4021,7 @@ public class QrShareView extends View {
         }
         c.restore();
         if (md3Code && name != null) {
-            final int extNameColor = light ? 0xE6000000 : Color.WHITE;
+            final int extNameColor = !Theme.isCurrentThemeDark() ? 0xE6000000 : Color.WHITE;
             nameTextPaint.setColor(extNameColor);
             if (nameAt != null) {
                 nameAt.setColorFilter(new PorterDuffColorFilter(extNameColor, PorterDuff.Mode.SRC_IN));

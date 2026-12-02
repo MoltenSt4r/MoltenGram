@@ -274,14 +274,16 @@ public class OpenExteraMenusButtonsActivity extends BaseNekoSettingsActivity {
     @Override
     protected void onItemClick(View view, int position, float x, float y) {
         if (position == bottomButtonRow) {
-            PopupBuilder.show(bottomButtonOptions(), null, ChatsConfig.bottomButton(), view,
-                    getResourceProvider(), index -> {
-                        setBottomButton(index);
-                        if (listAdapter != null) {
-                            listAdapter.notifyItemChanged(position);
-                        }
-                        rebuildAll();
-                    });
+            PopupBuilder builder = new PopupBuilder(view);
+            builder.setItems(new java.util.ArrayList<>(java.util.Arrays.asList(bottomButtonOptions())), (index, text) -> {
+                setBottomButton(index);
+                if (listAdapter != null) {
+                    listAdapter.notifyItemChanged(position);
+                }
+                rebuildAll();
+                return kotlin.Unit.INSTANCE;
+            });
+            builder.show();
             return;
         } else if (position == adminShortcutsRow) {
             toggleQuickAdminShortcuts(view);

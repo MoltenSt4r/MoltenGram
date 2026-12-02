@@ -1077,8 +1077,8 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         } else if (position == iosNavBarRow) {
             boolean enabled = AppearanceConfig.iosNavigationBarStyle.toggleConfigBool();
             if (enabled) {
-                AppearanceConfig.md3NavBar.setConfigBool(false);
-                AppearanceConfig.expressiveToolbar.setConfigBool(false);
+                AppearanceConfig.newNavigationBarStyle.setConfigBool(false);
+                leaveFloatingBottomNavigation();
             }
             if (view instanceof org.telegram.ui.Cells.CheckBoxCell) {
                 ((org.telegram.ui.Cells.CheckBoxCell) view).setChecked(enabled, true);
@@ -2113,8 +2113,8 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         boolean enable = iosSelectedCount() == 0;
         AppearanceConfig.iosNavigationBarStyle.setConfigBool(enable);
         if (enable) {
-            AppearanceConfig.md3NavBar.setConfigBool(false);
-            AppearanceConfig.expressiveToolbar.setConfigBool(false);
+            AppearanceConfig.newNavigationBarStyle.setConfigBool(false);
+            leaveFloatingBottomNavigation();
         }
         AppearanceConfig.iosChatHeader.setConfigBool(enable);
         rebuildRowsAndNotify();

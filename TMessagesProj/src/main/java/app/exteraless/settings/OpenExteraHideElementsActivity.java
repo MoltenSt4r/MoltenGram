@@ -501,7 +501,8 @@ public class OpenExteraHideElementsActivity extends BaseNekoSettingsActivity {
                 .createSimpleBulletin(R.raw.info,
                         getString(R.string.RestartAppToTakeEffect),
                         getString(R.string.BotRestart),
-                        () -> AppRestartHelper.triggerRestart(getParentActivity()))
+                        () -> AppRestartHelper.triggerRebirth(getParentActivity(),
+                                new android.content.Intent(getParentActivity(), org.telegram.ui.LaunchActivity.class)))
                 .show();
     }
 
