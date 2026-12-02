@@ -347,7 +347,6 @@ class _SubclassableDynamicProxy:
                 return object.__new__(cls)
 
             def _proxy_init(self, *a, **kw):
-                base.__init__(self)
                 if cls.__init__ is not object.__init__:
                     cls.__init__(self, *a, **kw)
 
@@ -361,7 +360,10 @@ class _SubclassableDynamicProxy:
                 },
             )
             cache[cls] = proxy_cls
-        return proxy_cls.__mro__[1].__new__(proxy_cls)
+        base_cls = proxy_cls.__mro__[1]
+        obj = base_cls.__new__(proxy_cls)
+        base_cls.__init__(obj)
+        return obj
 
 
 def _request_delegate_base():
