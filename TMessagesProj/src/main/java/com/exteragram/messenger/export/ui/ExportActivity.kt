@@ -51,7 +51,6 @@ import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import androidx.core.text.HtmlCompat
 import org.telegram.messenger.FileLog
-import org.simplifiles.SimpliFiles
 import org.telegram.messenger.ApplicationLoader
 import org.telegram.ui.ActionBar.AlertDialog
 import org.telegram.ui.ActionBar.BaseFragment
@@ -252,8 +251,8 @@ class ExportActivity @JvmOverloads constructor(
 
         if (peer != null) {
             items.add(UItem.asHeader(getString(R.string.ExportSectionPeriod)))
-            items.add(uButton(ExportItem.DATE_FROM, getString(R.string.ExportDateFrom), value = dateText(settings.singlePeerFrom, true), searchable = false))
-            items.add(uButton(ExportItem.DATE_TILL, getString(R.string.ExportDateTill), value = dateText(settings.singlePeerTill, false), searchable = false))
+            items.add(UItem.asButton(ExportItem.DATE_FROM.id, getString(R.string.ExportDateFrom), dateText(settings.singlePeerFrom, true)))
+            items.add(UItem.asButton(ExportItem.DATE_TILL.id, getString(R.string.ExportDateTill), dateText(settings.singlePeerTill, false)))
             items.add(UItem.asShadow())
         }
 
@@ -286,8 +285,8 @@ class ExportActivity @JvmOverloads constructor(
         }
 
         items.add(UItem.asHeader(getString(R.string.ExportSectionSaving)))
-        items.add(uButton(ExportItem.FORMAT, getString(R.string.ExportFormat), value = formats()[settings.format.ordinal], searchable = false))
-        items.add(uButton(ExportItem.LOCATION, getString(R.string.ExportFolder), subtext = folderSubtext(), searchable = false))
+        items.add(UItem.asButton(ExportItem.FORMAT.id, getString(R.string.ExportFormat), formats()[settings.format.ordinal]))
+        items.add(UItem.asButton(ExportItem.LOCATION.id, getString(R.string.ExportFolder)).apply { subtext = folderSubtext() })
         items.add(UItem.asShadow(getString(R.string.ExportInfo)))
 
         if (exports.isNotEmpty()) {
@@ -349,7 +348,7 @@ class ExportActivity @JvmOverloads constructor(
             publishStorageInfo(folder, free, found)
             if (found.any { it.bytes < 0 }) {
                 val sized = found.map { export ->
-                    if (export.bytes >= 0) export else export.copy(bytes = SimpliFiles.directory(File(export.path)).walkFiles().sumOf { it.size })
+                    if (export.bytes >= 0) export else export.copy(bytes = File(export.path).walkTopDown().filter { it.isFile }.sumOf { it.length() })
                 }
                 sizes.edit().apply {
                     sized.forEach { putString(it.path, "${it.time}:${it.bytes}") }
@@ -389,15 +388,27 @@ class ExportActivity @JvmOverloads constructor(
             ExportItem.MEDIA, ExportItem.PHOTOS, ExportItem.VIDEOS, ExportItem.VOICE_MESSAGES, ExportItem.VIDEO_MESSAGES,
             ExportItem.STICKERS, ExportItem.GIFS, ExportItem.FILES -> mediaGroup.onClick(item)
             ExportItem.OTHER, ExportItem.SESSIONS, ExportItem.OTHER_DATA -> otherGroup.onClick(item)
-            ExportItem.ONLY_MY_MESSAGES -> toggleBooleanSettingAndRefresh(item) { checked ->
+            ExportItem.ONLY_MY_MESSAGES -> {
+                val checked = !item.checked
                 settings.fullChats = if (checked) ExportSettings.DefaultFullChats else ExportSettings.AnyChatsMask
                 exportFullChats = settings.fullChats
+                item.setChecked(checked)
+                listView.adapter?.update(true)
             }
             ExportItem.DATE_FROM -> pickDate(true)
             ExportItem.DATE_TILL -> pickDate(false)
-            ExportItem.FORMAT -> showListDialog(item, formats(), getString(R.string.ExportFormat), settings.format.ordinal) { i ->
-                settings.format = ExportSettings.Format.entries[i]
-                exportFormat = settings.format
+            ExportItem.FORMAT -> {
+                val act = parentActivity ?: return
+                AlertDialog.Builder(act, resourceProvider)
+                    .setTitle(getString(R.string.ExportFormat))
+                    .setSingleChoiceItems(formats(), settings.format.ordinal) { dialog, i ->
+                        settings.format = ExportSettings.Format.entries[i]
+                        exportFormat = settings.format
+                        dialog.dismiss()
+                        listView.adapter?.update(true)
+                    }
+                    .setNegativeButton(getString(R.string.Cancel), null)
+                    .show()
             }
             ExportItem.LOCATION -> chooseLocation()
             else -> {}
@@ -439,7 +450,6 @@ class ExportActivity @JvmOverloads constructor(
             add(R.drawable.msg_folders, getString(R.string.ExportShowInFolder)) { showExportFolder(export) }
             add(R.drawable.msg_delete, getString(R.string.Delete), true) { confirmDeleteExport(export) }
             setScrimViewBackground(listView.getClipBackground(view))
-            setDismissOnMoveOutside(true)
             show()
         }
     }
@@ -498,7 +508,7 @@ class ExportActivity @JvmOverloads constructor(
         }
         Utilities.globalQueue.postRunnable {
             val deleted = try {
-                SimpliFiles.directory(directory).deleteRecursively()
+                directory.deleteRecursively()
                 !directory.exists()
             } catch (e: Exception) {
                 FileLog.e(e)

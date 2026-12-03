@@ -168,17 +168,22 @@ public final class XposedHooks {
                     FileLog.e("exteraHook: " + detail, throwable);
                 });
                 com.exteragram.hook.ExteraHook.useEmbeddedRuntime();
+                boolean hiddenApiOk = false;
+                try {
+                    hiddenApiOk = XposedBridge.disableHiddenApiRestrictions();
+                } catch (Throwable t) {
+                    FileLog.e("XposedHooks: pre-init disableHiddenApiRestrictions() threw", t);
+                }
+                if (!hiddenApiOk) {
+                    FileLog.e("XposedHooks: pre-init disableHiddenApiRestrictions() returned false");
+                }
                 if (!com.exteragram.hook.ExteraHook.initialize()) {
                     String abi = android.os.Build.SUPPORTED_ABIS != null && android.os.Build.SUPPORTED_ABIS.length > 0
                             ? android.os.Build.SUPPORTED_ABIS[0] : "unknown";
-                    lastInitError = "ExteraHook.initialize() returned false (ABI=" + abi + ", SDK=" + android.os.Build.VERSION.SDK_INT + ")";
+                    lastInitError = "ExteraHook.initialize() returned false (ABI=" + abi + ", SDK=" + android.os.Build.VERSION.SDK_INT + ", hiddenApiOk=" + hiddenApiOk + ")";
                     FileLog.e("XposedHooks: " + lastInitError + ", method hooks disabled");
                     initOk = false;
                 } else {
-                    if (!XposedBridge.disableHiddenApiRestrictions()) {
-                        // Не фатально: для методов самого приложения restrictions не мешают.
-                        FileLog.e("XposedHooks: disableHiddenApiRestrictions() returned false");
-                    }
                     // Preserve ART PGO profile collection by default; only disable ProfileSaver
                     // when the user explicitly enables Compatibility Mode.
                     if (PluginsController.getInstance().isCompatibilityMode()) {

@@ -129,7 +129,10 @@ class SwitchGroup @JvmOverloads constructor(
             return
         }
         val child = children.firstOrNull { it.id == item.id } ?: return
-        fragment.toggleBooleanSettingAndRefresh(item) { checked -> child.setter(checked) }
+        val checked = !item.checked
+        child.setter(checked)
+        item.setChecked(checked)
+        fragment.listView.adapter?.update(true)
         onChanged?.invoke()
     }
 
