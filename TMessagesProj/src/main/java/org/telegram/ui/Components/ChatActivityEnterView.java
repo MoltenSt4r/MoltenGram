@@ -5885,11 +5885,19 @@ public class ChatActivityEnterView extends FrameLayout implements
             final float sc = lerp(0.92f, 1f, tt);
             canvas.save();
             canvas.scale(sc, sc, AndroidUtilities.rectTmp.centerX(), h - dp(DEFAULT_HEIGHT) / 2f);
-            final org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable d = k == 0 ? newVoiceTrashIsland : newVoiceCenterIsland;
+            final boolean md3Voice = app.exteraless.appearance.AppearanceConfig.md3Dictation();
+            final org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable d = md3Voice ? null : (k == 0 ? newVoiceTrashIsland : newVoiceCenterIsland);
             if (d != null) {
                 d.setBounds((int) AndroidUtilities.rectTmp.left, (int) AndroidUtilities.rectTmp.top, (int) AndroidUtilities.rectTmp.right, (int) AndroidUtilities.rectTmp.bottom);
                 d.setAlpha((int) (0xFF * tt));
                 d.draw(canvas);
+            } else if (md3Voice) {
+                final boolean darkUi = AndroidUtilities.computePerceivedBrightness(getThemedColor(Theme.key_windowBackgroundWhite)) < .5f;
+                final int md3Bg = k == 0
+                        ? org.telegram.ui.Dictation.DictationController.m3SecondaryContainer(resourcesProvider, darkUi)
+                        : org.telegram.ui.Dictation.DictationController.m3SurfaceContainerHigh(resourcesProvider, darkUi);
+                newVoiceIslandFallbackPaint.setColor(Theme.multAlpha(md3Bg, tt));
+                canvas.drawRoundRect(AndroidUtilities.rectTmp, dp(22), dp(22), newVoiceIslandFallbackPaint);
             } else {
                 newVoiceIslandFallbackPaint.setColor(Theme.multAlpha(getThemedColor(Theme.key_chat_messagePanelBackground), tt));
                 canvas.drawRoundRect(AndroidUtilities.rectTmp, dp(22), dp(22), newVoiceIslandFallbackPaint);
@@ -5969,24 +5977,33 @@ public class ChatActivityEnterView extends FrameLayout implements
         final float s = lerp(0.8f, 1f, trim);
         canvas.scale(s, s, tx, bottom + th);
         canvas.translate(0, dp(6) * (1f - trim));
-        final org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable glass = nvBubbleGlass(host);
-        if (glass != null) {
-            canvas.save();
-            canvas.clipPath(nvBubblePath);
-            canvas.translate(hostX, hostY); // the drawable's bounds live in its host's coordinates
-            glass.setBounds((int) Math.floor(nvBubbleRect.left - hostX), (int) Math.floor(nvBubbleRect.top - hostY),
-                (int) Math.ceil(nvBubbleRect.right - hostX), (int) Math.ceil(bottom + th - hostY));
-            glass.setAlpha((int) (0xFF * trim));
-            glass.draw(canvas);
-            canvas.restore();
+        final boolean md3Voice = app.exteraless.appearance.AppearanceConfig.md3Dictation();
+        if (md3Voice) {
+            final boolean darkUi = AndroidUtilities.computePerceivedBrightness(getThemedColor(Theme.key_windowBackgroundWhite)) < .5f;
+            nvBubbleBgPaint.setColor(Theme.multAlpha(org.telegram.ui.Dictation.DictationController.m3SurfaceContainerHigh(resourcesProvider, darkUi), trim));
+            canvas.drawPath(nvBubblePath, nvBubbleBgPaint);
+            nvBubblePaint.setColor(org.telegram.ui.Dictation.DictationController.m3OnSurface(resourcesProvider, darkUi));
+            nvBubblePaint.setAlpha((int) (0xFF * trim));
+        } else {
+            final org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable glass = nvBubbleGlass(host);
+            if (glass != null) {
+                canvas.save();
+                canvas.clipPath(nvBubblePath);
+                canvas.translate(hostX, hostY); // the drawable's bounds live in its host's coordinates
+                glass.setBounds((int) Math.floor(nvBubbleRect.left - hostX), (int) Math.floor(nvBubbleRect.top - hostY),
+                    (int) Math.ceil(nvBubbleRect.right - hostX), (int) Math.ceil(bottom + th - hostY));
+                glass.setAlpha((int) (0xFF * trim));
+                glass.draw(canvas);
+                canvas.restore();
+            }
+            nvBubbleBgPaint.setColor(Theme.multAlpha(0xFF000000, (glass != null ? 0.5f : 0.6f) * trim));
+            canvas.drawPath(nvBubblePath, nvBubbleBgPaint);
+            nvBubbleRimPaint.setStyle(Paint.Style.STROKE);
+            nvBubbleRimPaint.setStrokeWidth(dpf2(0.66f));
+            nvBubbleRimPaint.setColor(Theme.multAlpha(0xFFFFFFFF, 0.16f * trim));
+            canvas.drawPath(nvBubblePath, nvBubbleRimPaint);
+            nvBubblePaint.setAlpha((int) (0xFF * trim));
         }
-        nvBubbleBgPaint.setColor(Theme.multAlpha(0xFF000000, (glass != null ? 0.5f : 0.6f) * trim));
-        canvas.drawPath(nvBubblePath, nvBubbleBgPaint);
-        nvBubbleRimPaint.setStyle(Paint.Style.STROKE);
-        nvBubbleRimPaint.setStrokeWidth(dpf2(0.66f));
-        nvBubbleRimPaint.setColor(Theme.multAlpha(0xFFFFFFFF, 0.16f * trim));
-        canvas.drawPath(nvBubblePath, nvBubbleRimPaint);
-        nvBubblePaint.setAlpha((int) (0xFF * trim));
         canvas.drawText(str, nvBubbleRect.centerX() - tw / 2f, nvBubbleRect.centerY() - (nvBubblePaint.descent() + nvBubblePaint.ascent()) / 2f, nvBubblePaint);
         canvas.restore();
     }

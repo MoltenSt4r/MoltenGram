@@ -1559,14 +1559,63 @@ public class EditTextBoldCursor extends EditTextEffects {
             applyTheme();
         }
 
-        private void applyTheme() {
-            int surfaceColor = Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground);
-            int textColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText);
-            if (ColorUtils.calculateContrast(
-                    ColorUtils.setAlphaComponent(textColor, 255),
-                    ColorUtils.setAlphaComponent(surfaceColor, 255)) < 4.5) {
-                textColor = ColorUtils.calculateLuminance(surfaceColor) < 0.5 ? 0xFFFFFFFF : 0xFF1C1B1F;
+        private static int resolveSurfaceColor() {
+            int fallback = Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground) | 0xFF000000;
+            boolean dark = ColorUtils.calculateLuminance(fallback) < 0.5;
+            Integer monet = tw.nekomimi.nekogram.helpers.MonetHelper.getColorOrNull(
+                    dark ? "surface_container_high_dark" : "surface_container_high_light");
+            return monet != null ? (monet | 0xFF000000) : fallback;
+        }
+
+        private static int resolveOnSurfaceColor(int surfaceColor) {
+            boolean dark = ColorUtils.calculateLuminance(surfaceColor) < 0.5;
+            Integer monet = tw.nekomimi.nekogram.helpers.MonetHelper.getColorOrNull(
+                    dark ? "on_surface_dark" : "on_surface_light");
+            int textColor = monet != null
+                    ? (monet | 0xFF000000)
+                    : (Theme.getColor(Theme.key_windowBackgroundWhiteBlackText) | 0xFF000000);
+            if (ColorUtils.calculateContrast(textColor, surfaceColor) < 4.5) {
+                textColor = dark ? 0xFFE6E1E5 : 0xFF1C1B1F;
             }
+            return textColor;
+        }
+
+        private static int resolvePrimaryColor(int surfaceColor) {
+            boolean dark = ColorUtils.calculateLuminance(surfaceColor) < 0.5;
+            Integer monet = tw.nekomimi.nekogram.helpers.MonetHelper.getColorOrNull(
+                    dark ? "primary_dark" : "primary_light");
+            int accentColor = monet != null
+                    ? (monet | 0xFF000000)
+                    : (Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4) | 0xFF000000);
+            if (ColorUtils.calculateContrast(accentColor, surfaceColor) < 3.0) {
+                accentColor = dark ? 0xFFA8C7FA : 0xFF0B57D0;
+            }
+            return accentColor;
+        }
+
+        @Override
+        public void setText(CharSequence text, BufferType type) {
+            if (text instanceof android.text.Spanned) {
+                android.text.SpannableStringBuilder clean = new android.text.SpannableStringBuilder(text);
+                Object[] spans = clean.getSpans(0, clean.length(), Object.class);
+                if (spans != null) {
+                    for (Object span : spans) {
+                        if (span instanceof android.text.style.TextAppearanceSpan
+                                || span instanceof android.text.style.ForegroundColorSpan) {
+                            clean.removeSpan(span);
+                        }
+                    }
+                }
+                super.setText(clean, BufferType.SPANNABLE);
+            } else {
+                super.setText(text, type);
+            }
+            applyTheme();
+        }
+
+        private void applyTheme() {
+            int surfaceColor = resolveSurfaceColor();
+            int textColor = resolveOnSurfaceColor(surfaceColor);
             setTextColor(textColor);
             setBackground(Theme.getSelectorDrawable(false));
         }
@@ -1596,20 +1645,14 @@ public class EditTextBoldCursor extends EditTextEffects {
                 return;
             }
             ViewGroup container = (ViewGroup) listParent;
-            int surfaceColor = Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground);
-            int textColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText);
-            int outlineColor = ColorUtils.setAlphaComponent(textColor, 24);
-            int accentColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4);
-            if (ColorUtils.calculateContrast(
-                    ColorUtils.setAlphaComponent(accentColor, 255),
-                    ColorUtils.setAlphaComponent(surfaceColor, 255)) < 3.0) {
-                accentColor = ColorUtils.calculateLuminance(surfaceColor) < 0.5 ? 0xFF8AB4F8 : 0xFF1A73E8;
-            }
+            int surfaceColor = resolveSurfaceColor();
+            int onSurface = resolveOnSurfaceColor(surfaceColor);
+            int dividerColor = ColorUtils.setAlphaComponent(onSurface, 18);
+            int accentColor = resolvePrimaryColor(surfaceColor);
 
             GradientDrawable bg = new GradientDrawable();
             bg.setColor(surfaceColor);
             bg.setCornerRadius(dp(16));
-            bg.setStroke(Math.max(1, dp(0.66f)), outlineColor);
             container.setBackground(bg);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                 container.setElevation(dp(6));
@@ -1621,7 +1664,7 @@ public class EditTextBoldCursor extends EditTextEffects {
                 ((View) popupDecor).setBackgroundColor(Color.TRANSPARENT);
             }
 
-            stylePopupSiblings(container, listView, accentColor, outlineColor);
+            stylePopupSiblings(container, listView, accentColor, dividerColor);
         }
 
         private static void stylePopupSiblings(ViewGroup group, View skipListView, int accentColor, int outlineColor) {

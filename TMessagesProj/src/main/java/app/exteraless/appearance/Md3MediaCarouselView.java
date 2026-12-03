@@ -123,6 +123,12 @@ public class Md3MediaCarouselView extends FrameLayout implements NotificationCen
                     startY = e.getY();
                     isHorizontalDrag = false;
                     dragDecided = false;
+                    if (canScrollHorizontally(-1) || canScrollHorizontally(1)) {
+                        ViewParent p = getParent();
+                        if (p != null) {
+                            p.requestDisallowInterceptTouchEvent(true);
+                        }
+                    }
                 } else if (action == MotionEvent.ACTION_MOVE) {
                     float rawDx = e.getX() - startX;
                     float dx = Math.abs(rawDx);
@@ -168,6 +174,12 @@ public class Md3MediaCarouselView extends FrameLayout implements NotificationCen
                     startY = e.getY();
                     isHorizontalDrag = false;
                     dragDecided = false;
+                    if (canScrollHorizontally(-1) || canScrollHorizontally(1)) {
+                        ViewParent p = getParent();
+                        if (p != null) {
+                            p.requestDisallowInterceptTouchEvent(true);
+                        }
+                    }
                 } else if (action == MotionEvent.ACTION_MOVE) {
                     float rawDx = e.getX() - startX;
                     float dx = Math.abs(rawDx);
@@ -778,8 +790,8 @@ public class Md3MediaCarouselView extends FrameLayout implements NotificationCen
                     : null;
             int leftMargin = lp != null ? lp.leftMargin : AndroidUtilities.dp(4);
 
-            float itemSize = Math.max(1f, (containerWidth - AndroidUtilities.dp(8)) * 0.78f);
-            float smallSize = Math.max(1f, (containerWidth - AndroidUtilities.dp(8)) * 0.18f);
+            float itemSize = Math.max(1f, (containerWidth - AndroidUtilities.dp(8)) * 0.72f);
+            float smallSize = Math.max(1f, (containerWidth - AndroidUtilities.dp(8)) * 0.24f);
 
             float firstCenter = leftMargin + itemSize / 2f;
             float leftAnchor = firstCenter - itemSize / 2f - smallSize / 2f;

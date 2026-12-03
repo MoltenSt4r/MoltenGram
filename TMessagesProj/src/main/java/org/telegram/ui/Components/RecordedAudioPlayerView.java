@@ -968,36 +968,46 @@ public class RecordedAudioPlayerView extends View {
         final float ps = (1f - 0.06f * press) * lerp(.5f, 1f, fit);
         canvas.save();
         canvas.scale(ps, ps, pillRect.centerX(), pillRect.centerY());
-        // [DICTATION] liquid-glass drop: a light translucent tint (a touch lighter than the capsule — the bars are cut out
-        // under it), and a thin bright white specular rim, strongest at the top and fading round the sides. No shadow,
-        // no inner gradient.
-        capPaint.setColor(Theme.multAlpha(0xFFFFFFFF, 0.16f * chipA));
-        canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, capPaint);
-        if (chipRim == null) {
-            chipRim = new android.graphics.LinearGradient(0, 0, 0, 1, new int[]{0xE6FFFFFF, 0x40FFFFFF, 0x14FFFFFF, 0x59FFFFFF},
-                new float[]{0f, .45f, .75f, 1f}, android.graphics.Shader.TileMode.CLAMP);
-            chipStrokePaint.setShader(chipRim);
+        final boolean md3 = app.exteraless.appearance.AppearanceConfig.md3Dictation();
+        final int chipFg;
+        if (md3) {
+            // [MD3] clean solid Material 3 tonal pill (zero liquid glass, zero stroke border)
+            final boolean dark = isDarkTheme();
+            final int chipBg = org.telegram.ui.Dictation.DictationController.m3SecondaryContainer(resourcesProvider, dark);
+            chipFg = org.telegram.ui.Dictation.DictationController.m3OnSecondaryContainer(resourcesProvider, dark);
+            capPaint.setColor(Theme.multAlpha(chipBg, chipA));
+            canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, capPaint);
+        } else {
+            chipFg = 0xFFFFFFFF;
+            // [DICTATION] liquid-glass drop: a light translucent tint and a thin bright white specular rim.
+            capPaint.setColor(Theme.multAlpha(0xFFFFFFFF, 0.16f * chipA));
+            canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, capPaint);
+            if (chipRim == null) {
+                chipRim = new android.graphics.LinearGradient(0, 0, 0, 1, new int[]{0xE6FFFFFF, 0x40FFFFFF, 0x14FFFFFF, 0x59FFFFFF},
+                    new float[]{0f, .45f, .75f, 1f}, android.graphics.Shader.TileMode.CLAMP);
+                chipStrokePaint.setShader(chipRim);
+            }
+            chipRimMatrix.setScale(1, pillRect.height());
+            chipRimMatrix.postTranslate(0, pillRect.top);
+            chipRim.setLocalMatrix(chipRimMatrix);
+            chipStrokePaint.setStyle(Paint.Style.STROKE);
+            chipStrokePaint.setStrokeWidth(Math.max(1f, dpf(0.75f)));
+            chipStrokePaint.setColor(0xFFFFFFFF);
+            chipStrokePaint.setAlpha((int) (255 * chipA));
+            tmpRect.set(pillRect);
+            tmpRect.inset(dpf(0.4f), dpf(0.4f));
+            canvas.drawRoundRect(tmpRect, tmpRect.height() / 2f, tmpRect.height() / 2f, chipStrokePaint);
         }
-        chipRimMatrix.setScale(1, pillRect.height());
-        chipRimMatrix.postTranslate(0, pillRect.top);
-        chipRim.setLocalMatrix(chipRimMatrix);
-        chipStrokePaint.setStyle(Paint.Style.STROKE);
-        chipStrokePaint.setStrokeWidth(Math.max(1f, dpf(0.75f)));
-        chipStrokePaint.setColor(0xFFFFFFFF);
-        chipStrokePaint.setAlpha((int) (255 * chipA));
-        tmpRect.set(pillRect);
-        tmpRect.inset(dpf(0.4f), dpf(0.4f));
-        canvas.drawRoundRect(tmpRect, tmpRect.height() / 2f, tmpRect.height() / 2f, chipStrokePaint);
         final int sz = dp(12);
         canvas.save();
         canvas.translate(lerp(pillRect.centerX() - sz / 2f, pillRect.left + dp(7), durationShown), cy);
-        playPauseDrawable.setColor(0xFFFFFFFF);
+        playPauseDrawable.setColor(chipFg);
         playPauseDrawable.setBounds(0, -sz / 2, sz, sz / 2);
         playPauseDrawable.setAlpha((int) (0xFF * chipA));
         playPauseDrawable.draw(canvas);
         canvas.restore();
         if (durationShown > 0) {
-            text.setTextColor(0xFFFFFFFF);
+            text.setTextColor(chipFg);
             text.setAlpha((int) (0xFF * chipA * durationShown));
             canvas.save();
             canvas.translate(pillRect.left + dp(8 + 12 + 4), cy - dp(1));
