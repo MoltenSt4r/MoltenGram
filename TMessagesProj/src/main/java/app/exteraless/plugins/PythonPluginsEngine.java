@@ -287,7 +287,14 @@ public class PythonPluginsEngine extends com.exteragram.messenger.plugins.Python
             PluginSinkGate.installForPlugin(plugin.id);
         } catch (Throwable t) {
             FileLog.e("PluginsEngine: sink gate install failed", t);
-            return "{\"ok\":false,\"error\":\"Java plugin security is unavailable\"}";
+            String detail = app.exteraless.plugins.xposed.XposedHooks.getLastInitError();
+            if (detail == null || detail.isEmpty()) {
+                detail = t.getMessage();
+            }
+            String err = (detail != null && !detail.isEmpty())
+                    ? "Java plugin security is unavailable (" + detail + ")"
+                    : "Java plugin security is unavailable";
+            return "{\"ok\":false,\"error\":" + quote(err) + "}";
         }
         PluginsWatchdog watchdog = PluginsController.getInstance().getWatchdog();
         // Загрузка — единственный заход, который пишется в маркер сразу.

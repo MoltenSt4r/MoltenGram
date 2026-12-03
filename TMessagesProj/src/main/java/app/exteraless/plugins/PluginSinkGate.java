@@ -141,11 +141,17 @@ public final class PluginSinkGate {
      * один не-TRUSTED плагин (ISOLATED/GATED) и выключен unsafe mode.
      */
     public static synchronized void installForPlugin(String pluginId) {
-        installBase();
-        if (sandboxInstalled || pluginId == null) {
-            return;
+        final boolean unsafe = PluginsController.getInstance().isUnsafeMode();
+        try {
+            installBase();
+        } catch (Throwable t) {
+            if (unsafe) {
+                FileLog.w("PluginSinkGate: base hooks unavailable in unsafe mode, continuing without gate", t);
+                return;
+            }
+            throw t;
         }
-        if (PluginsController.getInstance().isUnsafeMode()) {
+        if (sandboxInstalled || pluginId == null || unsafe) {
             return;
         }
         if (PluginTrustLevel.getLevel(pluginId) < PluginTrustLevel.TRUSTED) {
@@ -161,7 +167,10 @@ public final class PluginSinkGate {
             throw new SecurityException("Java plugin gate requires an app restart", installationFailure);
         }
         if (!app.exteraless.plugins.xposed.XposedHooks.ensureReady()) {
-            throw new SecurityException("Java plugin gate is unavailable");
+            String err = app.exteraless.plugins.xposed.XposedHooks.getLastInitError();
+            throw new SecurityException(err != null && !err.isEmpty()
+                    ? "Java plugin gate is unavailable: " + err
+                    : "Java plugin gate is unavailable");
         }
         try {
             int ok = requireHooks("class resolution", hookClassResolution());
