@@ -96,6 +96,7 @@ public class SettingsHelper {
         SEARCH_TITLE_ALIASES.put("OEGeneral:glyph", "OEGlyphTitle");
         SEARCH_TITLE_ALIASES.put("OpenExtera:channel", "ProfileChannel");
         SEARCH_TITLE_ALIASES.put("OEGeneral:downloadSpeed", "OEGeneralSpeedHeader");
+        SEARCH_TITLE_ALIASES.put("OEGeneral:maxAccountCount", "OEGeneralMaxAccountCount");
         SEARCH_TITLE_ALIASES.put("OEAppearance:md3Styles", "OEAppearanceMaterialDesign3");
         SEARCH_TITLE_ALIASES.put("OEAppearance:md3Loading", "OEAppearanceNewLoadingStyle");
         SEARCH_TITLE_ALIASES.put("OEAppearance:md3Slider", "OEAppearanceSliderStyle");

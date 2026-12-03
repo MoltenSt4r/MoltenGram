@@ -9,40 +9,30 @@ if PYTHON_ROOT not in sys.path:
 
 
 class DataclassPluginLoadTest(unittest.TestCase):
-    def test_elyx_python_mapping_supports_future_annotations_dataclass(self):
-        from elyx_runtime.metadata import _exec_python_mapping
+    def test_elyx_python_mapping_rejects_executable_dataclass(self):
+        from elyx_runtime.errors import MetainfoError
+        from elyx_runtime.metadata import _parse_python_mapping
 
-        source = (
+        literal_source = (
+            '"""Literal metadata."""\n'
+            "__id__ = 'dc_meta_test'\n"
+            "name = 'Demo Literal'\n"
+            "version = '1.2.3'\n"
+        )
+        mapping = _parse_python_mapping("metainfo.py", literal_source)
+        self.assertEqual(mapping["name"], "Demo Literal")
+        self.assertEqual(mapping["version"], "1.2.3")
+
+        exec_source = (
             "from __future__ import annotations\n"
             "from dataclasses import dataclass\n"
-            "__id__ = 'dc_meta_test'\n"
             "@dataclass\n"
             "class Entry:\n"
             "    name: str\n"
-            "    count: int = 1\n"
             "ITEM = Entry('ok')\n"
         )
-        mapping = _exec_python_mapping("dc_meta_test.plugin", source)
-        self.assertEqual(mapping["ITEM"].name, "ok")
-        self.assertEqual(mapping["ITEM"].count, 1)
-
-        meta_source = (
-            "from __future__ import annotations\n"
-            "from dataclasses import dataclass\n"
-            "@dataclass(frozen=True)\n"
-            "class MetaCfg:\n"
-            "    plugin_id: str\n"
-            "    version: str\n"
-            "_cfg = MetaCfg('demo_dc', '1.2.3')\n"
-            "id = _cfg.plugin_id\n"
-            "name = 'Demo Dataclass'\n"
-            "version = _cfg.version\n"
-        )
-        meta_mapping = _exec_python_mapping("metainfo.py", meta_source)
-        self.assertEqual(meta_mapping["id"], "demo_dc")
-        self.assertEqual(meta_mapping["name"], "Demo Dataclass")
-        self.assertEqual(meta_mapping["version"], "1.2.3")
-        self.assertEqual([k for k in sys.modules if k.startswith("__elyx_data_")], [])
+        with self.assertRaises(MetainfoError):
+            _parse_python_mapping("metainfo.py", exec_source)
 
     def test_plugin_loader_import_module_supports_future_annotations_dataclass(self):
         from extera_utils import plugin_loader

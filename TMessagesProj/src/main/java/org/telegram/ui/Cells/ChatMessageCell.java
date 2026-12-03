@@ -16080,8 +16080,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             radialProgress.setProgress(0, false);
             if (currentMessageObject != null && !currentMessageObject.isAnyKindOfSticker()) {
                 currentMessageObject.putInDownloadsStore = true;
-                if (app.exteraless.general.GeneralConfig.keepDownloadsOnChatLeave()) {
-                    DownloadController.getInstance(currentAccount).startDownloadFile(currentMessageObject);
+                if (app.exteraless.general.GeneralConfig.keepDownloadsOnChatLeave() && currentMessageObject.getDocument() != null) {
+                    DownloadController.getInstance(currentAccount).startDownloadFile(currentMessageObject.getDocument(), currentMessageObject);
                 }
             }
             if (documentAttachType == DOCUMENT_ATTACH_TYPE_AUDIO || documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC) {
@@ -16104,7 +16104,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             currentMessageObject.loadingCancelled = true;
             if (currentMessageObject != null) {
                 currentMessageObject.putInDownloadsStore = false;
-                DownloadController.getInstance(currentAccount).cancelDownloadFile(currentMessageObject.messageOwner.id);
+                DownloadController.getInstance(currentAccount).onDownloadFail(currentMessageObject, 0);
             }
             FileLoader.getInstance(currentAccount).cancelLoadFile(documentAttach);
             radialProgress.setMiniIcon(getMiniIconForCurrentState(), false, true);
@@ -16119,8 +16119,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
         if (currentMessageObject != null && !currentMessageObject.isAnyKindOfSticker()) {
             currentMessageObject.putInDownloadsStore = true;
-            if (app.exteraless.general.GeneralConfig.keepDownloadsOnChatLeave()) {
-                DownloadController.getInstance(currentAccount).startDownloadFile(currentMessageObject);
+            if (app.exteraless.general.GeneralConfig.keepDownloadsOnChatLeave() && currentMessageObject.getDocument() != null) {
+                DownloadController.getInstance(currentAccount).startDownloadFile(currentMessageObject.getDocument(), currentMessageObject);
             }
         }
         if (buttonState == 0 && (!drawVideoImageButton || video)) {
@@ -16229,7 +16229,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     currentMessageObject.loadingCancelled = true;
                     if (currentMessageObject != null) {
                         currentMessageObject.putInDownloadsStore = false;
-                        DownloadController.getInstance(currentAccount).cancelDownloadFile(currentMessageObject.messageOwner.id);
+                        DownloadController.getInstance(currentAccount).onDownloadFail(currentMessageObject, 0);
                     }
                     if (
                         documentAttachType == DOCUMENT_ATTACH_TYPE_GIF ||
@@ -16323,7 +16323,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     currentMessageObject.loadingCancelled = true;
                     if (currentMessageObject != null) {
                         currentMessageObject.putInDownloadsStore = false;
-                        DownloadController.getInstance(currentAccount).cancelDownloadFile(currentMessageObject.messageOwner.id);
+                        DownloadController.getInstance(currentAccount).onDownloadFail(currentMessageObject, 0);
                     }
                     FileLoader.getInstance(currentAccount).cancelLoadFile(documentAttach);
                     buttonState = 2;

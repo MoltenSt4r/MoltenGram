@@ -47,6 +47,8 @@ public final class PluginSinkGate {
 
     private static volatile boolean baseInstalled;
     private static volatile boolean sandboxInstalled;
+    private static SecurityException installationFailure;
+    private static boolean hookInstallationFailed;
 
     /**
      * Защита от рекурсии. Проверка внутри хука сама трогает классы и настройки,
@@ -155,44 +157,74 @@ public final class PluginSinkGate {
         if (baseInstalled) {
             return;
         }
-        if (!app.exteraless.plugins.xposed.XposedHooks.ensureReady()) {
-            FileLog.w("PluginSinkGate: Aliuhook unavailable, Java-side gate is off");
-            return;
+        if (installationFailure != null) {
+            throw new SecurityException("Java plugin gate requires an app restart", installationFailure);
         }
-        baseInstalled = true;
-        int ok = 0;
-        ok += hookClassResolution();
-        ok += hookPythonCallbacks();
-        FileLog.d("PluginSinkGate: " + ok + " base hooks installed");
+        if (!app.exteraless.plugins.xposed.XposedHooks.ensureReady()) {
+            throw new SecurityException("Java plugin gate is unavailable");
+        }
+        try {
+            int ok = requireHooks("class resolution", hookClassResolution());
+            ok += requireHooks("Python callbacks", hookPythonCallbacks());
+            if (hookInstallationFailed) {
+                throw new SecurityException("one or more Java plugin hooks failed");
+            }
+            baseInstalled = true;
+            FileLog.d("PluginSinkGate: " + ok + " base hooks installed");
+        } catch (Throwable t) {
+            // Some hooks may already be active. Retrying would stack duplicates.
+            installationFailure = new SecurityException("Java plugin gate installation failed", t);
+            throw installationFailure;
+        }
     }
 
     private static void installSandbox() {
         if (sandboxInstalled) {
             return;
         }
+        if (installationFailure != null) {
+            throw new SecurityException("Java plugin gate requires an app restart", installationFailure);
+        }
         if (!baseInstalled) {
             installBase();
-            if (!baseInstalled) {
-                return;
-            }
         }
-        sandboxInstalled = true;
-        int ok = 0;
-        ok += hookDeny(Runtime.class, "exec", "run a shell command", "process");
-        ok += hookDeny(ProcessBuilder.class, "start", "start a process", "process");
-        ok += hookDeny(ProcessBuilder.class, "startPipeline", "start a process", "process");
-        ok += hookNativeLoad();
-        ok += hookNetwork(URL.class, "openConnection", "open a network connection");
-        ok += hookNetwork(Socket.class, "connect", "connect to the network");
-        ok += hookNetwork(java.net.DatagramSocket.class, "send", "send network data");
-        ok += hookNetworkByName("sun.nio.ch.SocketChannelImpl", "connect", "connect to the network");
-        ok += hookNetworkByName("sun.nio.ch.DatagramChannelImpl", "connect", "connect to the network");
-        ok += hookNetworkByName("sun.nio.ch.DatagramChannelImpl", "send", "send network data");
-        ok += hookOverlayWindows();
-        ok += hookMessengerSinks();
-        ok += hookGrantStore();
-        ok += hookFileSinks();
-        FileLog.d("PluginSinkGate: " + ok + " sandbox hooks installed");
+        try {
+            int ok = requireHooks("Runtime.exec",
+                    hookDeny(Runtime.class, "exec", "run a shell command", "process"));
+            ok += requireHooks("ProcessBuilder.start",
+                    hookDeny(ProcessBuilder.class, "start", "start a process", "process"));
+            // This method does not exist on every supported Android version.
+            ok += hookDeny(ProcessBuilder.class, "startPipeline", "start a process", "process");
+            ok += requireHooks("native loading", hookNativeLoad());
+            ok += requireHooks("URL connections",
+                    hookNetwork(URL.class, "openConnection", "open a network connection"));
+            ok += requireHooks("socket connections",
+                    hookNetwork(Socket.class, "connect", "connect to the network"));
+            ok += hookNetwork(java.net.DatagramSocket.class, "send", "send network data");
+            ok += hookNetworkByName("sun.nio.ch.SocketChannelImpl", "connect", "connect to the network");
+            ok += hookNetworkByName("sun.nio.ch.DatagramChannelImpl", "connect", "connect to the network");
+            ok += hookNetworkByName("sun.nio.ch.DatagramChannelImpl", "send", "send network data");
+            ok += requireHooks("overlay windows", hookOverlayWindows());
+            ok += requireHooks("messenger sinks", hookMessengerSinks());
+            ok += requireHooks("grant storage", hookGrantStore());
+            ok += hookFileSinks();
+            if (hookInstallationFailed) {
+                throw new SecurityException("one or more Java plugin hooks failed");
+            }
+            sandboxInstalled = true;
+            FileLog.d("PluginSinkGate: " + ok + " sandbox hooks installed");
+        } catch (Throwable t) {
+            // Some hooks may already be active. Retrying would stack duplicates.
+            installationFailure = new SecurityException("Java plugin gate installation failed", t);
+            throw installationFailure;
+        }
+    }
+
+    private static int requireHooks(String group, int count) {
+        if (count <= 0) {
+            throw new SecurityException("missing mandatory plugin hooks: " + group);
+        }
+        return count;
     }
 
     // ---------- стоки ----------
@@ -491,10 +523,11 @@ public final class PluginSinkGate {
         }
         // Ключ к базе сообщений: получив её, плагин читает переписку запросами
         // мимо всякого API.
-        count += hookConnectionsManager();
-        count += hookCodeLoaders();
-        count += hookWebView();
-        count += hookIndirectDownloads();
+        count = requireHooks("message sending", count);
+        count += requireHooks("server requests", hookConnectionsManager());
+        count += requireHooks("code loaders", hookCodeLoaders());
+        count += requireHooks("WebView network", hookWebView());
+        count += requireHooks("indirect downloads", hookIndirectDownloads());
         return count;
     }
 
@@ -618,6 +651,7 @@ public final class PluginSinkGate {
                     count++;
                 }
             } catch (Throwable t) {
+                hookInstallationFailed = true;
                 FileLog.e("PluginSinkGate: cannot hook constructors of " + className, t);
             }
         }
@@ -1341,21 +1375,26 @@ public final class PluginSinkGate {
             return null;
         }
         String pluginId = PluginRuntime.current();
-        if (pluginId == null) {
-            INSIDE.set(Boolean.TRUE);
-            try {
-                pluginId = PythonPluginsEngine.getInstance().pluginFromPythonStack();
-            } catch (Throwable t) {
-                pluginId = null;
-            }
-            if (pluginId == null) {
-                INSIDE.remove();
-                return null;
-            }
-            return pluginId;
+        if (pluginId == null && !PluginRuntime.isPythonActive() && !(probeNative && calledFromNative())) {
+            return null;
         }
         INSIDE.set(Boolean.TRUE);
-        return pluginId;
+        try {
+            // Include both the live call chain and an inherited runtime mark.
+            // An incomparable chain or failed attribution is not host code.
+            pluginId = PythonPluginsEngine.getInstance().pluginFromPythonStack(pluginId);
+            if (pluginId == null) {
+                if (probeNative && !PluginRuntime.isInPlugin()) {
+                    INSIDE.remove();
+                    return null;
+                }
+                throw new SecurityException("cannot identify the active Python plugin");
+            }
+            return pluginId;
+        } catch (Throwable t) {
+            INSIDE.remove();
+            throw new SecurityException("plugin caller verification failed", t);
+        }
     }
 
     private static void leaveCheck() {
@@ -1417,6 +1456,7 @@ public final class PluginSinkGate {
             XposedBridge.hookMethod(target, hook);
             return 1;
         } catch (Throwable t) {
+            hookInstallationFailed = true;
             FileLog.e("PluginSinkGate: hook failed for " + owner.getName() + "." + methodName, t);
             return 0;
         }
@@ -1431,6 +1471,7 @@ public final class PluginSinkGate {
                 }
             }
         } catch (Throwable t) {
+            hookInstallationFailed = true;
             FileLog.e("PluginSinkGate: cannot enumerate " + owner.getName() + "." + methodName, t);
             return 0;
         }
@@ -1445,6 +1486,7 @@ public final class PluginSinkGate {
                 XposedBridge.hookMethod(target, hook);
                 count++;
             } catch (Throwable t) {
+                hookInstallationFailed = true;
                 FileLog.e("PluginSinkGate: hook failed for " + target, t);
             }
         }

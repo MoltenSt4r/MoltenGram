@@ -1843,7 +1843,7 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
             BulletinFactory.of(this).createSimpleBulletin(R.raw.info, getString(R.string.OENoDeletedAccountsFound)).show();
             return;
         }
-        AlertsCreator.showRemoveDeletedAccountsDialog(this, deletedUsers.size(), () -> {
+        org.telegram.ui.Components.AlertsCreator.showRemoveDeletedAccountsDialog(this, deletedUsers.size(), () -> {
             for (int i = 0; i < deletedUsers.size(); i++) {
                 TLRPC.User user = deletedUsers.get(i);
                 getMessagesController().deleteParticipantFromChat(chatId, user);

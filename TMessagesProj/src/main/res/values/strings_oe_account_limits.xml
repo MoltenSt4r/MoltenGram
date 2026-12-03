@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="OEGeneralMaxAccountCount">Account Limit</string>
+    <string name="OEGeneralMaxAccountCountValue">Account limit: %1$d</string>
+    <string name="OEGeneralMaxAccountCountInfo">Choose 3–100 accounts without Premium (default: 10). Reducing the limit keeps existing accounts signed in. Using 100 accounts may consume a lot of RAM and battery.</string>
+</resources>

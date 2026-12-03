@@ -16,6 +16,7 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
+import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 
 import java.io.BufferedReader;
@@ -35,6 +36,7 @@ import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 import app.exteraless.OpenExteraConfig;
+import app.exteraless.accounts.AccountLimits;
 import app.exteraless.appearance.AppearanceConfig;
 import app.exteraless.chats.ChatsConfig;
 import app.exteraless.drawer.MainMenuLayout;
@@ -590,6 +592,10 @@ public final class EtgBackup {
 
         integer(list, Category.APPEARANCE, "titleText", AppearanceConfig.titleText, 0, 3);
         integer(list, Category.GENERAL, "downloadSpeedBoost", GeneralConfig.downloadSpeedBoost, 0, 2);
+        list.add(new Entry(Category.GENERAL, SECTION_EXTERA, "maxAccountCount", KIND_INT,
+                AccountLimits.MIN_LIMIT, AccountLimits.MAX_LIMIT, null,
+                () -> new JsonPrimitive(UserConfig.getMaxAccountCount()),
+                value -> UserConfig.setMaxAccountCount(value.getAsInt())));
         integer(list, Category.GENERAL, "tabletMode", NekoConfig.tabletMode, 0, 2);
         integer(list, Category.APPEARANCE, "glassOutlineStyle", AppearanceConfig.glassOutlineStyle, 0, 2);
         bool(list, Category.APPEARANCE, "glassMessages", AppearanceConfig.glassMessages);

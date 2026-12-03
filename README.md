@@ -83,6 +83,18 @@ echo "sdk.dir=/path/to/Android/Sdk" > local.properties
 
 </details>
 
+<details>
+<summary><b>🎨 Third-Party Icon Licenses</b></summary>
+
+Built-in icon packs and standalone UI icons are rebuilt from official open-source repositories:
+
+- [Solar Icon Set](https://github.com/480-Design/Solar-Icon-Set) by **480 Design** — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (converted from SVG to Android VectorDrawable)
+- [Remix Icon](https://github.com/Remix-Design/RemixIcon) by **Remix-Design** — [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)
+- [Material Icons / Symbols](https://github.com/google/material-design-icons) — [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)
+- [Simple Icons](https://github.com/simple-icons/simple-icons) — [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+
+</details>
+
 <br>
 
 <!-- Credits & License Card -->

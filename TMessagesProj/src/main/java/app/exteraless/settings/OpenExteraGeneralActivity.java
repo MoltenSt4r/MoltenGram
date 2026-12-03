@@ -45,12 +45,14 @@ import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.EditTextBoldCursor;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.NumberPicker;
 import org.telegram.ui.Components.SlideChooseView;
 import org.telegram.ui.LaunchActivity;
 
 import java.util.regex.Pattern;
 
 import app.exteraless.OpenExteraConfig;
+import app.exteraless.accounts.AccountLimits;
 import app.exteraless.chats.ChatsConfig;
 import app.exteraless.general.GeneralConfig;
 import app.exteraless.general.GeneralHelper;
@@ -100,6 +102,7 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
     private int translateChatButtonRow = -1;
 
     private int generalHeaderRow;
+    private int maxAccountCountRow;
     private int disableNumberRoundingRow;
     private int formatTimeWithSecondsRow;
     private int inAppVibrationRow;
@@ -189,6 +192,7 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
 
         // 2. General
         generalHeaderRow = addRow("generalHeader");
+        maxAccountCountRow = addRow("maxAccountCount", "OEGeneralMaxAccountCount");
         disableNumberRoundingRow = addRow("disableNumberRounding");
         formatTimeWithSecondsRow = addRow("formatTimeWithSeconds");
         inAppVibrationRow = addRow("inAppVibration");
@@ -346,6 +350,11 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
             if (listAdapter != null) {
                 listAdapter.notifyDataSetChanged();
             }
+            return;
+        }
+
+        if (position == maxAccountCountRow) {
+            showMaxAccountCountDialog();
             return;
         }
 
@@ -558,6 +567,43 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
                 }
             }
         }
+    }
+
+    private void showMaxAccountCountDialog() {
+        Context context = getParentActivity();
+        if (context == null) {
+            return;
+        }
+
+        NumberPicker picker = new NumberPicker(context, resourcesProvider);
+        picker.setMinValue(AccountLimits.MIN_LIMIT);
+        picker.setMaxValue(AccountLimits.MAX_LIMIT);
+        picker.setWrapSelectorWheel(false);
+        picker.setFocusable(true);
+        picker.setFocusableInTouchMode(true);
+        picker.setContentDescriptionCallback(value ->
+                LocaleController.formatString(R.string.OEGeneralMaxAccountCountValue, value));
+        picker.setValue(UserConfig.getMaxAccountCount());
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(context, resourcesProvider);
+        builder.setTitle(getString(R.string.OEGeneralMaxAccountCount));
+        builder.setMessage(getString(R.string.OEGeneralMaxAccountCountInfo));
+        builder.setView(picker);
+        builder.setPositiveButton(getString(R.string.Done), (dialog, which) -> {
+            picker.finishScroll();
+            int value = picker.getValue();
+            if (value == UserConfig.getMaxAccountCount()) {
+                return;
+            }
+            UserConfig.setMaxAccountCount(value);
+            if (listAdapter != null) {
+                listAdapter.notifyItemChanged(maxAccountCountRow);
+            }
+            // The drawer observes this event and reloads its account picker immediately.
+            getNotificationCenter().postNotificationName(NotificationCenter.mainUserInfoChanged);
+        });
+        builder.setNegativeButton(getString(R.string.Cancel), null);
+        showDialog(builder.create());
     }
 
     private CharSequence[] idOptions() {
@@ -1411,7 +1457,10 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
                 case TYPE_SETTINGS: {
                     TextSettingsCell cell = (TextSettingsCell) holder.itemView;
                     cell.setIcon(0);
-                    if (position == translatorRow) {
+                    if (position == maxAccountCountRow) {
+                        cell.setTextAndValue(getString(R.string.OEGeneralMaxAccountCount),
+                                String.valueOf(UserConfig.getMaxAccountCount()), true);
+                    } else if (position == translatorRow) {
                         cell.setText(getString(R.string.TranslatorSettings), true);
                     } else if (position == botPrivacyAccountRow) {
                         int acc = BotAccountRouter.configuredAccount();
@@ -1537,6 +1586,7 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
                 return TYPE_SETTINGS;
             } else if (position == mapProviderRow || position == mapPreviewRow
                     || position == pushStatusRow || position == batteryOptimizationRow
+                    || position == maxAccountCountRow
                     || position == savePathRow || position == defaultProfileTabRow
                     || position == showIdAndDcRow || position == lastfmRow) {
                 return TYPE_SETTINGS;
