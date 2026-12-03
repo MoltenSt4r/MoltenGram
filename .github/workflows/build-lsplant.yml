@@ -1,4 +1,4 @@
-name: Build Fresh LSPlant (xDL)
+name: Build Fresh LSPlant (Android 17 + xDL)
 
 on:
   push:
@@ -11,11 +11,11 @@ on:
       lsplant_repo:
         description: 'LSPlant git repository URL'
         required: false
-        default: 'https://github.com/JingMatrix/LSPlant.git'
+        default: 'https://github.com/LSPosed/LSPlant.git'
       lsplant_ref:
         description: 'LSPlant branch or commit SHA'
         required: false
-        default: '2d22a12'
+        default: '43fbc8732'
       commit_to_canary:
         description: 'Commit updated AAR to canary branch'
         required: false
@@ -44,19 +44,22 @@ jobs:
       - name: Set up Android SDK & NDK
         uses: android-actions/setup-android@v4
         with:
-          packages: "build-tools;36.0.0 ndk;27.2.12479018 platforms;android-36 cmake;3.31.6"
+          packages: "build-tools;35.0.0 ndk;30.0.16248370 platforms;android-35 cmake;3.31.6"
 
-      - name: Clone & Build LSPlant
+      - name: Clone, Patch (exterahook ABI) & Build LSPlant
         run: |
-          LSPLANT_REPO="${{ inputs.lsplant_repo || 'https://github.com/JingMatrix/LSPlant.git' }}"
-          LSPLANT_REF="${{ inputs.lsplant_ref || '2d22a12' }}"
+          LSPLANT_REPO="${{ inputs.lsplant_repo || 'https://github.com/LSPosed/LSPlant.git' }}"
+          LSPLANT_REF="${{ inputs.lsplant_ref || '43fbc8732' }}"
           git clone --recurse-submodules "$LSPLANT_REPO" /tmp/lsplant
           cd /tmp/lsplant
           git checkout "$LSPLANT_REF"
           git submodule update --init --recursive
+
           python3 - <<'PY'
           import re
           from pathlib import Path
+
+          # 1. Strip publish plugin from Gradle files & configure static prefab for arm64-v8a/armeabi-v7a
           for p in [Path("build.gradle.kts"), Path("lsplant/build.gradle.kts")]:
               if not p.exists():
                   continue
@@ -64,19 +67,234 @@ jobs:
               txt = re.sub(r'^\s*alias\(libs\.plugins\.lsplugin\.publish\).*\n?', '', txt, flags=re.M)
               txt = re.sub(r'^\s*id\("org\.lsposed\.lsplugin\.publish"\).*\n?', '', txt, flags=re.M)
               txt = re.sub(r'\bpublish\s*\{[\s\S]*?\n\}', '', txt)
-              txt = re.sub(r'ndkVersion\s*=\s*"[^"]+"', 'ndkVersion = "27.2.12479018"', txt)
               p.write_text(txt)
-              print(f"Patched {p}")
+              print(f"Stripped publish from {p}")
+
+          gradle_file = Path("lsplant/build.gradle.kts")
+          g = gradle_file.read_text()
+          g = g.replace(
+              'abiFilters("armeabi-v7a", "arm64-v8a", "x86", "x86_64", "riscv64")',
+              'abiFilters("armeabi-v7a", "arm64-v8a")'
+          )
+          g = g.replace(
+              'arguments += "-DANDROID_STL=c++_shared"',
+              'arguments += "-DANDROID_STL=c++_shared"\n                arguments += "-DLSPLANT_BUILD_SHARED=OFF"'
+          )
+          prefab_old = '''    prefab {
+                  register("lsplant") {
+                      headers = "src/main/jni/include"
+                  }
+              }'''
+          # Normalize indentation check via regex
+          g, n_prefab = re.subn(
+              r'prefab\s*\{\s*register\("lsplant"\)\s*\{\s*headers\s*=\s*"src/main/jni/include"\s*\}\s*\}',
+              '''prefab {
+                  register("lsplant") {
+                      headers = "src/main/jni/include"
+                  }
+                  register("dex_builder_static") {
+                      headers = "src/main/jni/external/dex_builder/include"
+                  }
+              }''',
+              g,
+              count=1,
+          )
+          assert n_prefab == 1, "Failed to patch prefab block in lsplant/build.gradle.kts"
+          gradle_file.write_text(g)
+          print("Patched lsplant/build.gradle.kts")
+
+          # 2. Patch CMakeLists.txt so when LSPLANT_BUILD_SHARED is OFF, the static target is named ${PROJECT_NAME}
+          cmake_file = Path("lsplant/src/main/jni/CMakeLists.txt")
+          cm = cmake_file.read_text()
+          old_static = '''add_library(${PROJECT_NAME}_static STATIC ${SOURCES})
+          set_target_properties(${PROJECT_NAME}_static PROPERTIES CXX_SCAN_FOR_MODULES ON)
+          target_sources(${PROJECT_NAME}_static PRIVATE FILE_SET ms TYPE CXX_MODULES FILES ${MODULE_SOURCES})
+          target_sources(${PROJECT_NAME}_static PUBLIC FILE_SET CXX_MODULES FILES ${MODULE_INTERFACES})
+          target_include_directories(${PROJECT_NAME}_static PUBLIC include)
+          target_include_directories(${PROJECT_NAME}_static PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+
+          if (NOT DEFINED DEBUG_SYMBOLS_PATH)
+              set(DEBUG_SYMBOLS_PATH ${CMAKE_BINARY_DIR}/symbols)
+          endif()
+
+          target_link_libraries(${PROJECT_NAME}_static PRIVATE dex_builder_static)
+          target_link_libraries(${PROJECT_NAME}_static PUBLIC log)'''
+          # Replace static target name dynamically
+          cm_target = '''if (LSPLANT_BUILD_SHARED)
+              set(LSPLANT_STATIC_TARGET ${PROJECT_NAME}_static)
+          else()
+              set(LSPLANT_STATIC_TARGET ${PROJECT_NAME})
+          endif()
+          add_library(${LSPLANT_STATIC_TARGET} STATIC ${SOURCES})
+          set_target_properties(${LSPLANT_STATIC_TARGET} PROPERTIES CXX_SCAN_FOR_MODULES ON)
+          target_sources(${LSPLANT_STATIC_TARGET} PRIVATE FILE_SET ms TYPE CXX_MODULES FILES ${MODULE_SOURCES})
+          target_sources(${LSPLANT_STATIC_TARGET} PUBLIC FILE_SET CXX_MODULES FILES ${MODULE_INTERFACES})
+          target_include_directories(${LSPLANT_STATIC_TARGET} PUBLIC include)
+          target_include_directories(${LSPLANT_STATIC_TARGET} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+
+          if (NOT DEFINED DEBUG_SYMBOLS_PATH)
+              set(DEBUG_SYMBOLS_PATH ${CMAKE_BINARY_DIR}/symbols)
+          endif()
+
+          target_link_libraries(${LSPLANT_STATIC_TARGET} PRIVATE dex_builder_static)
+          target_link_libraries(${LSPLANT_STATIC_TARGET} PUBLIC log)'''
+          cm_new, n_cm = re.subn(
+              r'add_library\(\$\{PROJECT_NAME\}_static STATIC \$\{SOURCES\}\)[\s\S]*?target_link_libraries\(\$\{PROJECT_NAME\}_static PUBLIC log\)',
+              cm_target,
+              cm,
+              count=1,
+          )
+          assert n_cm == 1, "Failed to patch static target in CMakeLists.txt"
+          cmake_file.write_text(cm_new)
+          print("Patched lsplant/src/main/jni/CMakeLists.txt")
+
+          # 3. Patch lsplant.hpp to match extera.8 InitInfo ABI + extra symbols
+          hpp_file = Path("lsplant/src/main/jni/include/lsplant.hpp")
+          hpp = hpp_file.read_text()
+          assert 'using InlineHookFunType = std::function<void *(void *target, void *hooker)>;' in hpp
+          hpp = hpp.replace(
+              'using InlineHookFunType = std::function<void *(void *target, void *hooker)>;',
+              'using InlineHookFunType = std::function<void *(void *target, void *hooker)>;\n'
+              '    using InlineHookWithBackupFunType =\n'
+              '        std::function<bool(void *target, void *hooker, void **backup)>;',
+              1,
+          )
+          hpp, n_alloc = re.subn(
+              r'\s*/// \\brief The memory allocator for executable code\.[\s\S]*?MemoryRecycler executable_memory_recycler;',
+              '\n    InlineHookWithBackupFunType inline_hooker_with_backup;',
+              hpp,
+              count=1,
+          )
+          assert n_alloc == 1, "Failed to replace executable_memory_allocator in lsplant.hpp"
+
+          extra_decls = '''
+
+          [[nodiscard, maybe_unused, gnu::visibility("default")]] bool Retarget(JNIEnv *env,
+                                                                                jobject target_method,
+                                                                                jobject hook_method);
+
+          enum class OriginalRoute {
+              kNone = 0,
+              kBackup = 1,
+              kTwin = 2,
+          };
+
+          [[nodiscard, maybe_unused, gnu::visibility("default")]] OriginalRoute RedirectToOriginal(
+              JNIEnv *env, jobject from_method, jobject target_method, jobject twin_method);
+
+          [[nodiscard, maybe_unused, gnu::visibility("default")]] bool CollectJitCode();'''
+          hook_decl_pat = r'(jobject Hook\(JNIEnv \*env,\s*jobject target_method,\s*jobject hooker_object,\s*jobject callback_method\);)'
+          hpp, n_hook = re.subn(hook_decl_pat, r'\1' + extra_decls, hpp, count=1)
+          assert n_hook == 1, "Failed to add extra declarations in lsplant.hpp"
+          hpp_file.write_text(hpp)
+          print("Patched lsplant.hpp")
+
+          # 4. Patch lsplant.ixx to export the extra symbols
+          ixx_file = Path("lsplant/src/main/jni/include/lsplant.ixx")
+          ixx = ixx_file.read_text()
+          ixx = ixx.replace(
+              'using lsplant::v2::Hook;',
+              'using lsplant::v2::Hook;\n'
+              '    using lsplant::v2::Retarget;\n'
+              '    using lsplant::v2::OriginalRoute;\n'
+              '    using lsplant::v2::RedirectToOriginal;\n'
+              '    using lsplant::v2::CollectJitCode;',
+              1,
+          )
+          ixx_file.write_text(ixx)
+          print("Patched lsplant.ixx")
+
+          # 5. Patch hook_helper.hpp to support inline_hooker_with_backup
+          hh_file = Path("lsplant/src/main/jni/include/utils/hook_helper.hpp")
+          hh = hh_file.read_text()
+          hh = hh.replace(
+              'private:\n    inline static union {\n        std::add_pointer_t<Signature> function_;\n        void *raw_function_ = nullptr;\n    } inner_;',
+              'protected:\n    [[gnu::always_inline]] static void **raw_slot() { return &inner_.raw_function_; }\n    friend struct HookHandler;\n\nprivate:\n    inline static union {\n        std::add_pointer_t<Signature> function_;\n        void *raw_function_ = nullptr;\n    } inner_;',
+              1,
+          )
+          hh = hh.replace(
+              'protected:\n    [[gnu::always_inline]] auto &operator=(void *function) const {\n        Derived::inner_.raw_function_ = function;\n        return *this;\n    }',
+              'protected:\n    [[gnu::always_inline]] static void **raw_slot() { return &Derived::inner_.raw_function_; }\n    friend struct HookHandler;\n    [[gnu::always_inline]] auto &operator=(void *function) const {\n        Derived::inner_.raw_function_ = function;\n        return *this;\n    }',
+              1,
+          )
+          old_handle = '''    template <FixedString Sym, typename... Us, template <FixedString, typename...> typename T>
+                  requires(requires { T<Sym, Us...>::replace_; })
+              [[gnu::always_inline]] bool handle(const T<Sym, Us...> &hooker, bool match_prefix) const {
+                  return hooker = hook(hooker.address_ = dlsym<Sym>(match_prefix),
+                                       reinterpret_cast<void *>(hooker.replace_));
+              }'''
+          hh, n_hh = re.subn(
+              r'return hooker = hook\(hooker\.address_ = dlsym<Sym>\(match_prefix\),\s*reinterpret_cast<void \*>\(hooker\.replace_\)\);',
+              '''auto *replace = reinterpret_cast<void *>(hooker.replace_);
+                  auto *original = hooker.address_ = dlsym<Sym>(match_prefix);
+                  if (!original) return false;
+                  if (info_.inline_hooker_with_backup) [[likely]] {
+                      if (info_.inline_hooker_with_backup(original, replace, hooker.raw_slot())) {
+                          return true;
+                      }
+                      return hooker = nullptr;
+                  }
+                  return hooker = hook(original, replace);''',
+              hh,
+              count=1,
+          )
+          assert n_hh == 1, "Failed to patch HookHandler::handle in hook_helper.hpp"
+          hh_file.write_text(hh)
+          print("Patched hook_helper.hpp")
+
+          # 6. Patch lsplant.cc: remove executable_memory_allocator reads from InitInfo, accept inline_hooker_with_backup, add extra v2 functions
+          cc_file = Path("lsplant/src/main/jni/lsplant.cc")
+          cc = cc_file.read_text()
+          cc, n_cfg = re.subn(
+              r'if \(info\.executable_memory_allocator && !info\.executable_memory_recycler\) \{[\s\S]*?return false;\s*\}',
+              '',
+              cc,
+              count=1,
+          )
+          assert n_cfg == 1, "Failed to strip executable_memory check in InitConfig"
+          cc = cc.replace('executable_memory_allocator = info.executable_memory_allocator;', '')
+          cc = cc.replace('executable_memory_recycler = info.executable_memory_recycler;', '')
+          cc, n_init = re.subn(
+              r'if \(!info\.inline_hooker \|\| !info\.inline_unhooker \|\| !info\.art_symbol_resolver \|\|\s*!info\.art_symbol_prefix_resolver\)',
+              'if ((!info.inline_hooker && !info.inline_hooker_with_backup) || !info.inline_unhooker || !info.art_symbol_resolver)',
+              cc,
+              count=1,
+          )
+          assert n_init == 1, "Failed to patch InitInfo validation in lsplant.cc"
+
+          extra_defs = '''
+          [[maybe_unused]] bool Retarget(JNIEnv *, jobject, jobject) {
+              return false;
+          }
+
+          [[maybe_unused]] OriginalRoute RedirectToOriginal(JNIEnv *, jobject, jobject, jobject) {
+              return OriginalRoute::kNone;
+          }
+
+          [[maybe_unused]] bool CollectJitCode() {
+              return false;
+          }
+          '''
+          cc, n_defs = re.subn(
+              r'(\[\[maybe_unused\]\] bool UnHook\()',
+              extra_defs + r'\n\1',
+              cc,
+              count=1,
+          )
+          assert n_defs == 1, "Failed to insert extra v2 function definitions in lsplant.cc"
+          cc_file.write_text(cc)
+          print("Patched lsplant.cc")
           PY
+
           echo "sdk.dir=${ANDROID_HOME}" > local.properties
           chmod +x gradlew
           ./gradlew :lsplant:assembleRelease --no-daemon --stacktrace
           find /tmp/lsplant -name "*.aar" -ls
 
-      - name: Merge fresh lsplant prefab into local Maven AAR
+      - name: Merge fresh lsplant prefab into local Maven AAR & verify ABI symbols
         run: |
           python3 - <<'PY'
-          import glob, hashlib, os, shutil, zipfile
+          import glob, hashlib, shutil, subprocess, zipfile
           from pathlib import Path
 
           aars = sorted(glob.glob("/tmp/lsplant/**/build/outputs/aar/*release*.aar", recursive=True))
@@ -92,22 +310,45 @@ jobs:
 
           with zipfile.ZipFile(fresh_aar, "r") as zf:
               fresh_names = set(zf.namelist())
-              print("Fresh AAR entries:", len(fresh_names))
+              print("Fresh AAR prefab entries:")
               for n in sorted(fresh_names):
                   if "prefab/" in n:
                       print("  fresh:", n)
-              assert any(n.startswith("prefab/modules/lsplant/") and n.endswith((".a", ".so")) for n in fresh_names), \
-                  "Fresh AAR missing prefab/modules/lsplant libs!"
+              assert "prefab/modules/lsplant/libs/android.arm64-v8a/liblsplant.a" in fresh_names, \
+                  "Fresh AAR missing static arm64-v8a liblsplant.a!"
+              assert "prefab/modules/lsplant/libs/android.armeabi-v7a/liblsplant.a" in fresh_names, \
+                  "Fresh AAR missing static armeabi-v7a liblsplant.a!"
+
+              # Verify all 9 required C++ symbols exist in arm64-v8a liblsplant.a
+              tmp_a = Path("/tmp/check_liblsplant.a")
+              tmp_a.write_bytes(zf.read("prefab/modules/lsplant/libs/android.arm64-v8a/liblsplant.a"))
+              nm_out = subprocess.check_output(["nm", "-g", "--defined-only", str(tmp_a)], text=True)
+              required_syms = [
+                  "_ZN7lsplant2v24InitEP7_JNIEnvRKNS0_8InitInfoE",
+                  "_ZN7lsplant2v24HookEP7_JNIEnvP8_jobjectS4_S4_",
+                  "_ZN7lsplant2v26UnHookEP7_JNIEnvP8_jobject",
+                  "_ZN7lsplant2v28IsHookedEP7_JNIEnvP8_jobject",
+                  "_ZN7lsplant2v210DeoptimizeEP7_JNIEnvP8_jobject",
+                  "_ZN7lsplant2v220MakeClassInheritableEP7_JNIEnvP7_jclass",
+                  "_ZN7lsplant2v28RetargetEP7_JNIEnvP8_jobjectS4_",
+                  "_ZN7lsplant2v218RedirectToOriginalEP7_JNIEnvP8_jobjectS4_S4_",
+                  "_ZN7lsplant2v214CollectJitCodeEv",
+              ]
+              missing = [s for s in required_syms if s not in nm_out]
+              assert not missing, f"Missing required lsplant::v2 symbols in liblsplant.a: {missing}"
+              print("All 9 required lsplant::v2 ABI symbols verified in arm64-v8a liblsplant.a!")
+
+              replace_prefixes = ("prefab/modules/lsplant/", "jni/")
+              if "prefab/modules/dex_builder_static/libs/android.arm64-v8a/libdex_builder_static.a" in fresh_names:
+                  replace_prefixes = ("prefab/modules/lsplant/", "prefab/modules/dex_builder_static/", "jni/")
 
               with zipfile.ZipFile(target_aar, "r") as zold, zipfile.ZipFile(merged_aar, "w", zipfile.ZIP_DEFLATED) as zout:
-                  # Keep everything from old AAR except prefab/modules/lsplant/ and jni/
                   for item in zold.infolist():
-                      if item.filename.startswith(("prefab/modules/lsplant/", "jni/")):
+                      if item.filename.startswith(replace_prefixes):
                           continue
                       zout.writestr(item, zold.read(item.filename))
-                  # Inject all prefab/modules/lsplant/ and jni/ entries from fresh AAR
                   for item in zf.infolist():
-                      if item.filename.startswith(("prefab/modules/lsplant/", "jni/")):
+                      if item.filename.startswith(replace_prefixes):
                           zout.writestr(item, zf.read(item.filename))
 
           shutil.copy2(merged_aar, target_aar)
@@ -121,13 +362,13 @@ jobs:
       - name: Upload merged LSPlant AAR artifact
         uses: actions/upload-artifact@v7
         with:
-          name: lsplant-xdl-aar
+          name: lsplant-android17-aar
           path: Tools/maven/com/exteragram/hook/thirdparty/lsplant/6.4-extera.8/lsplant-6.4-extera.8.aar
 
       - name: Commit & Push updated AAR to canary
         if: ${{ github.event_name == 'push' || inputs.commit_to_canary }}
         run: |
-          LSPLANT_REF="${{ inputs.lsplant_ref || '2d22a12' }}"
+          LSPLANT_REF="${{ inputs.lsplant_ref || '43fbc8732' }}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add Tools/maven/com/exteragram/hook/thirdparty/lsplant/6.4-extera.8/
@@ -135,5 +376,5 @@ jobs:
             echo "No changes to commit."
             exit 0
           fi
-          git commit -m "chore(plugins): update lsplant native prefab to JingMatrix/LSPlant@${LSPLANT_REF} (xDL) for Android 17"
+          git commit -m "chore(plugins): update lsplant native prefab to LSPosed/LSPlant@${LSPLANT_REF} (Android 17 + xDL)"
           git push origin HEAD:refs/heads/canary
