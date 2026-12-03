@@ -985,7 +985,7 @@ public class DictationController implements DictationRecognizer.Listener, Dictat
     }
 
     public static int m3SurfaceContainerHigh(Theme.ResourcesProvider rp, boolean dark) {
-        final Integer monet = tw.nekomimi.nekogram.utils.MonetHelper.getColorOrNull(dark ? "surface_container_high_dark" : "surface_container_high_light");
+        final Integer monet = tw.nekomimi.nekogram.helpers.MonetHelper.getColorOrNull(dark ? "surface_container_high_dark" : "surface_container_high_light");
         if (monet != null) return monet | 0xFF000000;
         final int white = Theme.getColor(Theme.key_windowBackgroundWhite, rp) | 0xFF000000;
         final int primary = Theme.getColor(Theme.key_chat_messagePanelSend, rp) | 0xFF000000;
@@ -995,7 +995,7 @@ public class DictationController implements DictationRecognizer.Listener, Dictat
     }
 
     public static int m3SecondaryContainer(Theme.ResourcesProvider rp, boolean dark) {
-        final Integer monet = tw.nekomimi.nekogram.utils.MonetHelper.getColorOrNull(dark ? "secondary_container_dark" : "secondary_container_light");
+        final Integer monet = tw.nekomimi.nekogram.helpers.MonetHelper.getColorOrNull(dark ? "secondary_container_dark" : "secondary_container_light");
         if (monet != null) return monet | 0xFF000000;
         final int surf = m3SurfaceContainerHigh(rp, dark);
         final int primary = Theme.getColor(Theme.key_chat_messagePanelSend, rp) | 0xFF000000;
@@ -1003,25 +1003,25 @@ public class DictationController implements DictationRecognizer.Listener, Dictat
     }
 
     public static int m3OnSecondaryContainer(Theme.ResourcesProvider rp, boolean dark) {
-        final Integer monet = tw.nekomimi.nekogram.utils.MonetHelper.getColorOrNull(dark ? "on_secondary_container_dark" : "on_secondary_container_light");
+        final Integer monet = tw.nekomimi.nekogram.helpers.MonetHelper.getColorOrNull(dark ? "on_secondary_container_dark" : "on_secondary_container_light");
         if (monet != null) return monet | 0xFF000000;
         return m3OnSurface(rp, dark);
     }
 
     public static int m3OnSurface(Theme.ResourcesProvider rp, boolean dark) {
-        final Integer monet = tw.nekomimi.nekogram.utils.MonetHelper.getColorOrNull(dark ? "on_surface_dark" : "on_surface_light");
+        final Integer monet = tw.nekomimi.nekogram.helpers.MonetHelper.getColorOrNull(dark ? "on_surface_dark" : "on_surface_light");
         if (monet != null) return monet | 0xFF000000;
         return Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, rp) | 0xFF000000;
     }
 
     public static int m3Primary(Theme.ResourcesProvider rp, boolean dark) {
-        final Integer monet = tw.nekomimi.nekogram.utils.MonetHelper.getColorOrNull(dark ? "primary_dark" : "primary_light");
+        final Integer monet = tw.nekomimi.nekogram.helpers.MonetHelper.getColorOrNull(dark ? "primary_dark" : "primary_light");
         if (monet != null) return monet | 0xFF000000;
         return Theme.getColor(Theme.key_chat_messagePanelSend, rp) | 0xFF000000;
     }
 
     public static int m3OnPrimary(Theme.ResourcesProvider rp, boolean dark) {
-        final Integer monet = tw.nekomimi.nekogram.utils.MonetHelper.getColorOrNull(dark ? "on_primary_dark" : "on_primary_light");
+        final Integer monet = tw.nekomimi.nekogram.helpers.MonetHelper.getColorOrNull(dark ? "on_primary_dark" : "on_primary_light");
         if (monet != null) return monet | 0xFF000000;
         return 0xFFFFFFFF;
     }
