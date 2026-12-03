@@ -103,7 +103,10 @@ final class SwipeToHideHelper extends RecyclerView.ItemDecoration implements Mes
                 if (!selectionHelper.isInSelectionMode()) {
                     View child = listView.findChildViewUnder(downX, downY);
                     if (child instanceof ChatMessageCell && ((ChatMessageCell) child).getMessageObject() != null) {
-                        downCell = (ChatMessageCell) child;
+                        ChatMessageCell cell = (ChatMessageCell) child;
+                        if (!cell.isTouchInMediaCarousel(downX - cell.getLeft(), downY - cell.getTop())) {
+                            downCell = cell;
+                        }
                     }
                 }
                 return false;

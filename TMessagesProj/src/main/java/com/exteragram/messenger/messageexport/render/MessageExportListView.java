@@ -177,7 +177,7 @@ public final class MessageExportListView extends RecyclerListView {
             protected boolean hasSiblingChild(int position) {
                 Item item = itemAt(position);
                 MessageObject.GroupedMessages group = item != null ? item.block.group : null;
-                if (group == null) {
+                if (group == null || ChatMessageCell.shouldUseCarousel(group)) {
                     return false;
                 }
                 MessageObject.GroupedMessagePosition pos = group.getPosition(item.message);
@@ -198,6 +198,9 @@ public final class MessageExportListView extends RecyclerListView {
             public int getSpanSize(int position) {
                 Item item = itemAt(position);
                 if (item != null && item.block.group != null) {
+                    if (ChatMessageCell.shouldUseCarousel(item.block.group)) {
+                        return 1000;
+                    }
                     MessageObject.GroupedMessagePosition groupedPosition = item.block.group.getPosition(item.message);
                     if (groupedPosition != null) {
                         return groupedPosition.spanSize;
@@ -214,7 +217,16 @@ public final class MessageExportListView extends RecyclerListView {
                 if (!(view instanceof ChatMessageCell cell)) {
                     return;
                 }
+                if (cell.isSiblingGroupCarouselMessage()) {
+                    outRect.set(0, 0, 0, 0);
+                    return;
+                }
                 MessageObject.GroupedMessages group = cell.getCurrentMessagesGroup();
+                if (group != null && ChatMessageCell.shouldUseCarousel(group)) {
+                    outRect.bottom = dp(4);
+                    outRect.top = 0;
+                    return;
+                }
                 MessageObject.GroupedMessagePosition position = cell.getCurrentPosition();
                 if (group == null || position == null || position.siblingHeights == null) {
                     return;
@@ -673,6 +685,9 @@ public final class MessageExportListView extends RecyclerListView {
                 return false;
             }
             if (child instanceof ChatMessageCell cell) {
+                if (cell.isSiblingGroupCarouselMessage()) {
+                    continue;
+                }
                 if (cell.getMessageObject() == null || isLoading(cell.getPhotoImage()) || isLoading(cell.getAvatarImage())) {
                     return false;
                 }
@@ -850,6 +865,24 @@ public final class MessageExportListView extends RecyclerListView {
                 if (pass == 0 ? group.messages.size() == 1 || cell.getMessageObject().deleted : !group.transitionParams.drawBackgroundForDeletedItems || !cell.getMessageObject().deleted) {
                     continue;
                 }
+                if (ChatMessageCell.shouldUseCarousel(group)) {
+                    if (cell.isSiblingGroupCarouselMessage()) {
+                        continue;
+                    }
+                    if (cell.isMediaCarouselMessage()) {
+                        if (!drawingGroups.contains(group)) {
+                            drawingGroups.add(group);
+                        }
+                        group.transitionParams.cell = cell;
+                        group.transitionParams.pinnedTop = cell.isPinnedTop();
+                        group.transitionParams.pinnedBotton = cell.isPinnedBottom();
+                        group.transitionParams.left = cell.getLeft() + cell.getBackgroundDrawableLeft();
+                        group.transitionParams.right = cell.getLeft() + cell.getBackgroundDrawableRight();
+                        group.transitionParams.top = cell.getTop() + cell.getPaddingTop() + cell.getBackgroundDrawableTop();
+                        group.transitionParams.bottom = cell.getTop() + cell.getPaddingTop() + cell.getBackgroundDrawableBottom();
+                        continue;
+                    }
+                }
                 if (!drawingGroups.contains(group)) {
                     group.transitionParams.left = 0;
                     group.transitionParams.top = 0;
@@ -922,6 +955,9 @@ public final class MessageExportListView extends RecyclerListView {
         if (!(child instanceof ChatMessageCell cell)) {
             return super.drawChild(canvas, child, drawingTime);
         }
+        if (cell.isSiblingGroupCarouselMessage()) {
+            return false;
+        }
         boolean result = super.drawChild(canvas, child, drawingTime);
         Rect ownBounds = ownBackgroundBounds.get(cell);
         if (ownBounds != null && cell.currentBackgroundDrawable != null) {
@@ -948,22 +984,26 @@ public final class MessageExportListView extends RecyclerListView {
     }
 
     private static void drawCellLayers(Canvas canvas, ChatMessageCell cell, boolean animating) {
+        if (cell.isSiblingGroupCarouselMessage()) {
+            return;
+        }
         cell.drawContent(canvas, true);
         cell.layoutTextXY(needsParentTextLayout(cell.getMessageObject()));
         cell.setupTextColors();
         cell.drawMessageText(canvas);
         MessageObject.GroupedMessagePosition position = cell.getCurrentPosition();
         MessageObject.GroupedMessages group = cell.getCurrentMessagesGroup();
+        boolean isCarousel = cell.isMediaCarouselMessage();
         boolean animatingBounds = animating && cell.getTransitionParams().animateBackgroundBoundsInner;
-        if (group == null || position != null && ((position.flags & cell.captionFlag()) != 0 && (position.flags & MessageObject.POSITION_FLAG_LEFT) != 0 || group.isDocuments) || animatingBounds) {
+        if (group == null || isCarousel || position != null && ((position.flags & cell.captionFlag()) != 0 && (position.flags & MessageObject.POSITION_FLAG_LEFT) != 0 || group.isDocuments) || animatingBounds) {
             cell.drawCaptionLayout(canvas, false, cell.getAlpha());
             cell.drawReactionsLayout(canvas, cell.getAlpha(), null);
             cell.drawCommentLayout(canvas, cell.getAlpha());
         }
-        if (animatingBounds || group != null && (position == null || position.minX == 0 && position.minY == 0)) {
+        if (animatingBounds || isCarousel || group != null && (position == null || position.minX == 0 && position.minY == 0)) {
             cell.drawNamesLayout(canvas, cell.getAlpha());
         }
-        if (position != null && position.last || animatingBounds) {
+        if (isCarousel || position != null && position.last || animatingBounds) {
             cell.drawTime(canvas, cell.getAlpha(), true);
         }
         cell.drawOverlays(canvas);
@@ -1381,7 +1421,7 @@ public final class MessageExportListView extends RecyclerListView {
             session.ensureHiddenSpans(item.message);
             boolean pinnedTop = block.pinnedTop;
             boolean pinnedBottom = block.pinnedBottom;
-            if (block.group != null) {
+            if (block.group != null && !ChatMessageCell.shouldUseCarousel(block.group)) {
                 MessageObject.GroupedMessagePosition p = block.group.getPosition(item.message);
                 if (p != null) {
                     if ((p.flags & MessageObject.POSITION_FLAG_TOP) == 0) {
