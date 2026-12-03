@@ -157,6 +157,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
     private int md3PlayerRow;
     private int md3MiniPlayerRow;
     private int md3QrScannerRow;
+    private int md3DictationRow;
     private int mediaGroupCarouselRow;
     private int qrHeaderRow;
     private int md3QrShareRow;
@@ -303,10 +304,11 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
             md3PlayerRow = addRow("md3Player", "playerSettings");
             md3MiniPlayerRow = addRow("md3MiniPlayer");
             md3QrScannerRow = addRow("md3QrScanner");
+            md3DictationRow = addRow("md3Dictation");
             mediaGroupCarouselRow = addRow("mediaGroupCarousel");
         } else {
             md3LoadingRow = md3SliderRow = md3ChatHeaderRow = md3ListItemsRow = md3ProfileActionsRow = -1;
-            md3PlayerRow = md3MiniPlayerRow = md3QrScannerRow = mediaGroupCarouselRow = -1;
+            md3PlayerRow = md3MiniPlayerRow = md3QrScannerRow = md3DictationRow = mediaGroupCarouselRow = -1;
         }
         iosGroupRow = addRow("iosStyles");
         if (iosExpanded) {
@@ -1029,6 +1031,10 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         } else if (position == md3QrScannerRow) {
             AppearanceConfig.md3QrScanner.setConfigBool(!AppearanceConfig.md3QrScanner.Bool());
             rebuildAllAndSelf(view, AppearanceConfig.md3QrScanner.Bool());
+            return;
+        } else if (position == md3DictationRow) {
+            AppearanceConfig.md3Dictation.setConfigBool(!AppearanceConfig.md3Dictation.Bool());
+            rebuildAllAndSelf(view, AppearanceConfig.md3Dictation.Bool());
             return;
         } else if (position == mediaGroupCarouselRow) {
             AppearanceConfig.mediaGroupCarousel.setConfigBool(!AppearanceConfig.mediaGroupCarousel.Bool());
@@ -1800,6 +1806,9 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                     } else if (position == md3QrScannerRow) {
                         cell.setText(getString(R.string.OEAppearanceMd3QrScanner), "",
                                 AppearanceConfig.md3QrScanner.Bool(), true, true);
+                    } else if (position == md3DictationRow) {
+                        cell.setText(getString(R.string.OEAppearanceMd3Dictation), "",
+                                AppearanceConfig.md3Dictation.Bool(), true, true);
                     } else if (position == mediaGroupCarouselRow) {
                         cell.setText(getString(R.string.media_group_carousel), "",
                                 AppearanceConfig.mediaGroupCarousel.Bool(), false, true);
@@ -2070,6 +2079,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                     || position == md3ProfileActionsRow
                     || position == md3PlayerRow || position == md3MiniPlayerRow
                     || position == md3QrScannerRow
+                    || position == md3DictationRow
                     || position == mediaGroupCarouselRow
                     || position == iosNavBarRow || position == iosChatHeaderRow
                     || position == hideAiEditorRow
@@ -2256,8 +2266,8 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         showDialog(builder.create());
     }
 
-    /** Сколько стилей MD3 включено. Счётчик «N/9» рядом с шевроном. */
-    private static final int MD3_STYLE_COUNT = 9;
+    /** Сколько стилей MD3 включено. Счётчик «N/10» рядом с шевроном. */
+    private static final int MD3_STYLE_COUNT = 10;
     /** Значение селектора NagramX, соответствующее Material Design 3. */
     private static final int STYLE_MD3 = 2;
 
@@ -2279,6 +2289,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         if (AppearanceConfig.md3Player.Bool()) n++;
         if (AppearanceConfig.md3MiniPlayer.Bool()) n++;
         if (AppearanceConfig.md3QrScanner.Bool()) n++;
+        if (AppearanceConfig.md3Dictation.Bool()) n++;
         if (AppearanceConfig.mediaGroupCarousel.Bool()) n++;
         return n;
     }
@@ -2318,6 +2329,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         AppearanceConfig.md3Player.setConfigBool(enable);
         AppearanceConfig.md3MiniPlayer.setConfigBool(enable);
         AppearanceConfig.md3QrScanner.setConfigBool(enable);
+        AppearanceConfig.md3Dictation.setConfigBool(enable);
         AppearanceConfig.mediaGroupCarousel.setConfigBool(enable);
         onM3ListItemsChanged();
         if (chatListPreviewCell != null) {

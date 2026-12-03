@@ -866,8 +866,10 @@ public class DictationController implements DictationRecognizer.Listener, Dictat
         }
         // the intensity never steps: its multiplier eases between states
         final float mul = glowMulT.set(glowOn ? 1f : busy || rebuilding || glowTail ? .85f : .7f);
-        glow.draw(canvas, bubble, Math.min(dp(ChatInputViewsContainer.INPUT_BUBBLE_RADIUS), bubble.height() / 2f),
-            t * mul, sweep, levelSmooth);
+        if (!app.exteraless.appearance.AppearanceConfig.md3Dictation()) {
+            glow.draw(canvas, bubble, Math.min(dp(ChatInputViewsContainer.INPUT_BUBBLE_RADIUS), bubble.height() / 2f),
+                t * mul, sweep, levelSmooth);
+        }
         setReflection(t * mul, setReflectionPending); // the islands' reflection = the border's CURRENT glow
         // the smiley (when shown) takes the light border colour at its position, at the glow's current strength
         final View em = host.getEmojiButton();
@@ -982,24 +984,69 @@ public class DictationController implements DictationRecognizer.Listener, Dictat
         host.presentFragment(new SpeechSettingsActivity());
     }
 
-    /** [MD3] Style a GiftMarketMorphMenu as a clean solid Material 3 surfaceContainerHigh 16dp card. */
+    public static int m3SurfaceContainerHigh(Theme.ResourcesProvider rp, boolean dark) {
+        final Integer monet = tw.nekomimi.nekogram.utils.MonetHelper.getColorOrNull(dark ? "surface_container_high_dark" : "surface_container_high_light");
+        if (monet != null) return monet | 0xFF000000;
+        final int white = Theme.getColor(Theme.key_windowBackgroundWhite, rp) | 0xFF000000;
+        final int primary = Theme.getColor(Theme.key_chat_messagePanelSend, rp) | 0xFF000000;
+        return dark
+                ? androidx.core.graphics.ColorUtils.blendARGB(white, 0xFFFFFFFF, 0.09f)
+                : androidx.core.graphics.ColorUtils.blendARGB(white, primary, 0.06f);
+    }
+
+    public static int m3SecondaryContainer(Theme.ResourcesProvider rp, boolean dark) {
+        final Integer monet = tw.nekomimi.nekogram.utils.MonetHelper.getColorOrNull(dark ? "secondary_container_dark" : "secondary_container_light");
+        if (monet != null) return monet | 0xFF000000;
+        final int surf = m3SurfaceContainerHigh(rp, dark);
+        final int primary = Theme.getColor(Theme.key_chat_messagePanelSend, rp) | 0xFF000000;
+        return androidx.core.graphics.ColorUtils.blendARGB(surf, primary, dark ? 0.24f : 0.16f);
+    }
+
+    public static int m3OnSecondaryContainer(Theme.ResourcesProvider rp, boolean dark) {
+        final Integer monet = tw.nekomimi.nekogram.utils.MonetHelper.getColorOrNull(dark ? "on_secondary_container_dark" : "on_secondary_container_light");
+        if (monet != null) return monet | 0xFF000000;
+        return m3OnSurface(rp, dark);
+    }
+
+    public static int m3OnSurface(Theme.ResourcesProvider rp, boolean dark) {
+        final Integer monet = tw.nekomimi.nekogram.utils.MonetHelper.getColorOrNull(dark ? "on_surface_dark" : "on_surface_light");
+        if (monet != null) return monet | 0xFF000000;
+        return Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, rp) | 0xFF000000;
+    }
+
+    public static int m3Primary(Theme.ResourcesProvider rp, boolean dark) {
+        final Integer monet = tw.nekomimi.nekogram.utils.MonetHelper.getColorOrNull(dark ? "primary_dark" : "primary_light");
+        if (monet != null) return monet | 0xFF000000;
+        return Theme.getColor(Theme.key_chat_messagePanelSend, rp) | 0xFF000000;
+    }
+
+    public static int m3OnPrimary(Theme.ResourcesProvider rp, boolean dark) {
+        final Integer monet = tw.nekomimi.nekogram.utils.MonetHelper.getColorOrNull(dark ? "on_primary_dark" : "on_primary_light");
+        if (monet != null) return monet | 0xFF000000;
+        return 0xFFFFFFFF;
+    }
+
+    /** [MD3] Style a GiftMarketMorphMenu as a clean solid Material 3 surfaceContainerHigh card (no outline stroke). */
     public static void applyM3MenuSurface(GiftMarketMorphMenu menu, Theme.ResourcesProvider rp) {
         final int white = Theme.getColor(Theme.key_windowBackgroundWhite, rp);
         final boolean dark = AndroidUtilities.computePerceivedBrightness(white) < .5f;
-        final int primary = Theme.getColor(Theme.key_chat_messagePanelSend, rp) | 0xFF000000;
-        final int textColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, rp) | 0xFF000000;
-        final int surfaceContainerHigh = dark
-                ? androidx.core.graphics.ColorUtils.blendARGB(white | 0xFF000000, 0xFFFFFFFF, 0.09f)
-                : androidx.core.graphics.ColorUtils.blendARGB(white | 0xFF000000, primary, 0.06f);
-        final int outlineVariant = androidx.core.graphics.ColorUtils.setAlphaComponent(textColor, dark ? 0x24 : 0x1A);
-        menu.setSolidM3Surface(surfaceContainerHigh, outlineVariant);
+        menu.setSolidM3Surface(m3SurfaceContainerHigh(rp, dark), 0);
     }
 
     @Override
     public void onIslandLanguage(View anchor) {
         overlay.closeMenu();
-        final GiftMarketMorphMenu menu = new GiftMarketMorphMenu(context, anchor, rp, null);
-        applyM3MenuSurface(menu, rp);
+        final boolean md3 = app.exteraless.appearance.AppearanceConfig.md3Dictation();
+        final GiftMarketMorphMenu menu = new GiftMarketMorphMenu(context, anchor, rp, md3 ? null : c -> {
+            final int[] a = new int[2], b = new int[2];
+            host.getRoot().getLocationInWindow(a);
+            overlay.getLocationInWindow(b);
+            c.save();
+            c.translate(a[0] - b[0], a[1] - b[1]);
+            host.drawBackdrop(c);
+            c.restore();
+        });
+        if (md3) applyM3MenuSurface(menu, rp);
         menu.setGrowUp(true).setMaxHeight(MENU_MAX_HEIGHT).setMinWidth(200).setKeepAnchorBackground(true).setAnchorFill(0);
         final int textColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, rp);
         final boolean auto = DictationAsr.isAutoDetect();
@@ -1135,8 +1182,17 @@ public class DictationController implements DictationRecognizer.Listener, Dictat
     @Override
     public void onIslandMenu(View anchor) {
         if (state != READY && state != BUSY) return;
-        final GiftMarketMorphMenu menu = new GiftMarketMorphMenu(context, anchor, rp, null);
-        applyM3MenuSurface(menu, rp);
+        final boolean md3 = app.exteraless.appearance.AppearanceConfig.md3Dictation();
+        final GiftMarketMorphMenu menu = new GiftMarketMorphMenu(context, anchor, rp, md3 ? null : c -> {
+            final int[] a = new int[2], b = new int[2];
+            host.getRoot().getLocationInWindow(a);
+            overlay.getLocationInWindow(b);
+            c.save();
+            c.translate(a[0] - b[0], a[1] - b[1]);
+            host.drawBackdrop(c);
+            c.restore();
+        });
+        if (md3) applyM3MenuSurface(menu, rp);
         menu.setGrowUp(true).setMaxHeight(MENU_MAX_HEIGHT).setMinWidth(220).setKeepAnchorBackground(true).setAnchorFill(0);
         final int textColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, rp);
         // "All Styles": an ordinary item row (same icon column, text x, height, font, colour as the styles below), with a
@@ -1181,8 +1237,9 @@ public class DictationController implements DictationRecognizer.Listener, Dictat
     public void showStylesMenu(ViewGroup container, View anchor, org.telegram.ui.Gifts.GiftMarketMorphMenu.Backdrop backdrop,
                                org.telegram.messenger.Utilities.Callback<DictationAi.Style> onPick, Runnable onClosed) {
         ensureViews();
-        final GiftMarketMorphMenu menu = new GiftMarketMorphMenu(context, anchor, rp, null);
-        applyM3MenuSurface(menu, rp);
+        final boolean md3 = app.exteraless.appearance.AppearanceConfig.md3Dictation();
+        final GiftMarketMorphMenu menu = new GiftMarketMorphMenu(context, anchor, rp, md3 ? null : backdrop);
+        if (md3) applyM3MenuSurface(menu, rp);
         final int[] a = new int[2];
         anchor.getLocationInWindow(a);
         menu.setGrowUp(a[1] > AndroidUtilities.displaySize.y / 2).setMinWidth(220).setAnchorFill(0)

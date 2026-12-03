@@ -114,6 +114,7 @@ public class SettingsHelper {
         SEARCH_TITLE_ALIASES.put("OEChats:inlineMathSettings", "OEInlineTitle");
         SEARCH_TITLE_ALIASES.put("OEChats:systemSttService", "SystemSttService");
         SEARCH_TITLE_ALIASES.put("OEAppearance:md3QrScanner", "OEAppearanceMd3QrScanner");
+        SEARCH_TITLE_ALIASES.put("OEAppearance:md3Dictation", "OEAppearanceMd3Dictation");
         SEARCH_TITLE_ALIASES.put("OEAppearance:localPremiumFolderIcons", "OEAppearanceLocalPremiumFolderIcons");
         SEARCH_TITLE_ALIASES.put("OEAppearance:startupFolder", "OEStartupFolder");
         SEARCH_TITLE_ALIASES.put("OEChats:searchHashtagChat", "SearchHashtagDefaultPageChat");

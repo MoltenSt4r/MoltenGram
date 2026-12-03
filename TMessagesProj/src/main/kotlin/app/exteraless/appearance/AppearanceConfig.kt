@@ -966,6 +966,16 @@ object AppearanceConfig {
     }
 
     @JvmField
+    val md3Dictation =
+        addConfig("OEAppearanceMd3Dictation", ConfigItem.configTypeBool, false)
+
+    @JvmStatic
+    fun md3Dictation(): Boolean {
+        ensureLoaded()
+        return md3Dictation.Bool()
+    }
+
+    @JvmField
     val localPremiumFolderIcons =
         addConfig("OEAppearanceLocalPremiumFolderIcons", ConfigItem.configTypeBool, false)
 
