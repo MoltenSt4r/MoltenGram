@@ -95,6 +95,28 @@ object GeneralConfig {
         return crashReports.Bool()
     }
 
+    @JvmField
+    val noBlurMedia = addConfig("OEGeneralNoBlurMedia", ConfigItem.configTypeBool, false)
+
+    @JvmStatic
+    fun noBlurMedia(): Boolean {
+        ensureLoaded()
+        return noBlurMedia.Bool()
+    }
+
+    @JvmField
+    val keepDownloadsOnChatLeave = addConfig("OEGeneralKeepDownloadsOnChatLeave", ConfigItem.configTypeBool, false)
+
+    @JvmStatic
+    fun keepDownloadsOnChatLeave(): Boolean {
+        ensureLoaded()
+        return keepDownloadsOnChatLeave.Bool()
+    }
+
+    private fun ensureLoaded() {
+        if (!configLoaded) loadConfig(false)
+    }
+
     private fun addConfig(key: String, type: Int, defaultValue: Any?): ConfigItem {
         val item = ConfigItem(key, type, defaultValue)
         configs.add(item)

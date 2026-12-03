@@ -118,6 +118,11 @@ public class SettingsHelper {
         SEARCH_TITLE_ALIASES.put("OEChats:searchHashtagChat", "SearchHashtagDefaultPageChat");
         SEARCH_TITLE_ALIASES.put("OEChats:searchHashtagChannel", "SearchHashtagDefaultPageChannel");
         SEARCH_TITLE_ALIASES.put("OEChats:replaceEdited", "OEChatsReplaceEditedWithIcon");
+        SEARCH_TITLE_ALIASES.put("OEOther:noBlurMedia", "OEGeneralNoBlurMedia");
+        SEARCH_TITLE_ALIASES.put("OEGeneral:keepDownloadsOnChatLeave", "OEGeneralKeepDownloadsOnChatLeave");
+        SEARCH_TITLE_ALIASES.put("OEHiding:hideMuteIcon", "OEAppearanceHideMuteIcon");
+        SEARCH_TITLE_ALIASES.put("OEHiding:hideFloatingDate", "OEAppearanceHideFloatingDate");
+        SEARCH_TITLE_ALIASES.put("OEHiding:hidePinnedByDefault", "OEAppearanceHidePinnedByDefault");
         SEARCH_TITLE_ALIASES.put("OEChats:videoMessagesCamera", "CameraInVideoMessages");
         SEARCH_TITLE_ALIASES.put("OEChats:voskModels", "VoskModelsShort");
         SEARCH_TITLE_ALIASES.put("OEChats:voiceChanger", "OEVoiceChanger");

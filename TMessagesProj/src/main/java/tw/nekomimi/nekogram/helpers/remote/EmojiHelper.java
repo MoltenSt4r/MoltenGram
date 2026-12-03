@@ -425,9 +425,12 @@ public class EmojiHelper extends BaseRemoteHelper implements NotificationCenter.
                         File[] files = packDir.listFiles();
                         if (files != null) {
                             for (File f : files) {
-                                if (f.isFile() && f.getName().endsWith(".ttf")) {
-                                    emojiFile = f;
-                                    break;
+                                if (f.isFile()) {
+                                    String lower = f.getName().toLowerCase(Locale.US);
+                                    if (lower.endsWith(".ttf") || lower.endsWith(".otf")) {
+                                        emojiFile = f;
+                                        break;
+                                    }
                                 }
                             }
                         }
@@ -551,8 +554,14 @@ public class EmojiHelper extends BaseRemoteHelper implements NotificationCenter.
     }
 
     public ArrayList<File> getAllVersions(String emojiID, int version) {
+        if (TextUtils.isEmpty(emojiID)) {
+            return new ArrayList<>();
+        }
         return getAllEmojis().parallelStream()
-                .filter(file -> file.getName().startsWith(emojiID) || file.getName().endsWith(emojiID))
+                .filter(file -> {
+                    String name = file.getName();
+                    return name.equals(emojiID) || name.startsWith(emojiID + "_v") || name.endsWith("_" + emojiID);
+                })
                 .filter(file -> version == -1 || !file.getName().endsWith("_v" + version))
                 .collect(Collectors.toCollection(ArrayList::new));
     }

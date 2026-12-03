@@ -14361,7 +14361,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             phoneNumber = null;
                         }
                         isFragmentPhoneNumber = phoneNumber != null && phoneNumber.matches("888\\d{8}");
-                        detailCell.setTextAndValue(text, LocaleController.getString(isFragmentPhoneNumber ? R.string.AnonymousNumber : R.string.PhoneMobile), false);
+                        String phoneLabel = LocaleController.getString(isFragmentPhoneNumber ? R.string.AnonymousNumber : R.string.PhoneMobile);
+                        if (!shouldHide && !isFragmentPhoneNumber && !TextUtils.isEmpty(phoneNumber)) {
+                            com.exteragram.messenger.utils.PhoneCountryInfo.Country phoneCountry = com.exteragram.messenger.utils.PhoneCountryInfo.lookup(phoneNumber);
+                            if (phoneCountry != null) {
+                                phoneLabel = phoneLabel + " \u00B7 " + phoneCountry.flag + " " + phoneCountry.name;
+                            }
+                        }
+                        detailCell.setTextAndValue(text, phoneLabel, false);
                     } else if (position == noteRow) {
                         final TLRPC.UserFull userInfo = getMessagesController().getUserFull(userId);
                         if (userInfo == null) return;

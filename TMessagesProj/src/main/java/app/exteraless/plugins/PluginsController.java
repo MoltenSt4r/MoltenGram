@@ -942,6 +942,20 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
         if (p == null) {
             return false;
         }
+        if (enabled && isSafeMode()) {
+            AndroidUtilities.runOnUIThread(() -> {
+                BaseFragment fragment = LaunchActivity.getSafeLastFragment();
+                if (fragment != null) {
+                    org.telegram.ui.Components.BulletinFactory.of(fragment)
+                            .createSimpleBulletin(
+                                    R.raw.info,
+                                    LocaleController.getString(R.string.PluginsSafeMode),
+                                    LocaleController.getString(R.string.PluginsSafeModeSummary))
+                            .show();
+                }
+            });
+            return false;
+        }
         preferences.edit().putBoolean(PluginsConstants.KEY_PLUGIN_ENABLED_PREFIX + id, enabled).apply();
         p.enabled = enabled;
         PythonPluginsEngine engine = PythonPluginsEngine.getInstance();

@@ -77,6 +77,7 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
     private int voiceEnhancementsRow;
     private int enhancedVideoBitrateRow;
     private int sensitiveContentRow;
+    private int noBlurMediaRow;
     private int experimentalDividerRow;
     private boolean sensitiveEnabled;
     private boolean sensitiveCanChange;
@@ -137,6 +138,7 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
         voiceEnhancementsRow = -1;
         enhancedVideoBitrateRow = -1;
         sensitiveContentRow = addRow("sensitiveDisableFiltering", "SensitiveDisableFiltering");
+        noBlurMediaRow = addRow("noBlurMedia");
         experimentalDividerRow = addRow();
 
         exportEtgRow = addRow("exportEtgSettings");
@@ -198,6 +200,8 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
             toggleCheck(view, NaConfig.INSTANCE.getEnhancedVideoBitrate());
         } else if (position == sensitiveContentRow) {
             toggleSensitiveContent(view);
+        } else if (position == noBlurMediaRow) {
+            toggleCheck(view, GeneralConfig.noBlurMedia);
         } else if (position == exportEtgRow) {
             exportEtgSettings();
         } else if (position == importEtgRow) {
@@ -503,8 +507,12 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
                                     NaConfig.INSTANCE.getEnhancedVideoBitrate().Bool(), true);
                         } else if (position == sensitiveContentRow) {
                             cell.setTextAndValueAndCheck(getString(R.string.SensitiveDisableFiltering),
-                                    getString(R.string.SensitiveAbout), sensitiveEnabled, true, false);
+                                    getString(R.string.SensitiveAbout), sensitiveEnabled, true, true);
                             cell.setEnabled(sensitiveCanChange, null);
+                        } else if (position == noBlurMediaRow) {
+                            cell.setTextAndValueAndCheck(getString(R.string.OEGeneralNoBlurMedia),
+                                    getString(R.string.OEGeneralNoBlurMediaInfo),
+                                    GeneralConfig.noBlurMedia.Bool(), true, false);
                         }
                     break;
                 }

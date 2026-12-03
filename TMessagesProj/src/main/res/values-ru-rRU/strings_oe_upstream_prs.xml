@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="OEGeneralNoBlurMedia">Отключить размытие спойлеров</string>
+    <string name="OEGeneralNoBlurMediaInfo">Показывать фото и видео со спойлером без размытия</string>
+    <string name="OEGeneralKeepDownloadsOnChatLeave">Не прерывать загрузки при выходе</string>
+    <string name="OEGeneralKeepDownloadsOnChatLeaveInfo">Не отменять активные загрузки медиа при выходе из чата</string>
+    <string name="OEAppearanceHideMuteIcon">Скрыть значок без звука</string>
+    <string name="OEAppearanceHideFloatingDate">Скрыть плавающую дату</string>
+    <string name="OEAppearanceHidePinnedByDefault">Скрывать закреплённые по умолчанию</string>
+    <string name="OERemoveDeletedAccounts">Удалить удалённые аккаунты</string>
+    <string name="OERemoveDeletedAccountsConfirm">Удалить %1$d удалённых аккаунтов из этой группы?</string>
+    <string name="OENoDeletedAccountsFound">Удалённые аккаунты не найдены</string>
+    <string name="OERemovedDeletedAccounts">Удалено %1$d удалённых аккаунтов</string>
+</resources>

@@ -109,6 +109,7 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
     private int speedHeaderRow;
     private int downloadSpeedRow;
     private int uploadBoostRow;
+    private int keepDownloadsOnChatLeaveRow;
     private int speedDividerRow;
 
     private int networkHeaderRow = -1;
@@ -198,6 +199,7 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
         speedHeaderRow = addRow("speedHeader");
         downloadSpeedRow = addRow("downloadSpeed");
         uploadBoostRow = addRow("uploadBoost");
+        keepDownloadsOnChatLeaveRow = addRow("keepDownloadsOnChatLeave");
         useIPv6Row = addRow("IPv6");
         dnsTypeRow = addRow("dnsType", "DnsType");
         customDoHRow = NekoConfig.dnsType.Int() == NekoConfig.DNS_TYPE_CUSTOM_DOH ? addRow("customDoH", "CustomDoH") : -1;
@@ -475,6 +477,8 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
             item = NaConfig.INSTANCE.getZalgoFilter();
         } else if (position == uploadBoostRow) {
             item = NekoConfig.uploadBoost;
+        } else if (position == keepDownloadsOnChatLeaveRow) {
+            item = GeneralConfig.keepDownloadsOnChatLeave;
         } else if (position == hidePhoneRow) {
             item = NekoConfig.hidePhone;
         } else if (position == hideArchiveRow) {
@@ -1353,6 +1357,10 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
                     } else if (position == uploadBoostRow) {
                         cell.setTextAndCheck(getString(R.string.OEGeneralUploadBoost),
                                 NekoConfig.uploadBoost.Bool(), true);
+                    } else if (position == keepDownloadsOnChatLeaveRow) {
+                        cell.setTextAndValueAndCheck(getString(R.string.OEGeneralKeepDownloadsOnChatLeave),
+                                getString(R.string.OEGeneralKeepDownloadsOnChatLeaveInfo),
+                                GeneralConfig.keepDownloadsOnChatLeave.Bool(), true, true);
                     } else if (position == translateInSheetRow) {
                         cell.setTextAndCheck(getString(R.string.OEChatsTranslateInSheet),
                                 ChatsConfig.translateInSheet.Bool(), false);

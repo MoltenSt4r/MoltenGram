@@ -7880,7 +7880,39 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         return uploadingMessagesIdDialogs.get(did, 0) > 0;
     }
 
+    private void ensureFreshGhostScheduleDate(TLObject req, MessageObject msgObj) {
+        if (req == null || msgObj == null || !msgObj.ghostScheduled) {
+            return;
+        }
+        int now = getConnectionsManager().getCurrentTime();
+        int freshDate = now + 12;
+        if (req instanceof TLRPC.TL_messages_sendMessage) {
+            TLRPC.TL_messages_sendMessage r = (TLRPC.TL_messages_sendMessage) req;
+            if (r.schedule_date > 0 && r.schedule_date <= now + 5) {
+                r.schedule_date = freshDate;
+            }
+        } else if (req instanceof TLRPC.TL_messages_sendMedia) {
+            TLRPC.TL_messages_sendMedia r = (TLRPC.TL_messages_sendMedia) req;
+            if (r.schedule_date > 0 && r.schedule_date <= now + 5) {
+                r.schedule_date = freshDate;
+            }
+        } else if (req instanceof TLRPC.TL_messages_sendMultiMedia) {
+            TLRPC.TL_messages_sendMultiMedia r = (TLRPC.TL_messages_sendMultiMedia) req;
+            if (r.schedule_date > 0 && r.schedule_date <= now + 5) {
+                r.schedule_date = freshDate;
+            }
+        } else if (req instanceof TLRPC.TL_messages_forwardMessages) {
+            TLRPC.TL_messages_forwardMessages r = (TLRPC.TL_messages_forwardMessages) req;
+            if (r.schedule_date > 0 && r.schedule_date <= now + 5) {
+                r.schedule_date = freshDate;
+            }
+        }
+    }
+
     protected void performSendMessageRequestMulti(final TLObject request, final ArrayList<MessageObject> msgObjs, final ArrayList<String> originalPaths, final ArrayList<Object> parentObjects, DelayedMessage delayedMessage, boolean scheduled) {
+        if (msgObjs != null && !msgObjs.isEmpty()) {
+            ensureFreshGhostScheduleDate(request, msgObjs.get(0));
+        }
         for (int a = 0, size = msgObjs.size(); a < size; a++) {
             putToSendingMessages(msgObjs.get(a).messageOwner, scheduled);
         }
@@ -8263,6 +8295,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 return;
             }
         }
+
+        ensureFreshGhostScheduleDate(req, msgObj);
 
         if (!(req instanceof TLRPC.TL_messages_editMessage)) {
             if (check) {

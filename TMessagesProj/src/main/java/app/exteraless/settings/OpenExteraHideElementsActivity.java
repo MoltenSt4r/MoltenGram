@@ -50,6 +50,7 @@ public class OpenExteraHideElementsActivity extends BaseNekoSettingsActivity {
     private int hideFloatingButtonRow;
     private int hideSearchBarRow;
     private int hideAllChatsRow;
+    private int hideMuteIconRow;
     private int chatListDividerRow;
 
     // In Chats
@@ -68,6 +69,8 @@ public class OpenExteraHideElementsActivity extends BaseNekoSettingsActivity {
     private int hideCameraTileRow;
     private int disableTrendingRow;
     private int disableGreetingRow;
+    private int hideFloatingDateRow;
+    private int hidePinnedByDefaultRow;
     private int inChatsDividerRow;
 
     // AI & Premium
@@ -123,6 +126,7 @@ public class OpenExteraHideElementsActivity extends BaseNekoSettingsActivity {
         hideFloatingButtonRow = addRow("hideFloatingButton");
         hideSearchBarRow = addRow("hideSearchBar");
         hideAllChatsRow = addRow("hideAllChats");
+        hideMuteIconRow = addRow("hideMuteIcon");
         chatListDividerRow = addRow();
 
         // 2. In Chats
@@ -144,6 +148,8 @@ public class OpenExteraHideElementsActivity extends BaseNekoSettingsActivity {
         hideCameraTileRow = addRow("hideCameraTile");
         disableTrendingRow = addRow("disableTrending", "DisableTrending");
         disableGreetingRow = addRow("disableGreeting");
+        hideFloatingDateRow = addRow("hideFloatingDate");
+        hidePinnedByDefaultRow = addRow("hidePinnedByDefault");
         inChatsDividerRow = addRow();
 
         // 3. AI and Premium
@@ -301,9 +307,11 @@ public class OpenExteraHideElementsActivity extends BaseNekoSettingsActivity {
             getNotificationCenter().postNotificationName(NotificationCenter.mainUserInfoChanged);
             rebuildAll();
         } else if (position == hideActionBarStatusRow || position == hideFloatingButtonRow
-                || position == hideSearchBarRow || position == hideShareButtonRow
-                || position == hideGiftButtonRow || position == hideSearchButtonRow
-                || position == hideCallButtonRow || position == hideMoneyButtonRow) {
+                || position == hideSearchBarRow || position == hideMuteIconRow
+                || position == hideShareButtonRow || position == hideGiftButtonRow
+                || position == hideSearchButtonRow || position == hideCallButtonRow
+                || position == hideMoneyButtonRow || position == hideFloatingDateRow
+                || position == hidePinnedByDefaultRow) {
             rebuildAll();
         }
     }
@@ -320,6 +328,7 @@ public class OpenExteraHideElementsActivity extends BaseNekoSettingsActivity {
         if (position == hideFloatingButtonRow) return NaConfig.INSTANCE.getDisableDialogsFloatingButton();
         if (position == hideSearchBarRow) return NaConfig.INSTANCE.getHideDialogsSearchField();
         if (position == hideAllChatsRow) return NekoConfig.hideAllTab;
+        if (position == hideMuteIconRow) return AppearanceConfig.hideMuteIcon;
         if (position == hideSendAsPeerRow) return NekoConfig.hideSendAsChannel;
         if (position == hideShareButtonRow) return NaConfig.INSTANCE.getHideShareButtonInChannel();
         if (position == hideGiftButtonRow) return NaConfig.INSTANCE.getHideGiftButtonInChannel();
@@ -329,6 +338,8 @@ public class OpenExteraHideElementsActivity extends BaseNekoSettingsActivity {
         if (position == hideCameraTileRow) return ChatsConfig.hideCameraTile;
         if (position == disableTrendingRow) return NekoConfig.disableTrending;
         if (position == disableGreetingRow) return NekoConfig.dontSendGreetingSticker;
+        if (position == hideFloatingDateRow) return AppearanceConfig.hideFloatingDate;
+        if (position == hidePinnedByDefaultRow) return AppearanceConfig.hidePinnedByDefault;
         if (position == hideReactionsChannelsRow) return ChatsConfig.hideReactionsInChannels;
         if (position == hideReactionsGroupsRow) return ChatsConfig.hideReactionsInGroups;
         if (position == hideReactionsPrivateRow) return ChatsConfig.hideReactionsInPrivate;
@@ -620,7 +631,9 @@ public class OpenExteraHideElementsActivity extends BaseNekoSettingsActivity {
                 } else if (position == hideSearchBarRow) {
                     cell.setTextAndCheck(getString(R.string.OEAppearanceHideSearchBar), NaConfig.INSTANCE.getHideDialogsSearchField().Bool(), true);
                 } else if (position == hideAllChatsRow) {
-                    cell.setTextAndCheck(getString(R.string.OEAppearanceHideAllChats), NekoConfig.hideAllTab.Bool(), false);
+                    cell.setTextAndCheck(getString(R.string.OEAppearanceHideAllChats), NekoConfig.hideAllTab.Bool(), true);
+                } else if (position == hideMuteIconRow) {
+                    cell.setTextAndCheck(getString(R.string.OEAppearanceHideMuteIcon), AppearanceConfig.hideMuteIcon.Bool(), false);
                 } else if (position == hideSendAsPeerRow) {
                     cell.setTextAndCheck(getString(R.string.OEChatsHideSendAsPeer), NekoConfig.hideSendAsChannel.Bool(), true);
                 } else if (position == hideShareButtonRow) {
@@ -640,7 +653,11 @@ public class OpenExteraHideElementsActivity extends BaseNekoSettingsActivity {
                 } else if (position == disableTrendingRow) {
                     cell.setTextAndCheck(getString(R.string.DisableTrending), NekoConfig.disableTrending.Bool(), true);
                 } else if (position == disableGreetingRow) {
-                    cell.setTextAndCheck(getString(R.string.OEChatsDisableGreetingSticker), NekoConfig.dontSendGreetingSticker.Bool(), false);
+                    cell.setTextAndCheck(getString(R.string.OEChatsDisableGreetingSticker), NekoConfig.dontSendGreetingSticker.Bool(), true);
+                } else if (position == hideFloatingDateRow) {
+                    cell.setTextAndCheck(getString(R.string.OEAppearanceHideFloatingDate), AppearanceConfig.hideFloatingDate.Bool(), true);
+                } else if (position == hidePinnedByDefaultRow) {
+                    cell.setTextAndCheck(getString(R.string.OEAppearanceHidePinnedByDefault), AppearanceConfig.hidePinnedByDefault.Bool(), false);
                 }
             } else if (type == TYPE_INFO_PRIVACY) {
                 TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;

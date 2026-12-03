@@ -9496,4 +9496,25 @@ public class AlertsCreator {
             }
         });
     }
+
+    public static void showRemoveDeletedAccountsDialog(BaseFragment fragment, int count, Runnable onConfirm) {
+        if (fragment == null || fragment.getParentActivity() == null || count <= 0) {
+            return;
+        }
+        AlertDialog.Builder builder = new AlertDialog.Builder(fragment.getParentActivity(), fragment.getResourceProvider());
+        builder.setTitle(getString(R.string.OERemoveDeletedAccounts));
+        builder.setMessage(LocaleController.formatString(R.string.OERemoveDeletedAccountsConfirm, count));
+        builder.setPositiveButton(getString(R.string.Delete), (dialog, which) -> {
+            if (onConfirm != null) {
+                onConfirm.run();
+            }
+        });
+        builder.setNegativeButton(getString(R.string.Cancel), null);
+        AlertDialog dialog = builder.create();
+        fragment.showDialog(dialog);
+        TextView button = (TextView) dialog.getButton(DialogInterface.BUTTON_POSITIVE);
+        if (button != null) {
+            button.setTextColor(Theme.getColor(Theme.key_text_RedBold, fragment.getResourceProvider()));
+        }
+    }
 }

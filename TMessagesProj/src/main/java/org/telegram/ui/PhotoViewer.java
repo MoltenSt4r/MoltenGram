@@ -2297,6 +2297,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     private final static int gallery_menu_set_photo = 203;
     private final static int gallery_menu_send_noquote = 204;
     private final static int gallery_menu_copy_frame = 205;
+    private final static int gallery_menu_open_external_player = 206;
 
     private static DecelerateInterpolator decelerateInterpolator;
     private static Paint progressPaint;
@@ -5708,6 +5709,40 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     } catch (Exception e) {
                         FileLog.e(e);
                     }
+                } else if (id == gallery_menu_open_external_player) {
+                    try {
+                        if (parentActivity != null && currentMessageObject != null && currentMessageObject.isVideo()) {
+                            File videoFile = null;
+                            if (!TextUtils.isEmpty(currentMessageObject.messageOwner.attachPath)) {
+                                File f = new File(currentMessageObject.messageOwner.attachPath);
+                                if (f.exists()) {
+                                    videoFile = f;
+                                }
+                            }
+                            if (videoFile == null) {
+                                File f = FileLoader.getInstance(currentAccount).getPathToMessage(currentMessageObject.messageOwner);
+                                if (f != null && f.exists()) {
+                                    videoFile = f;
+                                }
+                            }
+                            if (videoFile != null) {
+                                Intent intent = new Intent(Intent.ACTION_VIEW);
+                                Uri uri = Build.VERSION.SDK_INT >= 24
+                                        ? androidx.core.content.FileProvider.getUriForFile(parentActivity, ApplicationLoader.getApplicationId() + ".provider", videoFile)
+                                        : Uri.fromFile(videoFile);
+                                intent.setDataAndType(uri, "video/*");
+                                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                parentActivity.startActivity(Intent.createChooser(intent, "Open in External Player"));
+                                closePhoto(false, false);
+                            } else if (MediaStreamingProvider.openForStreaming(parentActivity, currentAccount, currentMessageObject.getDocument(), currentMessageObject)) {
+                                closePhoto(false, false);
+                            } else {
+                                showDownloadAlert();
+                            }
+                        }
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                    }
                 } else if (id == gallery_menu_masks || id == gallery_menu_masks2) {
                     if (parentActivity == null || currentMessageObject == null) {
                         return;
@@ -6190,6 +6225,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         galleryGap = menuItem.addColoredGap();
         galleryGap.setColor(0xff181818);
         menuItem.addSubItem(gallery_menu_openin, R.drawable.msg_openin, getString(R.string.OpenInExternalApp)).setColors(0xfffafafa, 0xfffafafa);
+        menuItem.addSubItem(gallery_menu_open_external_player, R.drawable.msg_openin, "Open in External Player").setColors(0xfffafafa, 0xfffafafa);
         menuItem.addSubItem(gallery_menu_paint2, R.drawable.msg_header_draw, getString(R.string.EditPhoto)).setColors(0xfffafafa, 0xfffafafa);
         pipItem = menuItem.addSubItem(gallery_menu_pip, R.drawable.menu_video_pip, getString(R.string.PipMinimize)).setColors(0xfffafafa, 0xfffafafa);
         allMediaItem = menuItem.addSubItem(gallery_menu_showall, R.drawable.msg_media, getString(R.string.ShowAllMedia));
@@ -14845,6 +14881,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         menuItem.hideSubItem(gallery_menu_report);
         menuItem.hideSubItem(gallery_menu_share);
         menuItem.hideSubItem(gallery_menu_openin);
+        menuItem.hideSubItem(gallery_menu_open_external_player);
         menuItem.hideSubItem(gallery_menu_savegif);
         menuItem.hideSubItem(gallery_menu_masks2);
         menuItem.hideSubItem(gallery_menu_edit_avatar);
@@ -15470,10 +15507,12 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 boolean canPaint = !isLivePhoto && (newMessageObject.getDocument() == null || newMessageObject.canPreviewDocument() || newMessageObject.getMimeType().startsWith("video/")) && !(isEmbedVideo/* || newMessageObject.messageOwner.ttl != 0 && newMessageObject.messageOwner.ttl < 60 * 60 || noforwards*/) && canSendMediaToParentChatActivity() && !opennedFromMedia;
                 if (isEmbedVideo) {
                     menuItem.showSubItem(gallery_menu_openin);
+                    menuItem.hideSubItem(gallery_menu_open_external_player);
                     setItemVisible(editItem, false, false);
                     menuItem.hideSubItem(gallery_menu_paint2);
                     setItemVisible(pipItem, true, false);
                 } else if (isVideo && !isLivePhoto) {
+                    menuItem.showSubItem(gallery_menu_open_external_player);
                     if (/*!noforwards*/true || (slideshowMessageId == 0 ? MessageObject.getMedia(newMessageObject.messageOwner).webpage != null && MessageObject.getMedia(newMessageObject.messageOwner).webpage.url != null :
                             MessageObject.getMedia(imagesArr.get(0).messageOwner).webpage != null && MessageObject.getMedia(imagesArr.get(0).messageOwner).webpage.url != null)) {
                         menuItem.showSubItem(gallery_menu_openin);

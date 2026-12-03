@@ -2101,6 +2101,33 @@ object AppearanceConfig {
         return dividerStyle.Int()
     }
 
+    @JvmField
+    val hideFloatingDate = addConfig("OEAppearanceHideFloatingDate", ConfigItem.configTypeBool, false)
+
+    @JvmStatic
+    fun hideFloatingDate(): Boolean {
+        ensureLoaded()
+        return hideFloatingDate.Bool()
+    }
+
+    @JvmField
+    val hideMuteIcon = addConfig("OEAppearanceHideMuteIcon", ConfigItem.configTypeBool, false)
+
+    @JvmStatic
+    fun hideMuteIcon(): Boolean {
+        ensureLoaded()
+        return hideMuteIcon.Bool()
+    }
+
+    @JvmField
+    val hidePinnedByDefault = addConfig("OEAppearanceHidePinnedByDefault", ConfigItem.configTypeBool, false)
+
+    @JvmStatic
+    fun hidePinnedByDefault(): Boolean {
+        ensureLoaded()
+        return hidePinnedByDefault.Bool()
+    }
+
     const val DIVIDER_HIDDEN = 0
     const val DIVIDER_LINE = 1
     const val DIVIDER_SEGMENTS = 2

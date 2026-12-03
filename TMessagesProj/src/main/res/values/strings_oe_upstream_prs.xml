@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="OEGeneralNoBlurMedia">Disable spoiler media blur</string>
+    <string name="OEGeneralNoBlurMediaInfo">Show spoiler photos and videos without blur overlay</string>
+    <string name="OEGeneralKeepDownloadsOnChatLeave">Keep downloads on chat leave</string>
+    <string name="OEGeneralKeepDownloadsOnChatLeaveInfo">Do not cancel active media downloads when leaving a chat</string>
+    <string name="OEAppearanceHideMuteIcon">Hide mute icon</string>
+    <string name="OEAppearanceHideFloatingDate">Hide floating date</string>
+    <string name="OEAppearanceHidePinnedByDefault">Hide pinned messages by default</string>
+    <string name="OERemoveDeletedAccounts">Remove deleted accounts</string>
+    <string name="OERemoveDeletedAccountsConfirm">Are you sure you want to remove %1$d deleted account(s) from this group?</string>
+    <string name="OENoDeletedAccountsFound">No deleted accounts found</string>
+    <string name="OERemovedDeletedAccounts">Removed %1$d deleted account(s)</string>
+</resources>

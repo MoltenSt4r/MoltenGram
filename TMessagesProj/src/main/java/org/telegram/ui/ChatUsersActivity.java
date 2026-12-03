@@ -242,6 +242,7 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
 
     private final static int search_button = 0;
     private final static int done_button = 1;
+    private final static int remove_deleted_button = 2;
 
     public final static int TYPE_BANNED = 0;
     public final static int TYPE_ADMIN = 1;
@@ -688,6 +689,8 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
                     }
                 } else if (id == done_button) {
                     processDone();
+                } else if (id == remove_deleted_button) {
+                    removeDeletedAccounts();
                 }
             }
         });
@@ -744,6 +747,10 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
 
             if (type == TYPE_KICKED) {
                 doneItem = simpleActionBar.createDoneButton(done_button, getString(R.string.Save));
+            }
+            if (type == TYPE_USERS && selectType == SELECT_TYPE_MEMBERS && ChatObject.canBlockUsers(currentChat)) {
+                ActionBarMenuItem otherItem = menu.addItem(0, R.drawable.ic_ab_other);
+                otherItem.addSubItem(remove_deleted_button, R.drawable.msg_delete, getString(R.string.OERemoveDeletedAccounts));
             }
         } else if (type == TYPE_ADMIN && ChatObject.isChannelAndNotMegaGroup(currentChat) && ChatObject.hasAdminRights(currentChat)) {
             doneItem = simpleActionBar.createDoneButton(done_button, getString(R.string.Save));
@@ -1793,6 +1800,64 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
             delegate.didKickParticipant(userId);
         }
         finishFragment();
+    }
+
+    private void removeDeletedAccounts() {
+        if (currentChat == null || !ChatObject.canBlockUsers(currentChat)) {
+            return;
+        }
+        ArrayList<TLRPC.User> deletedUsers = new ArrayList<>();
+        LongSparseArray<Boolean> seen = new LongSparseArray<>();
+        ArrayList<ArrayList<TLObject>> lists = new ArrayList<>();
+        lists.add(participants);
+        lists.add(contacts);
+        lists.add(bots);
+        for (int i = 0; i < lists.size(); i++) {
+            ArrayList<TLObject> list = lists.get(i);
+            if (list == null) continue;
+            for (int j = 0; j < list.size(); j++) {
+                TLObject obj = list.get(j);
+                long uid = 0;
+                if (obj instanceof TLRPC.ChannelParticipant) {
+                    if (obj instanceof TLRPC.TL_channelParticipantCreator || obj instanceof TLRPC.TL_channelParticipantAdmin) {
+                        continue;
+                    }
+                    uid = MessageObject.getPeerId(((TLRPC.ChannelParticipant) obj).peer);
+                } else if (obj instanceof TLRPC.ChatParticipant) {
+                    if (obj instanceof TLRPC.TL_chatParticipantCreator || obj instanceof TLRPC.TL_chatParticipantAdmin) {
+                        continue;
+                    }
+                    uid = ((TLRPC.ChatParticipant) obj).user_id;
+                }
+                if (uid <= 0 || seen.get(uid) != null) {
+                    continue;
+                }
+                TLRPC.User user = getMessagesController().getUser(uid);
+                if (user != null && !user.self && UserObject.isDeleted(user)) {
+                    seen.put(uid, Boolean.TRUE);
+                    deletedUsers.add(user);
+                }
+            }
+        }
+        if (deletedUsers.isEmpty()) {
+            BulletinFactory.of(this).createSimpleBulletin(R.raw.info, getString(R.string.OENoDeletedAccountsFound)).show();
+            return;
+        }
+        AlertsCreator.showRemoveDeletedAccountsDialog(this, deletedUsers.size(), () -> {
+            for (int i = 0; i < deletedUsers.size(); i++) {
+                TLRPC.User user = deletedUsers.get(i);
+                getMessagesController().deleteParticipantFromChat(chatId, user);
+                removeParticipants(user.id);
+                if (delegate != null) {
+                    delegate.didKickParticipant(user.id);
+                }
+            }
+            updateRows();
+            if (listViewAdapter != null) {
+                listViewAdapter.notifyDataSetChanged();
+            }
+            BulletinFactory.of(this).createSimpleBulletin(R.raw.ic_delete, LocaleController.formatString(R.string.OERemovedDeletedAccounts, deletedUsers.size())).show();
+        });
     }
 
     private TLObject getAnyParticipant(long userId) {
