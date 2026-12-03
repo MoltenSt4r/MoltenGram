@@ -129,7 +129,7 @@ public class DictationOverlay extends FrameLayout {
         chevronPath.lineTo(0, 0);
         chevronPath.lineTo(dpf2(3.8f), dpf2(3.8f));
         rimPaint.setStyle(Paint.Style.STROKE);
-        rimPaint.setStrokeWidth(dpf2(.66f));
+        rimPaint.setStrokeWidth(dp(1));
         updateColors();
     }
 
@@ -167,11 +167,15 @@ public class DictationOverlay extends FrameLayout {
         revertIcon.setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.SRC_IN));
         settingsIcon.setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.SRC_IN));
         globeIcon.setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.SRC_IN));
-        fillPaint.setColor(dark ? 0xD9262A31 : 0xEBFFFFFF);
-        rimPaint.setColor(dark ? 0x26FFFFFF : 0x14000000);
+        final int primary = Theme.getColor(Theme.key_chat_messagePanelSend, rp) | 0xFF000000;
+        final int surfaceContainerHigh = dark
+                ? androidx.core.graphics.ColorUtils.blendARGB(white | 0xFF000000, 0xFFFFFFFF, 0.09f)
+                : androidx.core.graphics.ColorUtils.blendARGB(white | 0xFF000000, primary, 0.06f);
+        fillPaint.setColor(surfaceContainerHigh);
+        rimPaint.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(textColor, dark ? 0x24 : 0x1A));
         dividerPaint.setColor(Theme.multAlpha(textColor, .14f));
         shadowPaint.setColor(0x01000000);
-        shadowPaint.setShadowLayer(dp(8), 0, dp(2), dark ? 0x55000000 : 0x22000000);
+        shadowPaint.setShadowLayer(dp(6), 0, dp(2), dark ? 0x44000000 : 0x1A000000);
         if (pillGlass != null) pillGlass.updateColors();
         if (revertGlass != null) revertGlass.updateColors();
         if (settingsGlass != null) settingsGlass.updateColors();
@@ -331,13 +335,11 @@ public class DictationOverlay extends FrameLayout {
         canvas.scale(s * (1f - .04f * press), s * (1f - .04f * press), pill.left + dp(18), pill.bottom);
         if (entering && vis < 1f && dropRect.width() > 0) {
             drawGlass(canvas, pillGlass, dropRect, glassA);
-            GlassLight.drawReflection(canvas, dropRect.left, dropRect.top, dropRect.right, dropRect.bottom, dropRect.height() / 2f, dark, glassA * reflectK, reflectBoost);
             dropClip.rewind();
             dropClip.addRoundRect(dropRect, dropRect.height() / 2f, dropRect.height() / 2f, android.graphics.Path.Direction.CW);
             canvas.clipPath(dropClip); // contents never outside the forming drop
         } else {
             drawGlass(canvas, pillGlass, pill, glassA);
-            GlassLight.drawReflection(canvas, pill.left, pill.top, pill.right, pill.bottom, pill.height() / 2f, dark, glassA * reflectK, reflectBoost);
         }
         if (alpha > 0) {
             float x = pill.left + dp(12);
@@ -413,7 +415,6 @@ public class DictationOverlay extends FrameLayout {
             canvas.scale(rs, rs, revert.centerX(), revert.centerY());
             final float ra = Math.min(1f, rv * 1.5f) * anchorAlpha;
             drawGlass(canvas, revertGlass, revert, ra);
-            GlassLight.drawReflection(canvas, revert.left, revert.top, revert.right, revert.bottom, revert.height() / 2f, dark, ra * reflectK, reflectBoost);
             // undo (tabs_undo) at the ✦Ai icon's 24 dp box and colour
             final int cx = (int) revert.centerX(), cy = (int) revert.centerY();
             revertIcon.setBounds(cx - dp(12), cy - dp(12), cx + dp(12), cy + dp(12));
@@ -483,7 +484,6 @@ public class DictationOverlay extends FrameLayout {
         float sc = (.9f + .1f * ee) * (1f - .06f * pg);
         canvas.scale(sc, sc, gearHit.centerX(), gearHit.centerY());
         drawGlass(canvas, gearGlass, gearHit, sa);
-        GlassLight.drawReflection(canvas, gearHit.left, gearHit.top, gearHit.right, gearHit.bottom, h / 2f, dark, sa * reflectK, reflectBoost);
         final int gx = (int) gearHit.centerX(), gy = (int) gearHit.centerY(), gs = dp(18.5f);
         settingsIcon.setBounds(Math.round(gx - gs / 2f), Math.round(gy - gs / 2f), Math.round(gx - gs / 2f) + gs, Math.round(gy - gs / 2f) + gs);
         settingsIcon.setAlpha((int) (255 * sa));
@@ -496,7 +496,6 @@ public class DictationOverlay extends FrameLayout {
         sc = (.9f + .1f * ee) * (1f - .04f * pl);
         canvas.scale(sc, sc, settings.left + dp(18), settings.bottom);
         drawGlass(canvas, settingsGlass, settings, sa);
-        GlassLight.drawReflection(canvas, settings.left, settings.top, settings.right, settings.bottom, h / 2f, dark, sa * reflectK, reflectBoost);
         final float cy = settings.centerY();
         final int gl = (int) (settings.left + dp(12)), gt = (int) (cy - dp(9));
         globeIcon.setBounds(gl, gt, gl + dp(18), gt + dp(18));
@@ -527,26 +526,17 @@ public class DictationOverlay extends FrameLayout {
     private void drawGlass(Canvas canvas, BlurredBackgroundDrawable glass, RectF r, float alpha) {
         if (alpha <= 0) return;
         final float rad = r.height() / 2f;
-        if (glass != null) {
-            if (glass == pillGlass && Math.abs(pillGlassRad - rad) > .5f) { // the drop's height changes while it forms
-                pillGlassRad = rad;
-                glass.setRadius(rad);
-            }
-            glass.setBounds((int) r.left, (int) r.top, (int) r.right, (int) r.bottom);
-            glass.setAlpha((int) (255 * alpha));
-            glass.draw(canvas);
-        } else {
-            shadowPaint.setAlpha((int) (255 * alpha));
-            canvas.drawRoundRect(r, rad, rad, shadowPaint);
-            final int fa = fillPaint.getAlpha();
-            fillPaint.setAlpha((int) (fa * alpha));
-            canvas.drawRoundRect(r, rad, rad, fillPaint);
-            fillPaint.setAlpha(fa);
-            final int ra = rimPaint.getAlpha();
-            rimPaint.setAlpha((int) (ra * alpha));
-            canvas.drawRoundRect(r, rad, rad, rimPaint);
-            rimPaint.setAlpha(ra);
-        }
+        // [MD3] solid Material 3 surfaceContainerHigh pill with 1dp outlineVariant border (zero glass blur)
+        shadowPaint.setAlpha((int) (255 * alpha));
+        canvas.drawRoundRect(r, rad, rad, shadowPaint);
+        final int fa = fillPaint.getAlpha();
+        fillPaint.setAlpha((int) (fa * alpha));
+        canvas.drawRoundRect(r, rad, rad, fillPaint);
+        fillPaint.setAlpha(fa);
+        final int ra = rimPaint.getAlpha();
+        rimPaint.setAlpha((int) (ra * alpha));
+        canvas.drawRoundRect(r, rad, rad, rimPaint);
+        rimPaint.setAlpha(ra);
     }
 
     private int hit(float x, float y) {

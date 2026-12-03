@@ -10468,21 +10468,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                         lp.topMargin = Math.round(r.top + fo[1] - bo[1]);
                         anchor.setLayoutParams(lp);
                         anchor.post(() -> {
-                            final org.telegram.ui.Gifts.GiftMarketMorphMenu menu = new org.telegram.ui.Gifts.GiftMarketMorphMenu(getContext(), anchor, resourcesProvider, c -> {
-                                final int[] b2 = new int[2], s2 = new int[2];
-                                box.getLocationInWindow(b2);
-                                sizeNotifierLayout.getLocationInWindow(s2);
-                                c.save();
-                                c.translate(s2[0] - b2[0], s2[1] - b2[1]);
-                                final Drawable bg = sizeNotifierLayout.getBackgroundImage();
-                                if (bg != null) bg.draw(c);
-                                final View list = parentFragment != null ? parentFragment.getChatListView() : null;
-                                if (list != null && list.getWidth() > 0) {
-                                    c.translate(list.getX(), list.getY());
-                                    list.draw(c);
-                                }
-                                c.restore();
-                            });
+                            final org.telegram.ui.Gifts.GiftMarketMorphMenu menu = new org.telegram.ui.Gifts.GiftMarketMorphMenu(getContext(), anchor, resourcesProvider, null);
+                            org.telegram.ui.Dictation.DictationController.applyM3MenuSurface(menu, resourcesProvider);
                             menu.setGrowUp(true).setMinWidth(220).setAnchorFill(0);
                             final int textColor = getThemedColor(Theme.key_windowBackgroundWhiteBlackText);
                             // the languages scroll within the room above the pill (11 of them didn't fit)

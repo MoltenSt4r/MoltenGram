@@ -2,6 +2,7 @@ package app.exteraless.appearance;
 
 import android.content.Context;
 import android.graphics.Color;
+import android.graphics.Outline;
 import android.graphics.RectF;
 import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
@@ -10,6 +11,7 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.view.ViewParent;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -38,6 +40,7 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SendMessagesHelper;
+import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
@@ -84,8 +87,23 @@ public class Md3MediaCarouselView extends FrameLayout implements NotificationCen
     public void scrollToPosition(int index) {
         if (recyclerView != null && index >= 0 && index < messages.size()) {
             try {
+                recyclerView.stopScroll();
                 recyclerView.scrollToPosition(index);
+                recyclerView.post(this::refreshVisibleMasks);
             } catch (Throwable ignore) {}
+        }
+    }
+
+    private void refreshVisibleMasks() {
+        if (recyclerView == null) {
+            return;
+        }
+        for (int i = 0; i < recyclerView.getChildCount(); i++) {
+            View child = recyclerView.getChildAt(i);
+            RecyclerView.ViewHolder vh = recyclerView.getChildViewHolder(child);
+            if (vh instanceof CarouselViewHolder && child instanceof MaskableFrameLayout) {
+                ((CarouselViewHolder) vh).onMaskChanged(((MaskableFrameLayout) child).getMaskRectF());
+            }
         }
     }
 
@@ -197,8 +215,24 @@ public class Md3MediaCarouselView extends FrameLayout implements NotificationCen
             }
         };
         recyclerView.setItemAnimator(null);
-        recyclerView.setClipToPadding(false);
-        recyclerView.setClipChildren(false);
+        recyclerView.setClipToPadding(true);
+        recyclerView.setClipChildren(true);
+        recyclerView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+
+        setClipChildren(true);
+        setClipToPadding(true);
+        setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, Outline outline) {
+                int w = view.getWidth();
+                int h = view.getHeight();
+                if (w > 0 && h > 0) {
+                    float radius = AndroidUtilities.dp(Math.max(8, Math.min(24, SharedConfig.bubbleRadius)));
+                    outline.setRoundRect(0, 0, w, h, radius);
+                }
+            }
+        });
+        setClipToOutline(true);
 
         currentStrategy = multiBrowseStrategy;
         layoutManager = new CarouselLayoutManager(multiBrowseStrategy);
@@ -225,6 +259,10 @@ public class Md3MediaCarouselView extends FrameLayout implements NotificationCen
             super.onLayout(changed, l, t, r, b);
         } catch (Throwable e) {
             org.telegram.messenger.FileLog.e(e);
+        }
+        if (changed && w > 0 && h > 0) {
+            invalidateOutline();
+            refreshVisibleMasks();
         }
     }
 
@@ -764,7 +802,18 @@ public class Md3MediaCarouselView extends FrameLayout implements NotificationCen
         @NonNull
         @Override
         public CarouselViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            MaskableFrameLayout frameLayout = new MaskableFrameLayout(parent.getContext());
+            MaskableFrameLayout frameLayout = new MaskableFrameLayout(parent.getContext()) {
+                @Override
+                public boolean dispatchTouchEvent(MotionEvent ev) {
+                    if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                        RectF mask = getMaskRectF();
+                        if (mask != null && !mask.isEmpty() && !mask.contains(ev.getX(), ev.getY())) {
+                            return false;
+                        }
+                    }
+                    return super.dispatchTouchEvent(ev);
+                }
+            };
             int itemWidth = targetItemWidth;
             int itemHeight = ViewGroup.LayoutParams.MATCH_PARENT;
             RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(itemWidth, itemHeight);
@@ -1016,18 +1065,34 @@ public class Md3MediaCarouselView extends FrameLayout implements NotificationCen
                     isHidingCheckBox = false;
                     selectionCheckBox.animate().cancel();
                     selectionCheckBox.setVisibility(View.VISIBLE);
+                    float targetAlpha = 1f;
+                    float targetScale = 1f;
+                    if (itemView instanceof MaskableFrameLayout) {
+                        RectF maskRect = ((MaskableFrameLayout) itemView).getMaskRectF();
+                        if (maskRect != null && !maskRect.isEmpty() && itemView.getWidth() > 0) {
+                            float maskWidth = maskRect.width();
+                            float fullThreshold = AndroidUtilities.dp(52);
+                            float hideThreshold = AndroidUtilities.dp(28);
+                            if (maskWidth <= hideThreshold) {
+                                targetAlpha = 0f;
+                                targetScale = 0.65f;
+                            } else if (maskWidth < fullThreshold) {
+                                float t = (maskWidth - hideThreshold) / (fullThreshold - hideThreshold);
+                                targetAlpha = t;
+                                targetScale = 0.65f + 0.35f * t;
+                            }
+                            selectionCheckBox.setTranslationX(maskRect.right - itemView.getWidth());
+                        }
+                    }
                     if (!forceImmediate && animated && selectionCheckBox.isAttachedToWindow()) {
                         selectionCheckBox.setAlpha(0f);
                         selectionCheckBox.setScaleX(0.6f);
                         selectionCheckBox.setScaleY(0.6f);
-                        selectionCheckBox.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(150).start();
+                        selectionCheckBox.animate().alpha(targetAlpha).scaleX(targetScale).scaleY(targetScale).setDuration(150).start();
                     } else {
-                        selectionCheckBox.setAlpha(1f);
-                        selectionCheckBox.setScaleX(1f);
-                        selectionCheckBox.setScaleY(1f);
-                    }
-                    if (itemView instanceof MaskableFrameLayout) {
-                        onMaskChanged(((MaskableFrameLayout) itemView).getMaskRectF());
+                        selectionCheckBox.setAlpha(targetAlpha);
+                        selectionCheckBox.setScaleX(targetScale);
+                        selectionCheckBox.setScaleY(targetScale);
                     }
                 }
                 selectionCheckBox.setChecked(itemSelected, !forceImmediate && animated && !wasHidden && selectionCheckBox.isAttachedToWindow());

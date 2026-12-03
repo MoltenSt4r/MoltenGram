@@ -49,14 +49,19 @@ import android.text.StaticLayout;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import android.text.TextWatcher;
+import android.util.AttributeSet;
+import android.util.TypedValue;
 import android.view.ActionMode;
 import android.view.Gravity;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.view.ViewTreeObserver;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.ListView;
 import android.widget.TextView;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -1517,6 +1522,139 @@ public class EditTextBoldCursor extends EditTextEffects {
             ellipsizeGradient = new LinearGradient(0, 0, ellipsizeWidth, 0, new int[] {0xFFFFFFFF, 0x00FFFFFF}, new float[] {0.4f, 1}, Shader.TileMode.CLAMP);
             ellipsizePaint.setShader(ellipsizeGradient);
             ellipsizeMatrix = new Matrix();
+        }
+    }
+
+    /**
+     * Material 3 themed spellcheck suggestion item inflated by Android's
+     * {@code Editor.SuggestionsPopupWindow} via {@code android:textEditSuggestionItemLayout}.
+     * Ensures readable contrast in both dark and light Telegram themes and applies
+     * M3 surface, elevation, typography, and accent styling to the surrounding popup.
+     */
+    @Keep
+    public static class SuggestionItemView extends TextView {
+
+        public SuggestionItemView(Context context) {
+            super(context);
+            init();
+        }
+
+        public SuggestionItemView(Context context, @Nullable AttributeSet attrs) {
+            super(context, attrs);
+            init();
+        }
+
+        public SuggestionItemView(Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
+            super(context, attrs, defStyleAttr);
+            init();
+        }
+
+        private void init() {
+            setMinHeight(dp(48));
+            setPadding(dp(16), dp(12), dp(16), dp(12));
+            setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+            setSingleLine(true);
+            setEllipsize(TextUtils.TruncateAt.END);
+            applyTheme();
+        }
+
+        private void applyTheme() {
+            int surfaceColor = Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground);
+            int textColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText);
+            if (ColorUtils.calculateContrast(
+                    ColorUtils.setAlphaComponent(textColor, 255),
+                    ColorUtils.setAlphaComponent(surfaceColor, 255)) < 4.5) {
+                textColor = ColorUtils.calculateLuminance(surfaceColor) < 0.5 ? 0xFFFFFFFF : 0xFF1C1B1F;
+            }
+            setTextColor(textColor);
+            setBackground(Theme.getSelectorDrawable(false));
+        }
+
+        @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            applyTheme();
+            styleSuggestionPopupContainer();
+        }
+
+        private void styleSuggestionPopupContainer() {
+            ViewParent parent = getParent();
+            if (!(parent instanceof ListView)) {
+                return;
+            }
+            ListView listView = (ListView) parent;
+            listView.setCacheColorHint(Color.TRANSPARENT);
+            listView.setDivider(null);
+            listView.setDividerHeight(0);
+            listView.setSelector(Theme.getSelectorDrawable(false));
+            listView.setPadding(0, dp(4), 0, dp(4));
+            listView.setClipToPadding(false);
+
+            ViewParent listParent = listView.getParent();
+            if (!(listParent instanceof ViewGroup)) {
+                return;
+            }
+            ViewGroup container = (ViewGroup) listParent;
+            int surfaceColor = Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground);
+            int textColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText);
+            int outlineColor = ColorUtils.setAlphaComponent(textColor, 24);
+            int accentColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4);
+            if (ColorUtils.calculateContrast(
+                    ColorUtils.setAlphaComponent(accentColor, 255),
+                    ColorUtils.setAlphaComponent(surfaceColor, 255)) < 3.0) {
+                accentColor = ColorUtils.calculateLuminance(surfaceColor) < 0.5 ? 0xFF8AB4F8 : 0xFF1A73E8;
+            }
+
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(surfaceColor);
+            bg.setCornerRadius(dp(16));
+            bg.setStroke(Math.max(1, dp(0.66f)), outlineColor);
+            container.setBackground(bg);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                container.setElevation(dp(6));
+                container.setClipToOutline(true);
+            }
+
+            ViewParent popupDecor = container.getParent();
+            if (popupDecor instanceof View) {
+                ((View) popupDecor).setBackgroundColor(Color.TRANSPARENT);
+            }
+
+            stylePopupSiblings(container, listView, accentColor, outlineColor);
+        }
+
+        private static void stylePopupSiblings(ViewGroup group, View skipListView, int accentColor, int outlineColor) {
+            int count = group.getChildCount();
+            for (int i = 0; i < count; i++) {
+                View child = group.getChildAt(i);
+                if (child == skipListView) {
+                    continue;
+                }
+                if (child instanceof TextView) {
+                    TextView tv = (TextView) child;
+                    tv.setTextColor(accentColor);
+                    tv.setMinHeight(dp(48));
+                    tv.setPadding(dp(16), dp(12), dp(16), dp(12));
+                    tv.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+                    tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+                    tv.setTypeface(AndroidUtilities.bold());
+                    tv.setBackground(Theme.getSelectorDrawable(false));
+                    Drawable[] drawables = tv.getCompoundDrawablesRelative();
+                    if (drawables != null) {
+                        PorterDuffColorFilter filter = new PorterDuffColorFilter(accentColor, PorterDuff.Mode.SRC_IN);
+                        for (Drawable d : drawables) {
+                            if (d != null) {
+                                d.mutate().setColorFilter(filter);
+                            }
+                        }
+                    }
+                } else if (child instanceof ViewGroup) {
+                    stylePopupSiblings((ViewGroup) child, skipListView, accentColor, outlineColor);
+                } else {
+                    child.setBackgroundColor(outlineColor);
+                }
+            }
         }
     }
 

@@ -101,54 +101,14 @@ public class DictationControlsView extends View {
     private final android.graphics.Matrix gemMatrix = new android.graphics.Matrix();
     private boolean gemDark;
 
-    /** A calm liquid-glass bead: a slowly drifting three-hue body (the glow's palette), a subtle top sheen, a soft rim. */
+    /** [MD3] Solid Material 3 primary circular button (no liquid-glass sheen or rim). */
     private void drawGem(Canvas canvas, float cx, float cy, float r, float a, long now) {
-        if (!dark) {
-            // [DICT-DAY-PLAIN] user 11-11: Day — the plain standard send button blue (no flowing teal gem, sheen or rim)
-            gradPaint.setShader(null);
-            gradPaint.setColor(dayA != 0 ? dayA : 0xFF3A8EE6);
-            gradPaint.setAlpha((int) (255 * a));
-            canvas.drawCircle(cx, cy, r, gradPaint);
-            grad = null; // the gem shaders are rebuilt if Night comes back
-            return;
-        }
-        if (grad == null || gemDark != dark) {
-            gemDark = dark;
-            // 3 closely related hues, wide soft transitions (Day: blue → sea-glass → teal; Night: blue → cyan → violet)
-            final int c = dark ? DictationGlow.nightTint(0xFF2FB8FF) : 0xFF1592B8; // [DICT-NIGHT-HUE]
-            grad = new android.graphics.LinearGradient(-1, 0, 1, 0, new int[]{gradB, c, gradA}, null, android.graphics.Shader.TileMode.MIRROR);
-            gradPaint.setShader(grad);
-            gemSheen = new android.graphics.RadialGradient(0, 0, 1, new int[]{0x2EFFFFFF, 0x1FFFFFFF, 0x0DFFFFFF, 0x00FFFFFF}, new float[]{0f, .35f, .7f, 1f}, android.graphics.Shader.TileMode.CLAMP);
-            gemSheenPaint.setShader(gemSheen);
-            gemRim = new android.graphics.LinearGradient(0, -1, 0, 1, new int[]{0x40FFFFFF, 0x0AFFFFFF, 0x14FFFFFF}, new float[]{0f, .6f, 1f}, android.graphics.Shader.TileMode.CLAMP);
-            gemRimPaint.setShader(gemRim);
-            gemRimPaint.setStyle(Paint.Style.STROKE);
-        }
-        // body: a LINEAR flow — the colours slide diagonally (the border's direction) and loop seamlessly (mirrored
-        // gradient, one period = 4 units → 5 s)
-        final float u = (now % 5000L) / 5000f * 4f;
-        gemMatrix.setTranslate(u, 0);
-        gemMatrix.postScale(r * 2.6f, r * 2.6f); // a wide, smeared gradient: only a soft part of a transition is ever inside
-        gemMatrix.postRotate(35f);
-        gemMatrix.postTranslate(cx, cy);
-        grad.setLocalMatrix(gemMatrix);
+        gradPaint.setShader(null);
+        final int solidPrimary = dayA != 0 ? dayA : (gradA != 0 ? gradA : 0xFF3A8EE6);
+        gradPaint.setColor(solidPrimary | 0xFF000000);
         gradPaint.setAlpha((int) (255 * a));
         canvas.drawCircle(cx, cy, r, gradPaint);
-        // broad soft sheen: a wide, flat ellipse over the upper ~45 % (peak ≈18 % white, long falloff, no hot spot),
-        // drifting very slightly with the colour flow
-        final float drift = r * .06f * (float) Math.sin((now % 5000L) / 5000f * Math.PI * 2);
-        gemMatrix.setScale(r * 1.35f, r * .62f);
-        gemMatrix.postTranslate(cx + drift, cy - r * .62f);
-        gemSheen.setLocalMatrix(gemMatrix);
-        gemSheenPaint.setAlpha((int) (255 * a));
-        canvas.drawCircle(cx, cy, r, gemSheenPaint);
-        // rim light
-        gemMatrix.setScale(r, r);
-        gemMatrix.postTranslate(cx, cy);
-        gemRim.setLocalMatrix(gemMatrix);
-        gemRimPaint.setStrokeWidth(Math.max(1f, dpf2(.8f)));
-        gemRimPaint.setAlpha((int) (255 * a));
-        canvas.drawCircle(cx, cy, r - dpf2(.4f), gemRimPaint);
+        grad = null;
     }
 
     public interface BubbleProvider {
@@ -421,10 +381,11 @@ public class DictationControlsView extends View {
         gradA = dark ? DictationGlow.nightTint(0xFF2F7BFF) : dayA; // [DICT-NIGHT-HUE]
         gradB = dark ? DictationGlow.nightTint(0xFF8E5BFF) : dayB;
         grad = null; // the gem's shaders are rebuilt for the new palette
-        islandFill.setColor(dark ? 0x66303640 : 0xA6FFFFFF); // light translucent tint over the blur
+        // [MD3] solid Material 3 surfaceContainerHigh stop island with 1dp outlineVariant border
+        islandFill.setColor(dark ? 0xFF2B2930 : 0xFFF3F4F8);
         islandRim.setStyle(Paint.Style.STROKE);
-        islandRim.setStrokeWidth(dpf2(.66f));
-        islandRim.setColor(dark ? 0x26FFFFFF : 0x1A000000);
+        islandRim.setStrokeWidth(dp(1));
+        islandRim.setColor(dark ? 0x24FFFFFF : 0x1A000000);
         islandShadow.setColor(0x01000000);
         islandShadow.setShadowLayer(dpf2(1), 0, dpf2(1 / 3f), dark ? 0x66000000 : 0x33000000);
         stopIcon.setColor(icon);

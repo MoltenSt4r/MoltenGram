@@ -982,20 +982,25 @@ public class DictationController implements DictationRecognizer.Listener, Dictat
         host.presentFragment(new SpeechSettingsActivity());
     }
 
+    /** [MD3] Style a GiftMarketMorphMenu as a clean solid Material 3 surfaceContainerHigh 16dp card. */
+    public static void applyM3MenuSurface(GiftMarketMorphMenu menu, Theme.ResourcesProvider rp) {
+        final int white = Theme.getColor(Theme.key_windowBackgroundWhite, rp);
+        final boolean dark = AndroidUtilities.computePerceivedBrightness(white) < .5f;
+        final int primary = Theme.getColor(Theme.key_chat_messagePanelSend, rp) | 0xFF000000;
+        final int textColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, rp) | 0xFF000000;
+        final int surfaceContainerHigh = dark
+                ? androidx.core.graphics.ColorUtils.blendARGB(white | 0xFF000000, 0xFFFFFFFF, 0.09f)
+                : androidx.core.graphics.ColorUtils.blendARGB(white | 0xFF000000, primary, 0.06f);
+        final int outlineVariant = androidx.core.graphics.ColorUtils.setAlphaComponent(textColor, dark ? 0x24 : 0x1A);
+        menu.setSolidM3Surface(surfaceContainerHigh, outlineVariant);
+    }
+
     @Override
     public void onIslandLanguage(View anchor) {
         overlay.closeMenu();
-        // the same glass morph menu as the styles one, growing up out of the language pill
-        final GiftMarketMorphMenu menu = new GiftMarketMorphMenu(context, anchor, rp, c -> {
-            final int[] a = new int[2], b = new int[2];
-            host.getRoot().getLocationInWindow(a);
-            overlay.getLocationInWindow(b);
-            c.save();
-            c.translate(a[0] - b[0], a[1] - b[1]);
-            host.drawBackdrop(c);
-            c.restore();
-        });
-        menu.setGrowUp(true).setMaxHeight(MENU_MAX_HEIGHT).setMinWidth(200).setKeepAnchorBackground(true).setAnchorFill(0); // the pill draws its own glass
+        final GiftMarketMorphMenu menu = new GiftMarketMorphMenu(context, anchor, rp, null);
+        applyM3MenuSurface(menu, rp);
+        menu.setGrowUp(true).setMaxHeight(MENU_MAX_HEIGHT).setMinWidth(200).setKeepAnchorBackground(true).setAnchorFill(0);
         final int textColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, rp);
         final boolean auto = DictationAsr.isAutoDetect();
         menu.addRow(new CheckRow(context, LocaleController.getString(R.string.SpeechToTextAutoDetect), textColor, auto), 44, () -> DictationAsr.setAutoDetect(true));
@@ -1130,16 +1135,9 @@ public class DictationController implements DictationRecognizer.Listener, Dictat
     @Override
     public void onIslandMenu(View anchor) {
         if (state != READY && state != BUSY) return;
-        final GiftMarketMorphMenu menu = new GiftMarketMorphMenu(context, anchor, rp, c -> {
-            final int[] a = new int[2], b = new int[2];
-            host.getRoot().getLocationInWindow(a);
-            overlay.getLocationInWindow(b);
-            c.save();
-            c.translate(a[0] - b[0], a[1] - b[1]);
-            host.drawBackdrop(c);
-            c.restore();
-        });
-        menu.setGrowUp(true).setMaxHeight(MENU_MAX_HEIGHT).setMinWidth(220).setKeepAnchorBackground(true).setAnchorFill(0); // the island draws its own glass
+        final GiftMarketMorphMenu menu = new GiftMarketMorphMenu(context, anchor, rp, null);
+        applyM3MenuSurface(menu, rp);
+        menu.setGrowUp(true).setMaxHeight(MENU_MAX_HEIGHT).setMinWidth(220).setKeepAnchorBackground(true).setAnchorFill(0);
         final int textColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, rp);
         // "All Styles": an ordinary item row (same icon column, text x, height, font, colour as the styles below), with a
         // "⋯ in a circle" icon. It opens the app's standard AI editor (all styles) on the current text; the text chosen
@@ -1183,7 +1181,8 @@ public class DictationController implements DictationRecognizer.Listener, Dictat
     public void showStylesMenu(ViewGroup container, View anchor, org.telegram.ui.Gifts.GiftMarketMorphMenu.Backdrop backdrop,
                                org.telegram.messenger.Utilities.Callback<DictationAi.Style> onPick, Runnable onClosed) {
         ensureViews();
-        final GiftMarketMorphMenu menu = new GiftMarketMorphMenu(context, anchor, rp, backdrop);
+        final GiftMarketMorphMenu menu = new GiftMarketMorphMenu(context, anchor, rp, null);
+        applyM3MenuSurface(menu, rp);
         final int[] a = new int[2];
         anchor.getLocationInWindow(a);
         menu.setGrowUp(a[1] > AndroidUtilities.displaySize.y / 2).setMinWidth(220).setAnchorFill(0)

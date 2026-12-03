@@ -186,7 +186,7 @@ public class VoiceFieldOverlay extends View {
         labelPaint.setTextSize(dp(15));
         labelPaint.setTypeface(AndroidUtilities.bold());
         rimPaint.setStyle(Paint.Style.STROKE);
-        rimPaint.setStrokeWidth(dpf2(.66f));
+        rimPaint.setStrokeWidth(dp(1));
         fadePaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
         updateColors();
     }
@@ -223,8 +223,11 @@ public class VoiceFieldOverlay extends View {
         sendPaint.setColor(sendColor);
         sendIcon.setColorFilter(new PorterDuffColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN));
         caretPaint.setColor(accent);
-        fillPaint.setColor(dark ? 0xD9262A31 : 0xEBFFFFFF);
-        rimPaint.setColor(dark ? 0x26FFFFFF : 0x14000000);
+        final int surfaceContainerHigh = dark
+                ? ColorUtils.blendARGB(white | 0xFF000000, 0xFFFFFFFF, 0.09f)
+                : ColorUtils.blendARGB(white | 0xFF000000, sendColor, 0.06f);
+        fillPaint.setColor(surfaceContainerHigh);
+        rimPaint.setColor(ColorUtils.setAlphaComponent(textColor, dark ? 0x24 : 0x1A));
         if (fieldGlass != null) fieldGlass.updateColors();
         if (pillGlass != null) pillGlass.updateColors();
         hintLayout = null;
@@ -736,21 +739,11 @@ public class VoiceFieldOverlay extends View {
             canvas.scale(.92f + .08f * ev, .35f + .65f * ev, field.centerX(), field.bottom);
         }
 
-        // 1. glass
-        if (fieldGlass != null) {
-            if (Math.abs(fieldGlassRad - rad) > .5f) {
-                fieldGlassRad = rad;
-                fieldGlass.setRadius(rad);
-            }
-            fieldGlass.setBounds((int) field.left, (int) field.top, (int) field.right, (int) field.bottom);
-            fieldGlass.setAlpha((int) (255 * alpha));
-            fieldGlass.draw(canvas);
-        } else {
-            fillPaint.setAlpha((int) ((dark ? 0xD9 : 0xEB) * alpha));
-            canvas.drawRoundRect(field, rad, rad, fillPaint);
-            rimPaint.setAlpha((int) ((dark ? 0x26 : 0x14) * alpha));
-            canvas.drawRoundRect(field, rad, rad, rimPaint);
-        }
+        // 1. solid Material 3 surfaceContainerHigh container (zero glass blur)
+        fillPaint.setAlpha((int) (255 * alpha));
+        canvas.drawRoundRect(field, rad, rad, fillPaint);
+        rimPaint.setAlpha((int) ((dark ? 0x24 : 0x1A) * alpha));
+        canvas.drawRoundRect(field, rad, rad, rimPaint);
 
         // 2. the listening glow (the dictation's own), fading out when paused
         // [VOICE-FIELD-STYLE] restyling in place: the dictation's "Enhancing…" sweep runs through the field
@@ -1047,20 +1040,11 @@ public class VoiceFieldOverlay extends View {
         canvas.save();
         canvas.scale(s, s, pill.left + dp(18), pill.bottom);
         final float rad = tmp.height() / 2f;
-        if (pillGlass != null) {
-            if (Math.abs(pillGlassRad - rad) > .5f) {
-                pillGlassRad = rad;
-                pillGlass.setRadius(rad);
-            }
-            pillGlass.setBounds((int) tmp.left, (int) tmp.top, (int) tmp.right, (int) tmp.bottom);
-            pillGlass.setAlpha((int) (255 * glassA));
-            pillGlass.draw(canvas);
-        } else {
-            fillPaint.setAlpha((int) ((dark ? 0xD9 : 0xEB) * glassA));
-            canvas.drawRoundRect(tmp, rad, rad, fillPaint);
-            rimPaint.setAlpha((int) ((dark ? 0x26 : 0x14) * glassA));
-            canvas.drawRoundRect(tmp, rad, rad, rimPaint);
-        }
+        // [MD3] solid Material 3 surfaceContainerHigh pill with 1dp outlineVariant border
+        fillPaint.setAlpha((int) (255 * glassA));
+        canvas.drawRoundRect(tmp, rad, rad, fillPaint);
+        rimPaint.setAlpha((int) ((dark ? 0x24 : 0x1A) * glassA));
+        canvas.drawRoundRect(tmp, rad, rad, rimPaint);
         if (contentA > 0f) {
             final float cy = pill.centerY();
             float x = pill.left + dp(12);
@@ -1220,17 +1204,25 @@ public class VoiceFieldOverlay extends View {
             canvas.save();
             sc = (.85f + .15f * se) * (1f - .04f * pressSendText);
             canvas.scale(sc, sc, sendTextRect.left, sendTextRect.centerY());
-            drawIsland(canvas, sendTextGlass, sendTextRect, sa);
+            // [MD3] Primary action pill ("Отправить" / "Send"): solid M3 primary with high-contrast onPrimary (white) text & icon
+            final float sendRad = sendTextRect.height() / 2f;
+            final int prevSendAlpha = sendPaint.getAlpha();
+            sendPaint.setAlpha((int) (255 * sa));
+            canvas.drawRoundRect(sendTextRect, sendRad, sendRad, sendPaint);
+            sendPaint.setAlpha(prevSendAlpha);
             if (sendTextIcon == null) sendTextIcon = getContext().getResources().getDrawable(R.drawable.voice_field_send_text).mutate();
-            sendTextIcon.setColorFilter(new PorterDuffColorFilter(fg, PorterDuff.Mode.SRC_IN));
+            sendTextIcon.setColorFilter(new PorterDuffColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN));
             sendTextIcon.setAlpha((int) (255 * sa));
             final int ix = (int) (sendTextRect.left + dp(12)), iy = (int) (sendTextRect.centerY() - dp(11));
             sendTextIcon.setBounds(ix, iy, ix + dp(22), iy + dp(22));
             sendTextIcon.draw(canvas);
+            final int prevLabelColor = labelPaint.getColor();
             final int la = labelPaint.getAlpha();
+            labelPaint.setColor(0xFFFFFFFF);
             labelPaint.setAlpha((int) (255 * sa));
             final Paint.FontMetrics fm = labelPaint.getFontMetrics();
             canvas.drawText(send, sendTextRect.left + dp(12) + dp(22) + dp(8), sendTextRect.centerY() - (fm.ascent + fm.descent) / 2f, labelPaint);
+            labelPaint.setColor(prevLabelColor);
             labelPaint.setAlpha(la);
             canvas.restore();
         } else {
@@ -1238,18 +1230,13 @@ public class VoiceFieldOverlay extends View {
         }
     }
 
-    /** a glass island (or the plain fill without glass) */
+    /** [MD3] solid Material 3 surfaceContainerHigh pill with 1dp outlineVariant border (zero glass blur) */
     private void drawIsland(Canvas canvas, BlurredBackgroundDrawable glass, RectF r, float a) {
         final float rad = r.height() / 2f;
-        if (glass != null) {
-            glass.setRadius(rad);
-            glass.setBounds((int) r.left, (int) r.top, (int) r.right, (int) r.bottom);
-            glass.setAlpha((int) (255 * a));
-            glass.draw(canvas);
-        } else {
-            fillPaint.setAlpha((int) ((dark ? 0xD9 : 0xEB) * a));
-            canvas.drawRoundRect(r, rad, rad, fillPaint);
-        }
+        fillPaint.setAlpha((int) (255 * a));
+        canvas.drawRoundRect(r, rad, rad, fillPaint);
+        rimPaint.setAlpha((int) ((dark ? 0x24 : 0x1A) * a));
+        canvas.drawRoundRect(r, rad, rad, rimPaint);
     }
 
     private void drawLangContent(Canvas canvas, RectF r, float a) {
@@ -1454,14 +1441,11 @@ public class VoiceFieldOverlay extends View {
         final float sc = (.7f + .3f * revertT * pv) * (1f - .06f * pressRevert);
         canvas.save();
         canvas.scale(sc, sc, revert.centerX(), revert.centerY());
-        if (revertGlass != null) {
-            revertGlass.setBounds((int) revert.left, (int) revert.top, (int) revert.right, (int) revert.bottom);
-            revertGlass.setAlpha((int) (255 * a));
-            revertGlass.draw(canvas);
-        } else {
-            fillPaint.setAlpha((int) ((dark ? 0xD9 : 0xEB) * a));
-            canvas.drawRoundRect(revert, h / 2, h / 2, fillPaint);
-        }
+        // [MD3] solid Material 3 surfaceContainerHigh circular button with 1dp outlineVariant border
+        fillPaint.setAlpha((int) (255 * a));
+        canvas.drawRoundRect(revert, h / 2, h / 2, fillPaint);
+        rimPaint.setAlpha((int) ((dark ? 0x24 : 0x1A) * a));
+        canvas.drawRoundRect(revert, h / 2, h / 2, rimPaint);
         // user 11-14: ↶ in the mic's own colour / recipe (Night: the vibrant white added onto the glass), not the label white
         final int ic = delegate.getIconColor();
         final int col = ic != 0 ? ic : labelPaint.getColor();

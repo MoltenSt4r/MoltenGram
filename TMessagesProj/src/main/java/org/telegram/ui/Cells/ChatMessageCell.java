@@ -1199,7 +1199,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             float tx = lastTouchX;
             float ty = lastTouchY;
             if (itemView != null && md3MediaCarouselView != null) {
-                tx = md3MediaCarouselView.getLeft() + itemView.getLeft() + itemView.getWidth() / 2f;
+                float centerX = itemView.getWidth() / 2f;
+                if (itemView instanceof com.google.android.material.carousel.MaskableFrameLayout) {
+                    android.graphics.RectF mask = ((com.google.android.material.carousel.MaskableFrameLayout) itemView).getMaskRectF();
+                    if (mask != null && !mask.isEmpty()) {
+                        centerX = mask.centerX();
+                    }
+                }
+                tx = md3MediaCarouselView.getLeft() + itemView.getLeft() + centerX;
                 ty = md3MediaCarouselView.getTop() + itemView.getTop() + itemView.getHeight() / 2f;
             }
             delegate.didLongPressCarouselItem(this, message, tx, ty);

@@ -52,6 +52,7 @@ public class GiftMarketMorphMenu extends FrameLayout {
     private int tintAlpha, rimColor;
     private final int textColor;
     private boolean lightContent; // [GIFT-MARKET-NEW] tinted glass with white rows (gift sheet ⋮)
+    private boolean solidM3; // [MD3] solid Material 3 surface card (no backdrop blur)
     private int anchorFillColor;
     private float anchorInset;
     private int minWidth = dp(220);
@@ -108,6 +109,17 @@ public class GiftMarketMorphMenu extends FrameLayout {
         rimColor = 0; // [GIFT-MARKET-NEW] no glass rim: just the blurred, tinted plate (as the gift sheet's buttons)
         rim.setColor(rimColor);
         lightContent = true;
+        return this;
+    }
+
+    /** Solid Material 3 surface card (no backdrop blur, 16dp radius, 1dp outlineVariant border). */
+    public GiftMarketMorphMenu setSolidM3Surface(int fillColor, int outlineColor) {
+        solidM3 = true;
+        tint.setColor(fillColor | 0xFF000000);
+        tintAlpha = 255;
+        rimColor = outlineColor;
+        rim.setColor(rimColor);
+        rim.setStrokeWidth(dp(1));
         return this;
     }
 
@@ -459,7 +471,7 @@ public class GiftMarketMorphMenu extends FrameLayout {
     }
 
     private void drawBackdrop(Canvas canvas, int w, int h) {
-        if (android.os.Build.VERSION.SDK_INT < 31 || !canvas.isHardwareAccelerated() || backdrop == null || w <= 0 || h <= 0) return;
+        if (solidM3 || android.os.Build.VERSION.SDK_INT < 31 || !canvas.isHardwareAccelerated() || backdrop == null || w <= 0 || h <= 0) return;
         android.graphics.RenderNode n = (android.graphics.RenderNode) node;
         if (n == null) {
             n = new android.graphics.RenderNode("marketMorphBlur");
