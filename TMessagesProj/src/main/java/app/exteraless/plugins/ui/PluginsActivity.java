@@ -139,11 +139,11 @@ public class PluginsActivity extends BaseFragment {
                                     }
                                 });
         search.setSearchFieldHint(getString(R.string.Search));
-        actionBar.createMenu().addItem(MENU_CHECK_UPDATES, R.drawable.msg_retry);
-        actionBar.createMenu().addItem(MENU_STORE, R.drawable.menu_shop);
         actionBar.createMenu().addItem(MENU_INFO, R.drawable.msg_info);
         org.telegram.ui.ActionBar.ActionBarMenuItem other =
                 actionBar.createMenu().addItem(MENU_OTHER, R.drawable.ic_ab_other);
+        other.addSubItem(MENU_STORE, R.drawable.menu_shop, getString(R.string.PluginsStoreTitle));
+        other.addSubItem(MENU_CHECK_UPDATES, R.drawable.msg_retry, getString(R.string.PluginsStoreUpdate));
         other.addSubItem(MENU_SORT_PLUGINS, R.drawable.msg_list, getString(R.string.PluginsSort));
         other.addSubItem(MENU_EXPORT_PLUGINS, R.drawable.msg_shareout, getString(R.string.PluginsExportAll));
         other.addSubItem(MENU_IMPORT_PLUGINS, R.drawable.msg_download, getString(R.string.PluginsImportAll));

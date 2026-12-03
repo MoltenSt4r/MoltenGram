@@ -40,6 +40,10 @@ public abstract class BasePreferencesActivity extends BaseFragment {
         return false;
     }
 
+    public boolean needHideTitle() {
+        return false;
+    }
+
     public boolean hasWhiteActionBar() {
         return true;
     }
