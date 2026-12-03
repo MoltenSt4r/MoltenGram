@@ -262,11 +262,11 @@ public class ShizukuSettingsActivity extends BaseNekoSettingsActivity implements
                         cell.setTextAndValueAndIcon("Shizuku", statusText, R.drawable.msg_permissions, true);
                     } else if (position == actionRow) {
                         if (!shizuku.isAvailable()) {
-                            cell.setTextAndIcon(getString(R.string.ShizukuOpenApp), R.drawable.msg_link2_solar, false);
+                            cell.setTextAndIcon(getString(R.string.ShizukuOpenApp), R.drawable.msg_link2, false);
                         } else if (!shizuku.hasPermission()) {
                             cell.setTextAndIcon(getString(R.string.ShizukuRequestPermission), R.drawable.msg_permissions, false);
                         } else {
-                            cell.setTextAndIcon(getString(R.string.ShizukuOpenApp), R.drawable.msg_link2_solar, false);
+                            cell.setTextAndIcon(getString(R.string.ShizukuOpenApp), R.drawable.msg_link2, false);
                         }
                     } else if (position == trimCachesRow) {
                         cell.setTextAndIcon(getString(R.string.ShizukuTrimCaches), R.drawable.msg_delete, true);

@@ -107,7 +107,7 @@ public class HeaderCell extends LinearLayout {
 
     // NekoX: BottomSheet BigTitle, move big title from constructor to here
     public HeaderCell setBigTitle(boolean enabled) {
-        if (app.exteraless.appearance.AppearanceConfig.ndotFontHeaders()) {
+        if (app.exteraless.appearance.CustomFontManager.hasCustomHeaderOrGsf() || app.exteraless.appearance.AppearanceConfig.ndotFontHeaders()) {
             textView.setTypeface(AndroidUtilities.headerTypeface());
         } else if (enabled) {
             textView.setTypeface(AndroidUtilities.getTypeface("fonts/mw_bold.ttf"));

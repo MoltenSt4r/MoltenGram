@@ -1800,7 +1800,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         BottomBuilder builder = new BottomBuilder(getParentActivity(), false);
         builder.addTitle(message);
 
-        builder.addItem(getString(R.string.Copy), R.drawable.msg_copy_solar, (it) -> {
+        builder.addItem(getString(R.string.Copy), R.drawable.msg_copy, (it) -> {
             if (AndroidUtilities.addToClipboard(message)) {
                 BulletinFactory.of(SettingsActivity.this).createCopyLinkBulletin().show();
             }
@@ -1869,7 +1869,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }
 
         {
-        builder.addItem(getString(R.string.CheckUpdate), R.drawable.msg_search_solar, (it) -> {
+        builder.addItem(getString(R.string.CheckUpdate), R.drawable.msg_search, (it) -> {
             Browser.openUrl(getContext(), "tg://update");
             return Unit.INSTANCE;
         });

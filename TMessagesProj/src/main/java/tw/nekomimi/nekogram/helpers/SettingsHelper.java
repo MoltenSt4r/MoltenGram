@@ -1325,7 +1325,7 @@ public class SettingsHelper {
         String pluginsTitle = getString(R.string.OpenExteraPlugins);
         if (pluginsTitle != null && !pluginsTitle.isEmpty()) {
             items.add(new SettingsSearchResult(
-                    996003, pluginsTitle, e_title, e_title, R.drawable.msg_plugins_solar,
+                    996003, pluginsTitle, e_title, e_title, R.drawable.msg_plugins,
                     () -> callback.presentFragment(new PluginsActivity())
             ));
         }

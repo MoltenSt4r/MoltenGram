@@ -47376,7 +47376,7 @@ public class ChatActivity extends BaseFragment implements
                     AlertUtil.showConfirm(getParentActivity(),
                             getString(R.string.ImportAyuDB),
                             getString(R.string.ImportAyuDBAlert),
-                            R.drawable.msg_photo_settings_solar, getString(R.string.Import), true,
+                            R.drawable.msg_photo_settings, getString(R.string.Import), true,
                             () -> AyuData.importAyuDatabase(ChatActivity.this, finalLocFile));
                 } else if (app.exteraless.backup.AyuDatabaseImport.isAyuGramExport(message.getDocumentName())) {
                     app.exteraless.backup.AyuDatabaseImport.confirm(ChatActivity.this, locFile);
@@ -52296,7 +52296,7 @@ public class ChatActivity extends BaseFragment implements
             if (allowViewHistory && NekoConfig.showViewHistory.Bool()) {
                 items.add(LocaleController.getString(R.string.ViewHistory));
                 options.add(nkbtn_view_history);
-                icons.add(R.drawable.msg_recent_solar);
+                icons.add(R.drawable.msg_recent);
             }
             // type == MESSAGE_TYPE_SERVICE END
         } else if (type == MESSAGE_TYPE_SEND_ERROR_TEXT) {
@@ -52802,7 +52802,7 @@ public class ChatActivity extends BaseFragment implements
                     if (allowViewHistory && NekoConfig.showViewHistory.Bool()) {
                         items.add(LocaleController.getString(R.string.ViewHistory));
                         options.add(nkbtn_view_history);
-                        icons.add(R.drawable.msg_recent_solar);
+                        icons.add(R.drawable.msg_recent);
                     }
                     final MessageObject msg = getMessageForTranslate();
                     boolean showTranslate = NekoConfig.showTranslate.Bool() || (NaConfig.INSTANCE.getShowTranslateMessageLLM().Bool() && LlmConfig.llmIsDefaultProvider());

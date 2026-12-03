@@ -350,7 +350,8 @@ public class TypefaceHelper {
         }
         var builder = new SpannableStringBuilder(title);
         builder.setSpan(new LeadingMarginSpan.Standard(dp(2), 0), 0, builder.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        Typeface titleTypeface = app.exteraless.appearance.AppearanceConfig.ndotFontHeaders() ? ndotTypeface() : (NekoConfig.typeface.Bool() && NekoConfig.forceFontWeightFallback.Bool() ? createTypeface(700, false) : createTypeface(600, false));
+        Typeface customHeader = app.exteraless.appearance.CustomFontManager.resolveHeaderTypeface();
+        Typeface titleTypeface = customHeader != null ? customHeader : (app.exteraless.appearance.AppearanceConfig.ndotFontHeaders() ? ndotTypeface() : (NekoConfig.typeface.Bool() && NekoConfig.forceFontWeightFallback.Bool() ? createTypeface(700, false) : createTypeface(600, false)));
         builder.setSpan(new TypefaceSpan(titleTypeface, 0, Theme.key_telegram_color_dialogsLogo, null), 0, builder.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         return builder;
     }

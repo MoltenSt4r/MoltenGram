@@ -189,7 +189,7 @@ public class SettingsRegistry {
         icons.put(TextAnimationSettingsActivity.class, R.drawable.msg_edit);
         icons.put(Md3AvatarShapesActivity.class, R.drawable.msg_contacts);
         icons.put(Md3FabAppearanceActivity.class, R.drawable.msg_actions);
-        icons.put(DeviceSpoofActivity.class, R.drawable.msg_devices_solar);
+        icons.put(DeviceSpoofActivity.class, R.drawable.msg2_devices);
         icons.put(ShizukuSettingsActivity.class, R.drawable.msg_permissions);
         icons.put(TorSettingsActivity.class, R.drawable.ic_orbot);
         return icons;

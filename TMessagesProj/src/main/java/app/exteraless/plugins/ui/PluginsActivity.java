@@ -122,7 +122,7 @@ public class PluginsActivity extends BaseFragment {
         });
 
         org.telegram.ui.ActionBar.ActionBarMenuItem search =
-                actionBar.createMenu().addItem(MENU_SEARCH, R.drawable.ic_ab_search_solar)
+                actionBar.createMenu().addItem(MENU_SEARCH, R.drawable.msg_search)
                         .setIsSearchField(true)
                         .setActionBarMenuItemSearchListener(
                                 new org.telegram.ui.ActionBar.ActionBarMenuItem.ActionBarMenuItemSearchListener() {

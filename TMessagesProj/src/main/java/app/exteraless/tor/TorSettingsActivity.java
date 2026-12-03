@@ -1201,7 +1201,7 @@ public class TorSettingsActivity extends BaseNekoSettingsActivity implements Tor
                     Theme.multAlpha(getThemedColor(Theme.key_featuredStickers_addButton), 0.12f),
                     Theme.multAlpha(getThemedColor(Theme.key_featuredStickers_addButton), 0.25f)
             ));
-            Drawable refreshIcon = ContextCompat.getDrawable(context, R.drawable.msg_retry_solar);
+            Drawable refreshIcon = ContextCompat.getDrawable(context, R.drawable.msg_retry);
             if (refreshIcon != null) {
                 refreshIcon = refreshIcon.mutate();
                 refreshIcon.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_featuredStickers_addButton), PorterDuff.Mode.SRC_IN));

@@ -280,7 +280,9 @@ public class AndroidUtilities {
 
     public static Typeface bold() {
         if (mediumTypeface == null) {
-            if (SharedConfig.useSystemBoldFont && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            if (app.exteraless.appearance.CustomFontManager.hasCustomBodyOrGsf()) {
+                mediumTypeface = getTypeface(TYPEFACE_ROBOTO_MEDIUM);
+            } else if (SharedConfig.useSystemBoldFont && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 mediumTypeface = TypefaceHelper.createTypeface(500, false);
             } else {
                 mediumTypeface = getTypeface(TYPEFACE_ROBOTO_MEDIUM);
@@ -290,6 +292,10 @@ public class AndroidUtilities {
     }
 
     public static Typeface headerTypeface() {
+        Typeface customHeader = app.exteraless.appearance.CustomFontManager.resolveHeaderTypeface();
+        if (customHeader != null) {
+            return customHeader;
+        }
         if (app.exteraless.appearance.AppearanceConfig.ndotFontHeaders()) {
             return TypefaceHelper.ndotTypeface();
         }
@@ -302,6 +308,7 @@ public class AndroidUtilities {
         typefaceCache.clear();
         mediumTypeface = null;
         TypefaceHelper.clearNdotTypeface();
+        app.exteraless.appearance.CustomFontManager.clearCache();
     }
 
     public static float touchSlop;
@@ -2533,6 +2540,10 @@ public class AndroidUtilities {
     public static Typeface getTypeface(String assetPath) {
         return typefaceCache.computeIfAbsent(assetPath, path -> {
             try {
+                Typeface custom = app.exteraless.appearance.CustomFontManager.resolveBodyTypeface(path);
+                if (custom != null) {
+                    return custom;
+                }
                 if (NekoConfig.typeface.Bool()) {
                     return TypefaceHelper.createTypeface(path);
                 }

@@ -194,9 +194,9 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
                     } else if (position == exportSettingsRow) {
                         textCell.setTextAndIcon(getString(R.string.BackupSettings), R.drawable.export_solar, true);
                     } else if (position == resetSettingsRow) {
-                        textCell.setTextAndIcon(getString(R.string.ResetSettings), R.drawable.msg_reset_solar, true);
+                        textCell.setTextAndIcon(getString(R.string.ResetSettings), R.drawable.msg_reset, true);
                     } else if (position == appRestartRow) {
-                        textCell.setTextAndIcon(getString(R.string.RestartApp), R.drawable.msg_retry_solar, true);
+                        textCell.setTextAndIcon(getString(R.string.RestartApp), R.drawable.msg_retry, true);
                     } else if (position == aboutRow) {
                         textCell.setTextAndIcon(getString(R.string.About), R.drawable.msg_info, true);
                     }

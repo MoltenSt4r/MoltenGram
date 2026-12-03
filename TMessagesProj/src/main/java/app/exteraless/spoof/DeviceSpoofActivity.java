@@ -257,7 +257,7 @@ public class DeviceSpoofActivity extends BaseNekoSettingsActivity {
             }
             safeNotifyDataSetChanged();
             BulletinFactory.of(this).createSimpleBulletin(
-                    R.drawable.msg_devices_solar,
+                    R.drawable.msg2_devices,
                     next ? LocaleController.getString(R.string.DeviceSpoofingEnabled) : LocaleController.getString(R.string.DeviceSpoofing)
             ).show();
             return;
@@ -375,7 +375,7 @@ public class DeviceSpoofActivity extends BaseNekoSettingsActivity {
                 manager.setSpoofingEnabled(next);
                 safeNotifyDataSetChanged();
                 BulletinFactory.of(this).createSimpleBulletin(
-                        R.drawable.msg_devices_solar,
+                        R.drawable.msg2_devices,
                         next ? LocaleController.getString(R.string.DeviceSpoofingEnabled) : LocaleController.getString(R.string.DeviceSpoofing)
                 ).show();
             } else if (which == 3) {
@@ -438,7 +438,7 @@ public class DeviceSpoofActivity extends BaseNekoSettingsActivity {
         updateRows();
         safeNotifyDataSetChanged();
         BulletinFactory.of(this).createSimpleBulletin(
-                R.drawable.msg_devices_solar,
+                R.drawable.msg2_devices,
                 preset.getFormattedDeviceModel()
         ).show();
     }

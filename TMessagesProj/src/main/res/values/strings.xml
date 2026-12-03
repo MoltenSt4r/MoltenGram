@@ -11952,4 +11952,26 @@
     <string name="SpeechToTextLiveCaptions">Live Captions</string>
     <string name="SpeechToTextLiveCaptionsOn">Enabled</string>
     <string name="SpeechToTextLiveCaptionsOff">Disabled</string>
+    <string name="MaterialSymbolsTitle">Material Symbols</string>
+    <string name="MaterialSymbolsCustomize">Customize Material Symbols</string>
+    <string name="MaterialSymbolsPreview">Live Preview</string>
+    <string name="MaterialSymbolsStyle">Style</string>
+    <string name="MaterialSymbolsAxes">Variable Axes</string>
+    <string name="MaterialSymbolsFill">Filled (FILL)</string>
+    <string name="MaterialSymbolsWeight">Weight (wght)</string>
+    <string name="MaterialSymbolsGrade">Grade (GRAD)</string>
+    <string name="MaterialSymbolsOpticalSize">Optical Size (opsz)</string>
+    <string name="CustomFontsTitle">Fonts &amp; Google Sans Flex</string>
+    <string name="CustomFontsInfo">Custom .ttf/.otf fonts and Google Sans Flex variable axes</string>
+    <string name="CustomFontsHeadersSection">Headers &amp; Titles</string>
+    <string name="CustomFontsBodySection">Regular Text</string>
+    <string name="CustomFontsMonoSection">Monospace &amp; Code</string>
+    <string name="CustomFontsPickFile">Select font file (.ttf / .otf)</string>
+    <string name="CustomFontsResetSlot">Reset custom font</string>
+    <string name="CustomFontsApplied">Font applied</string>
+    <string name="CustomFontsAxisWeight">Weight (wght)</string>
+    <string name="CustomFontsAxisRoundness">Roundness (ROND)</string>
+    <string name="CustomFontsAxisWidth">Width (wdth)</string>
+    <string name="CustomFontsAxisOpticalSize">Optical Size (opsz)</string>
+    <string name="CustomFontsAxisSlant">Slant (slnt)</string>
 </resources>

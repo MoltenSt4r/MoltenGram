@@ -919,13 +919,13 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         updateProxyButton(false, true);*/
         moreButtonView = new ActionBarMenuItem(context, null, 0, Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
         moreButtonView.setIcon(R.drawable.ic_ab_other);
-        moreButtonView.addSubItem(0, R.drawable.msg_policy_solar, getString(R.string.Proxy));
-        moreButtonView.addSubItem(1, R.drawable.msg_qrcode_solar, getString(R.string.ImportLogin));
+        moreButtonView.addSubItem(0, R.drawable.msg_policy, getString(R.string.Proxy));
+        moreButtonView.addSubItem(1, R.drawable.msg_qrcode, getString(R.string.ImportLogin));
         if (BuildVars.SUPPORTS_PASSKEYS) moreButtonView.addSubItem(4, R.drawable.menu_passkey_add, getString(R.string.PasskeyLogin));
         moreButtonView.addSubItem(5, R.drawable.msg_bots_solar, getString(R.string.BotTokenLogin));
-        moreButtonView.addSubItem(6, R.drawable.msg_devices_solar, getString(R.string.DeviceSpoofing));
-        moreButtonView.addSubItem(2, R.drawable.msg_permissions_solar, getString(R.string.CustomApi)).setContentDescription(getString(R.string.CustomApi));
-        moreButtonView.addSubItem(3, R.drawable.msg_retry_solar, getString(R.string.TestBackend));
+        moreButtonView.addSubItem(6, R.drawable.msg2_devices, getString(R.string.DeviceSpoofing));
+        moreButtonView.addSubItem(2, R.drawable.msg_permissions, getString(R.string.CustomApi)).setContentDescription(getString(R.string.CustomApi));
+        moreButtonView.addSubItem(3, R.drawable.msg_retry, getString(R.string.TestBackend));
         moreButtonView.setDelegate(id -> {
             if (id == 0) {
                 presentFragment(new ProxyListActivity());

@@ -2040,7 +2040,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
         if (!DialogObject.isEncryptedDialog(dialog_id)) {
             if (!isStoriesView()) {
-                forwardNoQuoteItem = createActionModeItem(context, forward_noquote, R.drawable.msg_share_solar, getString(R.string.NoQuoteForward));
+                forwardNoQuoteItem = createActionModeItem(context, forward_noquote, R.drawable.msg_share, getString(R.string.NoQuoteForward));
                 gotoItem = createActionModeItem(context, gotochat, R.drawable.msg_message, getString(R.string.AccDescrGoToMessage));
                 forwardItem = createActionModeItem(context, forward, R.drawable.msg_share_quote_solar, getString(R.string.Forward));
             }

@@ -131,7 +131,7 @@ public class OpenExteraToolsActivity extends BaseNekoSettingsActivity {
                                 getString(vcEnabled ? R.string.NotificationsOn : R.string.OEVoiceChangerOff),
                                 R.drawable.msg_voicechat, true);
                     } else if (position == ayuMomentsRow) {
-                        cell.setTextAndIcon(getString(R.string.OEGeneralAyuMoments), R.drawable.msg_secret_solar, true);
+                        cell.setTextAndIcon(getString(R.string.OEGeneralAyuMoments), R.drawable.msg_secret, true);
                     } else if (position == torRow) {
                         int torStatus = app.exteraless.tor.TorController.getInstance().getStatus();
                         String statusStr;
@@ -149,9 +149,9 @@ public class OpenExteraToolsActivity extends BaseNekoSettingsActivity {
                         boolean spoofing = app.exteraless.spoof.DeviceSpoofManager.getInstance().isSpoofingEnabled();
                         String val = spoofing ? app.exteraless.spoof.DeviceSpoofManager.getInstance().getDeviceModel() : null;
                         if (val != null) {
-                            cell.setTextAndValueAndIcon(getString(R.string.DeviceSpoofing), val, R.drawable.msg_devices_solar, true);
+                            cell.setTextAndValueAndIcon(getString(R.string.DeviceSpoofing), val, R.drawable.msg2_devices, true);
                         } else {
-                            cell.setTextAndIcon(getString(R.string.DeviceSpoofing), R.drawable.msg_devices_solar, true);
+                            cell.setTextAndIcon(getString(R.string.DeviceSpoofing), R.drawable.msg2_devices, true);
                         }
                     } else if (position == shizukuRow) {
                         String statusStr = app.exteraless.shizuku.ShizukuController.getInstance().hasPermission()

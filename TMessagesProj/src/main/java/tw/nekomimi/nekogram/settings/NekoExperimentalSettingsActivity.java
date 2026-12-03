@@ -335,7 +335,7 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
         AbstractConfigCell a = cellGroup.rows.get(position);
         if (a == clearMessageDatabaseRow) {
             ItemOptions options = makeLongClickOptions(view);
-            options.add(R.drawable.msg_instant_link_solar, getString(R.string.ExportAyuDB), this::exportAyuDB);
+            options.add(R.drawable.msg_instant_link, getString(R.string.ExportAyuDB), this::exportAyuDB);
             addDefaultLongClickOptions(options, "experimental", position);
             showLongClickOptions(view, options);
             return true;

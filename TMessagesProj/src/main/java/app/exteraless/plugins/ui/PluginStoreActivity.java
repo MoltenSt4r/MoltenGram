@@ -451,7 +451,7 @@ public class PluginStoreActivity extends BaseFragment {
         });
 
         ActionBarMenu menu = actionBar.createMenu();
-        searchItem = menu.addItem(MENU_SEARCH, R.drawable.ic_ab_search_solar);
+        searchItem = menu.addItem(MENU_SEARCH, R.drawable.msg_search);
         searchItem.setIsSearchField(true)
                 .setActionBarMenuItemSearchListener(new ActionBarMenuItem.ActionBarMenuItemSearchListener() {
                     @Override
@@ -548,7 +548,7 @@ public class PluginStoreActivity extends BaseFragment {
 
         // MD3 Customizable Search FAB matching main app FAB & photo picker camera FAB
         FragmentFloatingButton fab = new FragmentFloatingButton(context, resourceProvider);
-        fab.setImageResource(R.drawable.ic_ab_search_solar);
+        fab.setImageResource(R.drawable.msg_search);
         fab.setContentDescription(getString(R.string.Search));
         fab.setOnClickListener(v -> {
             if (searchItem != null) {

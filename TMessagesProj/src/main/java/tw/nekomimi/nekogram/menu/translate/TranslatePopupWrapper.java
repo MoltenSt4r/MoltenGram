@@ -49,7 +49,7 @@ public class TranslatePopupWrapper {
                     });
                 }
             } else if (id == TranslateItem.ID_CHANGE_PROVIDER) {
-                var item = ActionBarMenuItem.addItem(windowLayout, R.drawable.msg_replace_solar, TranslateItem.ITEM_TITLES.get(id), false, resourcesProvider);
+                var item = ActionBarMenuItem.addItem(windowLayout, R.drawable.msg_replace, TranslateItem.ITEM_TITLES.get(id), false, resourcesProvider);
                 item.setOnClickListener(view -> Translator.showProviderSelect(view, (provider) -> {
                     if (fragment.scrimPopupWindow != null) {
                         fragment.scrimPopupWindow.dismiss();

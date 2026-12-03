@@ -446,4 +446,26 @@
     <string name="OEAppearanceMonetContrastStandard">Стандартная</string>
     <string name="OEAppearanceMonetContrastMedium">Средняя</string>
     <string name="OEAppearanceMonetContrastHigh">Высокая</string>
+    <string name="MaterialSymbolsTitle">Material Symbols</string>
+    <string name="MaterialSymbolsCustomize">Настроить Material Symbols</string>
+    <string name="MaterialSymbolsPreview">Предпросмотр</string>
+    <string name="MaterialSymbolsStyle">Стиль</string>
+    <string name="MaterialSymbolsAxes">Вариативные оси</string>
+    <string name="MaterialSymbolsFill">Заливка (FILL)</string>
+    <string name="MaterialSymbolsWeight">Толщина (wght)</string>
+    <string name="MaterialSymbolsGrade">Насыщенность (GRAD)</string>
+    <string name="MaterialSymbolsOpticalSize">Оптический размер (opsz)</string>
+    <string name="CustomFontsTitle">Шрифты и Google Sans Flex</string>
+    <string name="CustomFontsInfo">Свои .ttf/.otf шрифты и вариативный Google Sans Flex</string>
+    <string name="CustomFontsHeadersSection">Заголовки</string>
+    <string name="CustomFontsBodySection">Обычный текст</string>
+    <string name="CustomFontsMonoSection">Моноширинный (код)</string>
+    <string name="CustomFontsPickFile">Выбрать файл шрифта (.ttf / .otf)</string>
+    <string name="CustomFontsResetSlot">Сбросить свой шрифт</string>
+    <string name="CustomFontsApplied">Шрифт применён</string>
+    <string name="CustomFontsAxisWeight">Толщина (wght)</string>
+    <string name="CustomFontsAxisRoundness">Скругление (ROND)</string>
+    <string name="CustomFontsAxisWidth">Ширина (wdth)</string>
+    <string name="CustomFontsAxisOpticalSize">Оптический размер (opsz)</string>
+    <string name="CustomFontsAxisSlant">Наклон (slnt)</string>
 </resources>

@@ -209,6 +209,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
     private int fabStudioRow;
     private int appIconRow;
     private int iconPacksRow;
+    private int customFontsRow;
     private int emojiSetsRow;
     private int pillStackRow;
     private int playerSettingsRow;
@@ -278,6 +279,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         fabStudioRow = addRow("fabStudio");
         appIconRow = addRow("appIcon");
         iconPacksRow = addRow("iconPacks");
+        customFontsRow = addRow("customFonts");
         emojiSetsRow = addRow("emojiSets", "EmojiSets");
         pillStackRow = addRow("pillStack");
         playerSettingsRow = addRow("playerSettings");
@@ -842,6 +844,9 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
             return;
         } else if (position == iconPacksRow) {
             presentFragment(new IconPacksActivity());
+            return;
+        } else if (position == customFontsRow) {
+            presentFragment(new FontSettingsActivity());
             return;
         } else if (position == appIconRow) {
             presentFragment(new app.exteraless.appicons.AppIconsActivity());
@@ -1970,6 +1975,8 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                         cell.setRightLauncherIcon(currentIcon);
                     } else if (position == iconPacksRow) {
                         cell.setTextAndValueAndIcon(getString(R.string.OEAppearanceIconPacks), getString(R.string.OEAppearanceIconPacksInfo), R.drawable.msg_sticker, true);
+                    } else if (position == customFontsRow) {
+                        cell.setTextAndValueAndIcon(getString(R.string.CustomFontsTitle), getString(R.string.CustomFontsInfo), R.drawable.msg_photo_text_regular, true);
                     } else if (position == emojiSetsRow) {
                         cell.setTextAndValueAndIcon(getString(R.string.EmojiSets), getString(NekoConfig.useSystemEmoji.Bool()
                                 ? R.string.OEAppearanceUseSystemEmoji : R.string.OEAppearanceEmojiSetsInfo), R.drawable.msg_emoji_smiles, true);
@@ -2066,7 +2073,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                     || position == qrDividerRow) {
                 return TYPE_INFO_PRIVACY;
             } else if (position == appNavigationRow || position == fabStudioRow || position == appIconRow
-                    || position == iconPacksRow || position == emojiSetsRow || position == pillStackRow
+                    || position == iconPacksRow || position == customFontsRow || position == emojiSetsRow || position == pillStackRow
                     || position == playerSettingsRow || position == hideElementsRow
                     || position == liquidGlassRow) {
                 return TYPE_DETAIL_SETTINGS;

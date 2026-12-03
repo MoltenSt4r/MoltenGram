@@ -401,7 +401,7 @@ class ExportActivity @JvmOverloads constructor(
                 val act = parentActivity ?: return
                 AlertDialog.Builder(act, resourceProvider)
                     .setTitle(getString(R.string.ExportFormat))
-                    .setSingleChoiceItems(formats(), settings.format.ordinal) { dialog, i ->
+                    .setItems(formats()) { dialog, i ->
                         settings.format = ExportSettings.Format.entries[i]
                         exportFormat = settings.format
                         dialog.dismiss()
