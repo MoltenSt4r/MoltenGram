@@ -430,14 +430,14 @@ public class DictationControlsView extends View {
         gradB = dark ? DictationGlow.nightTint(0xFF8E5BFF) : dayB;
         grad = null; // the gem's shaders are rebuilt for the new palette
         if (app.exteraless.appearance.AppearanceConfig.md3Dictation()) {
-            // [MD3] clean solid Material 3 tonal secondaryContainer stop island (no outline stroke)
-            islandFill.setColor(DictationController.m3SecondaryContainer(null, dark));
+            // [MD3] clean solid Material 3 surfaceContainerHigh stop island (no outline stroke)
+            islandFill.setColor(DictationController.m3SurfaceContainerHigh(null, dark));
             islandRim.setStyle(Paint.Style.STROKE);
             islandRim.setStrokeWidth(0);
             islandRim.setColor(0);
             islandShadow.setColor(0x01000000);
             islandShadow.setShadowLayer(dpf2(1), 0, dpf2(1 / 3f), dark ? 0x44000000 : 0x22000000);
-            stopIcon.setColor(DictationController.m3OnSecondaryContainer(null, dark));
+            stopIcon.setColor(DictationController.m3OnSurface(null, dark));
         } else {
             islandFill.setColor(dark ? 0x66303640 : 0xA6FFFFFF); // light translucent tint over the blur
             islandRim.setStyle(Paint.Style.STROKE);

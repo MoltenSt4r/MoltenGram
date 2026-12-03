@@ -135,8 +135,7 @@ public class Md3MediaCarouselView extends FrameLayout implements NotificationCen
                     float dy = Math.abs(e.getY() - startY);
                     if (!dragDecided && (dx > AndroidUtilities.touchSlop || dy > AndroidUtilities.touchSlop)) {
                         dragDecided = true;
-                        int scrollDir = rawDx < 0 ? 1 : -1;
-                        if (dx > dy && rawDx != 0 && canScrollHorizontally(scrollDir)) {
+                        if (dx > dy && rawDx != 0 && messages.size() >= 2) {
                             isHorizontalDrag = true;
                             ViewParent p = getParent();
                             if (p != null) {
@@ -186,8 +185,7 @@ public class Md3MediaCarouselView extends FrameLayout implements NotificationCen
                     float dy = Math.abs(e.getY() - startY);
                     if (!dragDecided && (dx > AndroidUtilities.touchSlop || dy > AndroidUtilities.touchSlop)) {
                         dragDecided = true;
-                        int scrollDir = rawDx < 0 ? 1 : -1;
-                        if (dx > dy && rawDx != 0 && canScrollHorizontally(scrollDir)) {
+                        if (dx > dy && rawDx != 0 && messages.size() >= 2) {
                             isHorizontalDrag = true;
                             ViewParent p = getParent();
                             if (p != null) {
@@ -251,7 +249,22 @@ public class Md3MediaCarouselView extends FrameLayout implements NotificationCen
         layoutManager.setCarouselAlignment(CarouselLayoutManager.ALIGNMENT_START);
         recyclerView.setLayoutManager(layoutManager);
 
-        CarouselSnapHelper snapHelper = new CarouselSnapHelper();
+        CarouselSnapHelper snapHelper = new CarouselSnapHelper() {
+            @Override
+            public int findTargetSnapPosition(RecyclerView.LayoutManager lm, int velocityX, int velocityY) {
+                if (messages.size() == 2) {
+                    if (Math.abs(velocityX) > 120) {
+                        return velocityX > 0 ? 1 : 0;
+                    }
+                    int range = lm.computeHorizontalScrollRange(new RecyclerView.State());
+                    int extent = lm.computeHorizontalScrollExtent(new RecyclerView.State());
+                    int offset = lm.computeHorizontalScrollOffset(new RecyclerView.State());
+                    int maxScroll = Math.max(1, range - extent);
+                    return offset * 2 >= maxScroll ? 1 : 0;
+                }
+                return super.findTargetSnapPosition(lm, velocityX, velocityY);
+            }
+        };
         snapHelper.attachToRecyclerView(recyclerView);
 
         adapter = new CarouselAdapter();

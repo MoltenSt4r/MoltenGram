@@ -973,8 +973,8 @@ public class RecordedAudioPlayerView extends View {
         if (md3) {
             // [MD3] clean solid Material 3 tonal pill (zero liquid glass, zero stroke border)
             final boolean dark = isDarkTheme();
-            final int chipBg = org.telegram.ui.Dictation.DictationController.m3SecondaryContainer(resourcesProvider, dark);
-            chipFg = org.telegram.ui.Dictation.DictationController.m3OnSecondaryContainer(resourcesProvider, dark);
+            final int chipBg = org.telegram.ui.Dictation.DictationController.m3SurfaceContainerHigh(resourcesProvider, dark);
+            chipFg = org.telegram.ui.Dictation.DictationController.m3OnSurface(resourcesProvider, dark);
             capPaint.setColor(Theme.multAlpha(chipBg, chipA));
             canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, capPaint);
         } else {

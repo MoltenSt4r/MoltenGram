@@ -157,7 +157,7 @@ public class DictationOverlay extends FrameLayout {
         final int white = Theme.getColor(Theme.key_windowBackgroundWhite, rp);
         dark = AndroidUtilities.computePerceivedBrightness(white) < .5f;
         final boolean md3 = app.exteraless.appearance.AppearanceConfig.md3Dictation();
-        textColor = md3 ? DictationController.m3OnSecondaryContainer(rp, dark) : Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, rp);
+        textColor = md3 ? DictationController.m3OnSurface(rp, dark) : Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, rp);
         iconColor = textColor; // resting island content = plain theme text colour (black in Light, white in Dark)
         label.setTextColor(textColor);
         languageLabel.setTextColor(textColor);
@@ -169,7 +169,7 @@ public class DictationOverlay extends FrameLayout {
         settingsIcon.setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.SRC_IN));
         globeIcon.setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.SRC_IN));
         if (md3) {
-            fillPaint.setColor(DictationController.m3SecondaryContainer(rp, dark));
+            fillPaint.setColor(DictationController.m3SurfaceContainerHigh(rp, dark));
             rimPaint.setColor(0);
             shadowPaint.setColor(0x01000000);
             shadowPaint.setShadowLayer(dp(4), 0, dp(1.5f), dark ? 0x33000000 : 0x14000000);

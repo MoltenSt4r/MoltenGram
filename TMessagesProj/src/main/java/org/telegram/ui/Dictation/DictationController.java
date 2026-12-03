@@ -866,10 +866,8 @@ public class DictationController implements DictationRecognizer.Listener, Dictat
         }
         // the intensity never steps: its multiplier eases between states
         final float mul = glowMulT.set(glowOn ? 1f : busy || rebuilding || glowTail ? .85f : .7f);
-        if (!app.exteraless.appearance.AppearanceConfig.md3Dictation()) {
-            glow.draw(canvas, bubble, Math.min(dp(ChatInputViewsContainer.INPUT_BUBBLE_RADIUS), bubble.height() / 2f),
-                t * mul, sweep, levelSmooth);
-        }
+        glow.draw(canvas, bubble, Math.min(dp(ChatInputViewsContainer.INPUT_BUBBLE_RADIUS), bubble.height() / 2f),
+            t * mul, sweep, levelSmooth);
         setReflection(t * mul, setReflectionPending); // the islands' reflection = the border's CURRENT glow
         // the smiley (when shown) takes the light border colour at its position, at the glow's current strength
         final View em = host.getEmojiButton();
@@ -1024,6 +1022,21 @@ public class DictationController implements DictationRecognizer.Listener, Dictat
         final Integer monet = tw.nekomimi.nekogram.helpers.MonetHelper.getColorOrNull(dark ? "on_primary_dark" : "on_primary_light");
         if (monet != null) return monet | 0xFF000000;
         return 0xFFFFFFFF;
+    }
+
+    public static int m3Tertiary(Theme.ResourcesProvider rp, boolean dark) {
+        final Integer monet = tw.nekomimi.nekogram.helpers.MonetHelper.getColorOrNull(dark ? "tertiary_dark" : "tertiary_light");
+        if (monet != null) return monet | 0xFF000000;
+        final Integer container = tw.nekomimi.nekogram.helpers.MonetHelper.getColorOrNull(dark ? "tertiary_container_dark" : "tertiary_container_light");
+        if (container != null) return container | 0xFF000000;
+        return m3Primary(rp, dark);
+    }
+
+    public static int m3OnTertiary(Theme.ResourcesProvider rp, boolean dark) {
+        final Integer monet = tw.nekomimi.nekogram.helpers.MonetHelper.getColorOrNull(dark ? "on_tertiary_dark" : "on_tertiary_light");
+        if (monet != null) return monet | 0xFF000000;
+        final int bg = m3Tertiary(rp, dark);
+        return androidx.core.graphics.ColorUtils.calculateLuminance(bg) < 0.5 ? 0xFFFFFFFF : 0xFF1C1B1F;
     }
 
     /** [MD3] Style a GiftMarketMorphMenu as a clean solid Material 3 surfaceContainerHigh card (no outline stroke). */

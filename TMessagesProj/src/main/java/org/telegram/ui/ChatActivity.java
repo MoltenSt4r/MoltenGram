@@ -2344,10 +2344,14 @@ public class ChatActivity extends BaseFragment implements
             if (actionBar.isActionModeShowed() || isReport()) {
                 boolean outside = false;
                 if (view instanceof ChatMessageCell) {
-                    if (textSelectionHelper.isSelected(((ChatMessageCell) view).getMessageObject())) {
+                    ChatMessageCell cell = (ChatMessageCell) view;
+                    if (textSelectionHelper.isSelected(cell.getMessageObject())) {
                         return;
                     }
-                    outside = !((ChatMessageCell) view).isInsideBackground(x, y) || ((ChatMessageCell) view).isMediaCarouselMessage();
+                    if (cell.isTouchInMediaCarousel(x, y)) {
+                        return;
+                    }
+                    outside = !cell.isInsideBackground(x, y) || cell.isMediaCarouselMessage();
                 }
                 processRowSelect(view, outside, x, y);
                 return;

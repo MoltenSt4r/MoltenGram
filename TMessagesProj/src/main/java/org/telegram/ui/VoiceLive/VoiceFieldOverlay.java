@@ -219,13 +219,13 @@ public class VoiceFieldOverlay extends View {
         textPaint.setColor(md3 ? DictationController.m3OnSurface(rp, dark) : textColor);
         hintPaint.setColor(Theme.getColor(Theme.key_chat_messagePanelHint, rp));
         hintBaseA = android.graphics.Color.alpha(hintPaint.getColor());
-        labelPaint.setColor(md3 ? DictationController.m3OnSecondaryContainer(rp, dark) : Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, rp));
+        labelPaint.setColor(md3 ? DictationController.m3OnSurface(rp, dark) : Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, rp));
         aiIcon.setColorFilter(new PorterDuffColorFilter(labelPaint.getColor(), PorterDuff.Mode.SRC_IN));
-        final int primaryColor = md3 ? DictationController.m3Primary(rp, dark) : sendColor;
-        final int onPrimaryColor = md3 ? DictationController.m3OnPrimary(rp, dark) : 0xFFFFFFFF;
-        sendPaint.setColor(primaryColor);
-        sendIcon.setColorFilter(new PorterDuffColorFilter(onPrimaryColor, PorterDuff.Mode.SRC_IN));
-        caretPaint.setColor(md3 ? primaryColor : accent);
+        final int sendBgColor = md3 ? DictationController.m3Tertiary(rp, dark) : sendColor;
+        final int sendFgColor = md3 ? DictationController.m3OnTertiary(rp, dark) : 0xFFFFFFFF;
+        sendPaint.setColor(sendBgColor);
+        sendIcon.setColorFilter(new PorterDuffColorFilter(sendFgColor, PorterDuff.Mode.SRC_IN));
+        caretPaint.setColor(md3 ? DictationController.m3Primary(rp, dark) : accent);
         if (md3) {
             fillPaint.setColor(DictationController.m3SurfaceContainerHigh(rp, dark));
             rimPaint.setColor(0);
@@ -792,7 +792,7 @@ public class VoiceFieldOverlay extends View {
         } else if (rbTail) {
             sweep = 1f; // parked past the right edge while the glow fades
         }
-        if (!md3 && glowK > .002f) {
+        if (glowK > .002f) {
             // Night: the field's calmer rim / glow / saturation than the dictation's (70 % stroke, 60 % glow, 85 % saturation)
             glow.setNightTune(NIGHT_STROKE, NIGHT_GLOW, NIGHT_SATURATION);
             glow.draw(canvas, field, rad, glowK, sweep, levelSmooth);
@@ -1061,9 +1061,9 @@ public class VoiceFieldOverlay extends View {
         canvas.scale(s, s, pill.left + dp(18), pill.bottom);
         final float rad = tmp.height() / 2f;
         if (app.exteraless.appearance.AppearanceConfig.md3Dictation()) {
-            // [MD3] clean solid Material 3 tonal secondaryContainer pill (no outline stroke)
+            // [MD3] clean solid dark/tonal Material 3 surfaceContainerHigh pill (no outline stroke)
             final int prevFill = fillPaint.getColor();
-            fillPaint.setColor(DictationController.m3SecondaryContainer(rp, dark));
+            fillPaint.setColor(DictationController.m3SurfaceContainerHigh(rp, dark));
             fillPaint.setAlpha((int) (255 * glassA));
             canvas.drawRoundRect(tmp, rad, rad, fillPaint);
             fillPaint.setColor(prevFill);
@@ -1251,7 +1251,7 @@ public class VoiceFieldOverlay extends View {
             } else {
                 drawIsland(canvas, sendTextGlass, sendTextRect, sa);
             }
-            final int sendFg = md3 ? DictationController.m3OnPrimary(rp, dark) : fg;
+            final int sendFg = md3 ? DictationController.m3OnTertiary(rp, dark) : fg;
             if (sendTextIcon == null) sendTextIcon = getContext().getResources().getDrawable(R.drawable.voice_field_send_text).mutate();
             sendTextIcon.setColorFilter(new PorterDuffColorFilter(sendFg, PorterDuff.Mode.SRC_IN));
             sendTextIcon.setAlpha((int) (255 * sa));
@@ -1277,7 +1277,7 @@ public class VoiceFieldOverlay extends View {
         final float rad = r.height() / 2f;
         if (app.exteraless.appearance.AppearanceConfig.md3Dictation()) {
             final int prevFill = fillPaint.getColor();
-            fillPaint.setColor(DictationController.m3SecondaryContainer(rp, dark));
+            fillPaint.setColor(DictationController.m3SurfaceContainerHigh(rp, dark));
             fillPaint.setAlpha((int) (255 * a));
             canvas.drawRoundRect(r, rad, rad, fillPaint);
             fillPaint.setColor(prevFill);
@@ -1497,9 +1497,9 @@ public class VoiceFieldOverlay extends View {
         canvas.save();
         canvas.scale(sc, sc, revert.centerX(), revert.centerY());
         if (app.exteraless.appearance.AppearanceConfig.md3Dictation()) {
-            // [MD3] clean solid Material 3 tonal secondaryContainer circular button (no outline stroke)
+            // [MD3] clean solid Material 3 surfaceContainerHigh circular button (no outline stroke)
             final int prevFill = fillPaint.getColor();
-            fillPaint.setColor(DictationController.m3SecondaryContainer(rp, dark));
+            fillPaint.setColor(DictationController.m3SurfaceContainerHigh(rp, dark));
             fillPaint.setAlpha((int) (255 * a));
             canvas.drawRoundRect(revert, h / 2, h / 2, fillPaint);
             fillPaint.setColor(prevFill);
