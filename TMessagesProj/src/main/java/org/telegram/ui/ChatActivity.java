@@ -6062,6 +6062,10 @@ public class ChatActivity extends BaseFragment implements
                 }
                 if (e != null && e.getAction() == MotionEvent.ACTION_DOWN && !startedTrackingSlidingView && !maybeStartTrackingSlidingView && slidingView == null && !inPreviewMode) {
                     View view = getPressedChildView();
+                    if (view instanceof ChatMessageCell
+                            && ((ChatMessageCell) view).isTouchInMediaCarousel(e.getX() - view.getX(), e.getY() - view.getY())) {
+                        view = null;
+                    }
                     if (view instanceof ChatMessageCell || view instanceof ChatActionCell
                             && ((ChatActionCell) view).canSwipeGramTransferReply(e.getX() - view.getX(), e.getY() - view.getY())) {
                         if (slidingView != null) {
@@ -42175,6 +42179,19 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public boolean isSwipeBackEnabled(MotionEvent event) {
+        if (event != null && chatListView != null && fragmentView != null) {
+            int[] listLoc = new int[2];
+            int[] fragLoc = new int[2];
+            chatListView.getLocationInWindow(listLoc);
+            fragmentView.getLocationInWindow(fragLoc);
+            float lx = event.getX() - (listLoc[0] - fragLoc[0]);
+            float ly = event.getY() - (listLoc[1] - fragLoc[1]);
+            View child = chatListView.findChildViewUnder(lx, ly);
+            if (child instanceof ChatMessageCell
+                    && ((ChatMessageCell) child).isTouchInMediaCarousel(lx - child.getX(), ly - child.getY())) {
+                return false;
+            }
+        }
         if (chatMode == MODE_QUICK_REPLIES && (messages.isEmpty() || threadMessageId == 0)) {
             return false;
         }

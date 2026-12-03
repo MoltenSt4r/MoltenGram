@@ -1342,11 +1342,15 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return super.onInterceptTouchEvent(ev);
     }
 
+    public boolean isTouchInMediaCarousel(float x, float y) {
+        return isMediaCarouselMessage() && md3MediaCarouselView != null && md3MediaCarouselView.getVisibility() == VISIBLE
+                && x >= md3MediaCarouselView.getLeft() && x <= md3MediaCarouselView.getRight()
+                && y >= md3MediaCarouselView.getTop() && y <= md3MediaCarouselView.getBottom();
+    }
+
     @Override
     public boolean canScrollHorizontally(int direction) {
-        if (isMediaCarouselMessage() && md3MediaCarouselView != null && md3MediaCarouselView.getVisibility() == VISIBLE
-                && lastTouchX >= md3MediaCarouselView.getLeft() && lastTouchX <= md3MediaCarouselView.getRight()
-                && lastTouchY >= md3MediaCarouselView.getTop() && lastTouchY <= md3MediaCarouselView.getBottom()) {
+        if (isTouchInMediaCarousel(lastTouchX, lastTouchY)) {
             return md3MediaCarouselView.canScrollCarouselHorizontally(direction);
         }
         if (currentMessageObject != null && currentMessageObject.type == MessageObject.TYPE_ARTICLE && currentMessageObject.richLayout != null
