@@ -34,10 +34,10 @@ extern "C" JNIEXPORT jstring Java_org_telegram_messenger_Utilities_readlinkFd(JN
     return value;
 }
 
-#if defined(__ANDROID__) && defined(_LIBCPP_VERSION) && _LIBCPP_VERSION < 210000
+#if defined(__ANDROID__)
 namespace std {
 inline namespace __ndk1 {
-__attribute__((weak, visibility("hidden")))
+__attribute__((weak, used, visibility("hidden")))
 size_t __hash_memory(const void *ptr, size_t size) noexcept {
     // Compatibility shim for NDK r30 static lsplant/dex_builder prefabs linked with NDK r29 libc++_shared.so
     const auto *data = static_cast<const unsigned char *>(ptr);

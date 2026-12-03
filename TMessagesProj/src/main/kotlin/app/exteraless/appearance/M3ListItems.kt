@@ -20,27 +20,21 @@ object M3ListItems {
     }
 
     @JvmStatic
-    fun tonalBackground(top: Int, bottom: Int): Int = tonalBackground(top, bottom, false)
+    fun tonalBackground(top: Int, bottom: Int): Int = tone(top, bottom, 0.82f)
 
     @JvmStatic
-    fun tonalForeground(top: Int, bottom: Int): Int = tonalForeground(top, bottom, false)
+    fun tonalForeground(top: Int, bottom: Int): Int = tone(top, bottom, 0.32f)
 
     @JvmStatic
-    fun tonalBackground(top: Int, bottom: Int, dark: Boolean): Int {
-        return tone(top, bottom, 0.82f)
-    }
+    fun tonalBackground(top: Int, bottom: Int, dark: Boolean): Int = tonalBackground(top, bottom)
 
     @JvmStatic
-    fun tonalForeground(top: Int, bottom: Int, dark: Boolean): Int {
-        return tone(top, bottom, if (dark) 0.34f else 0.28f)
-    }
+    fun tonalForeground(top: Int, bottom: Int, dark: Boolean): Int = tonalForeground(top, bottom)
 
     private fun tone(top: Int, bottom: Int, lightness: Float): Int {
         val hsl = FloatArray(3)
         ColorUtils.colorToHSL(ColorUtils.blendARGB(top, bottom, 0.5f), hsl)
-        if ((top != 0 || bottom != 0) && hsl[1] >= 0.05f) {
-            hsl[1] = hsl[1].coerceIn(0.55f, 1f)
-        }
+        hsl[1] = hsl[1].coerceIn(0.55f, 1f)
         hsl[2] = lightness
         return ColorUtils.HSLToColor(hsl)
     }
