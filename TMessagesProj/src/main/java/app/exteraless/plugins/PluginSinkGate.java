@@ -146,7 +146,7 @@ public final class PluginSinkGate {
             installBase();
         } catch (Throwable t) {
             if (unsafe) {
-                FileLog.w("PluginSinkGate: base hooks unavailable in unsafe mode, continuing without gate", t);
+                FileLog.e("PluginSinkGate: base hooks unavailable in unsafe mode, continuing without gate", t);
                 return;
             }
             throw t;

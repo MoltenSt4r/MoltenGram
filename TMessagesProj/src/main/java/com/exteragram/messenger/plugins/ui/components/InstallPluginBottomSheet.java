@@ -26,6 +26,10 @@ public abstract class InstallPluginBottomSheet extends BottomSheet {
     public void applyButtonState() {
     }
 
+    public void applyButtonState(boolean animated) {
+        applyButtonState();
+    }
+
     public void onInstallClick() {
         performInstall();
     }
