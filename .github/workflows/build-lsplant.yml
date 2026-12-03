@@ -77,6 +77,10 @@ jobs:
               'abiFilters("armeabi-v7a", "arm64-v8a")'
           )
           g = g.replace(
+              '"-Wno-gnu-string-literal-operator-template",',
+              '"-Wno-gnu-string-literal-operator-template",\n            "-fno-lto",'
+          )
+          g = g.replace(
               'arguments += "-DANDROID_STL=c++_shared"',
               'arguments += "-DANDROID_STL=c++_shared"\n                arguments += "-DLSPLANT_BUILD_SHARED=OFF"'
           )
@@ -106,6 +110,7 @@ jobs:
           # 2. Patch CMakeLists.txt so when LSPLANT_BUILD_SHARED is OFF, the static target is named ${PROJECT_NAME}
           cmake_file = Path("lsplant/src/main/jni/CMakeLists.txt")
           cm = cmake_file.read_text()
+          cm = cm.replace("project(lsplant)", "project(lsplant)\nadd_compile_options(-fno-lto)", 1)
           old_static = '''add_library(${PROJECT_NAME}_static STATIC ${SOURCES})
           set_target_properties(${PROJECT_NAME}_static PROPERTIES CXX_SCAN_FOR_MODULES ON)
           target_sources(${PROJECT_NAME}_static PRIVATE FILE_SET ms TYPE CXX_MODULES FILES ${MODULE_SOURCES})
@@ -322,6 +327,10 @@ jobs:
               # Verify all 9 required C++ symbols exist in arm64-v8a liblsplant.a
               tmp_a = Path("/tmp/check_liblsplant.a")
               tmp_a.write_bytes(zf.read("prefab/modules/lsplant/libs/android.arm64-v8a/liblsplant.a"))
+              subprocess.check_call(["ar", "x", str(tmp_a), "lsplant.cc.o"], cwd="/tmp")
+              obj_type = subprocess.check_output(["file", "/tmp/lsplant.cc.o"], text=True).strip()
+              print("lsplant.cc.o format:", obj_type)
+              assert "ELF" in obj_type and "bitcode" not in obj_type.lower(), f"Expected ELF object, got: {obj_type}"
               nm_out = subprocess.check_output(["nm", "-g", "--defined-only", str(tmp_a)], text=True)
               required_syms = [
                   "_ZN7lsplant2v24InitEP7_JNIEnvRKNS0_8InitInfoE",
