@@ -46,7 +46,6 @@ import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.utils.RenderNodeEffects;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.Components.PipRoundVideoView;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.DownscaleScrollableNoiseSuppressor;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
@@ -362,7 +361,7 @@ public final class SolegramLiveGlass implements GlassSource, org.telegram.ui.Com
         for (int i = 0; i < index; i++) {
             final View r = roots.get(i);
             if (r == null || !r.isAttachedToWindow() || r.getVisibility() != View.VISIBLE || r.getWindowVisibility() != View.VISIBLE
-                    || r.getWidth() <= 0 || r.getHeight() <= 0 || r.getAlpha() <= 0 || r instanceof PipRoundVideoView.PipFrameLayout) {
+                    || r.getWidth() <= 0 || r.getHeight() <= 0 || r.getAlpha() <= 0) {
                 continue;
             }
             float dim = 0;

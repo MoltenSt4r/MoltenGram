@@ -405,7 +405,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
                 if (simpleActionBar != null && simpleActionBar.getLayoutParams() instanceof MarginLayoutParams) {
                     measureChildWithMargins(simpleActionBar, widthMeasureSpec, 0, heightMeasureSpec, 0);
                 }
-                ((MarginLayoutParams) emptyView.getLayoutParams()).topMargin = simpleActionBar.getMeasuredHeight();
+                ((MarginLayoutParams) emptyView.getLayoutParams()).topMargin = ((MarginLayoutParams) listView.getLayoutParams()).topMargin + listView.getPaddingTop();
                 super.onMeasure(widthMeasureSpec, heightMeasureSpec);
             }
 

@@ -23,6 +23,7 @@ import androidx.collection.MutableIntList;
 
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
+import org.telegram.ui.Components.AttachSheetDialog;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -62,6 +63,7 @@ public class NotificationCenter {
     public static final int contactsDidLoad = totalEvents++;
     public static final int contactsImported = totalEvents++;
     public static final int hasNewContactsToImport = totalEvents++;
+    public static final int channelNewsUpdated = totalEvents++;
     public static final int chatDidCreated = totalEvents++;
     public static final int chatDidFailCreate = totalEvents++;
     public static final int chatInfoDidLoad = totalEvents++;
@@ -294,6 +296,7 @@ public class NotificationCenter {
     public static final int updatedChatbot = totalEvents++;
     public static final int walletUpdate = totalEvents++;
     public static final int walletTransactionsUpdate = totalEvents++;
+    public static final int walletStakingUpdate = totalEvents++;
 
     //global
     public static final int activeAccountChanged = totalEvents++;
@@ -1237,6 +1240,11 @@ public class NotificationCenter {
                 } else if (delegate instanceof BottomSheet) {
                     if (((BottomSheet) delegate).isDismissed()) {
                         FileLog.e("MEMORY_LEAK observer " + observerId + " with destroyed BottomSheet");
+                        list.remove(a);
+                    }
+                } else if (delegate instanceof AttachSheetDialog) {
+                    if (((AttachSheetDialog) delegate).isDismissed()) {
+                        FileLog.e("MEMORY_LEAK observer " + observerId + " with destroyed AttachSheetDialog");
                         list.remove(a);
                     }
                 } else {

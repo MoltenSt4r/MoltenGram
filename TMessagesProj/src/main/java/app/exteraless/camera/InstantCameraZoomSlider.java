@@ -33,7 +33,6 @@ import com.exteragram.messenger.ExteraConfig;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.Utilities;
-import org.telegram.messenger.camera.Camera2Session;
 import org.telegram.messenger.camera.CameraSession;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AnimationProperties;
@@ -85,7 +84,6 @@ public class InstantCameraZoomSlider extends CameraZoomSliderView {
 
     private Backend backend = Backend.NONE;
     private CameraXSession cameraXSession;
-    private Camera2Session camera2Session;
     private CameraSession camera1Session;
     private RoundVideoSession roundVideoSession;
     private String roundVideoCameraId;
@@ -273,19 +271,6 @@ public class InstantCameraZoomSlider extends CameraZoomSliderView {
         tryBind();
     }
 
-    public void bindSession(Camera2Session session) {
-        boolean reconfigureInPlace = session != null && switchingCamera;
-        switchingCamera = false;
-        resetBinding(!reconfigureInPlace);
-        if (session == null) {
-            return;
-        }
-        backend = Backend.CAMERA_2;
-        camera2Session = session;
-        animateNextConfiguration = reconfigureInPlace;
-        tryBind();
-    }
-
     public void bindSession(RoundVideoSession session, RoundVideoSession.CameraCapabilities capabilities) {
         String cameraId = capabilities.getActiveCameraId();
         RoundVideoSession.CameraFacing facing = capabilities.getActiveFacing();
@@ -356,7 +341,6 @@ public class InstantCameraZoomSlider extends CameraZoomSliderView {
         detachCameraXZoomObserver();
         setZoom(getZoom());
         cameraXSession = null;
-        camera2Session = null;
         camera1Session = null;
         roundVideoSession = null;
         roundVideoCameraId = null;
@@ -386,11 +370,6 @@ public class InstantCameraZoomSlider extends CameraZoomSliderView {
             case CAMERA_X:
                 if (cameraXSession != null && cameraXSession.isReady()) {
                     setZoom(cameraXSession.getZoomRatio());
-                }
-                break;
-            case CAMERA_2:
-                if (camera2Session != null && camera2Session.isInitiated()) {
-                    setZoom(camera2Session.getZoom());
                 }
                 break;
             case CAMERA_1:
@@ -575,14 +554,6 @@ public class InstantCameraZoomSlider extends CameraZoomSliderView {
                 max = zoomState.getMaxZoomRatio();
                 frontCamera = cameraXSession.isActiveCameraFrontface();
                 break;
-            case CAMERA_2:
-                if (camera2Session == null || !camera2Session.isInitiated()) {
-                    retryBinding();
-                    return;
-                }
-                min = camera2Session.getMinZoom();
-                max = camera2Session.getMaxZoom();
-                break;
             case CAMERA_1:
                 if (camera1Session == null || !camera1Session.isInitied()) {
                     retryBinding();
@@ -638,8 +609,6 @@ public class InstantCameraZoomSlider extends CameraZoomSliderView {
         float configuredZoom;
         if (backend == Backend.CAMERA_X || backend == Backend.ROUND_VIDEO) {
             configuredZoom = getCameraXResetZoom();
-        } else if (backend == Backend.CAMERA_2) {
-            configuredZoom = camera2Session.getZoom();
         } else {
             configuredZoom = camera1RatioForLinearZoom(camera1LinearZoom);
         }
@@ -718,8 +687,6 @@ public class InstantCameraZoomSlider extends CameraZoomSliderView {
         int frameRate = 0;
         if (backend == Backend.CAMERA_X && cameraXSession != null) {
             frameRate = cameraXSession.getRecordingFrameRate();
-        } else if (backend == Backend.CAMERA_2 && camera2Session != null) {
-            frameRate = camera2Session.getRecordingFrameRate();
         } else if (backend == Backend.ROUND_VIDEO && roundVideoSession != null
                 && roundVideoSession.getActiveFrameRate() != null) {
             frameRate = roundVideoSession.getActiveFrameRate().getValue();
@@ -751,13 +718,6 @@ public class InstantCameraZoomSlider extends CameraZoomSliderView {
                 }
                 lensSwitcher.setZoom(zoom);
                 cameraZoom = cameraXSession.getLinearZoom();
-                break;
-            case CAMERA_2:
-                if (camera2Session == null) {
-                    return;
-                }
-                camera2Session.setZoom(zoom);
-                cameraZoom = zoom;
                 break;
             case CAMERA_1:
                 if (camera1Session == null || camera1ZoomRatios.length < 2) {

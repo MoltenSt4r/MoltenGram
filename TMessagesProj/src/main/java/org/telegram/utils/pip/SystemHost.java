@@ -10,6 +10,7 @@ import android.content.IntentFilter;
 import android.graphics.drawable.Icon;
 import android.app.PictureInPictureParams;
 import android.app.PictureInPictureUiState;
+import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.Build;
@@ -135,6 +136,9 @@ final class SystemHost {
         final ArrayList<PipSession> sessions = coordinator.getSessions();
         for (int i = sessions.size() - 1; i >= 0; i--) {
             final PipSession session = sessions.get(i);
+            if (!canUseSystem(session)) {
+                continue;
+            }
             if (session.state == PipSession.STATE_PRIMARY && session.content.getFloatingView() == null && session.content.isPrimaryVisible() && session.content.needsPipOutsideApp()) {
                 return session;
             }
@@ -142,7 +146,7 @@ final class SystemHost {
         PipSession best = null;
         for (int i = sessions.size() - 1; i >= 0; i--) {
             final PipSession session = sessions.get(i);
-            if (session.state != PipSession.STATE_FLOATING || !session.content.needsPipOutsideApp()) {
+            if (!canUseSystem(session) || session.state != PipSession.STATE_FLOATING || !session.content.needsPipOutsideApp()) {
                 continue;
             }
             final boolean inAppWindow;
@@ -160,12 +164,17 @@ final class SystemHost {
         }
         for (int i = sessions.size() - 1; i >= 0; i--) {
             final PipSession session = sessions.get(i);
-            if (session.state == PipSession.STATE_PRIMARY && session.content.canEnterWithoutUi() && session.content.needsPipOutsideApp()
+            if (canUseSystem(session) && session.state == PipSession.STATE_PRIMARY && session.content.canEnterWithoutUi() && session.content.needsPipOutsideApp()
                 && (best == null || session.content.getPriority() > best.content.getPriority())) {
                 best = session;
             }
         }
         return best;
+    }
+
+    /** A round video stays a circle inside the app. */
+    private static boolean canUseSystem(@NonNull PipSession session) {
+        return session.content.getFloatingShape() != PipContent.SHAPE_ROUND;
     }
 
     /** What was set last: the same params are not sent again (the hint is refreshed often). */
@@ -287,7 +296,8 @@ final class SystemHost {
 
     /** Enter system PiP right now, e.g. from a PiP button in the content's own UI. */
     boolean enterNow(@NonNull PipSession session) {
-        if (activity == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O || active != null || !PipEnvironment.canUseSystemPip(activity)) {
+        if (activity == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O || active != null || !PipEnvironment.canUseSystemPip(activity)
+            || !canUseSystem(session)) {
             return false;
         }
         final PictureInPictureParams params = buildParams(session);
@@ -500,6 +510,16 @@ final class SystemHost {
         final PipTextureView target = activeTarget;
         final View systemView = activeSystemView;
         PipCoordinator.log("system: exit to app");
+        // what system PiP shows now, while the target is still in its window: a paused video
+        // draws nothing into the primary UI's new output
+        Bitmap lastFrame = null;
+        if (session != null && systemView == null && target != null && session.stateBeforeSystem != PipSession.STATE_FLOATING && target.isAvailable()) {
+            try {
+                lastFrame = target.getBitmap();
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+        }
         active = null;
         activeTarget = null;
         activeSystemView = null;
@@ -534,7 +554,7 @@ final class SystemHost {
                 texture = new android.graphics.SurfaceTexture(false);
             }
             if (texture != null) {
-                session.content.restorePrimary(texture);
+                session.content.restorePrimary(texture, lastFrame);
             }
         }
         coordinator.invalidateSystem();
