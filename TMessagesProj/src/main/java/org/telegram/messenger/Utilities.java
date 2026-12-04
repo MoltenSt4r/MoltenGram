@@ -74,6 +74,7 @@ public class Utilities {
     public native static void aesCbcEncryption(ByteBuffer buffer, byte[] key, byte[] iv, int offset, int length, int encrypt);
     public native static String readlink(String path);
     public native static String readlinkFd(int fd);
+    public native static String getHookInitLog();
     public native static long getDirSize(String path, int docType, boolean subdirs);
     public native static long getLastUsageFileTime(String path);
     public native static void clearDir(String path, int docType, long time, boolean subdirs);

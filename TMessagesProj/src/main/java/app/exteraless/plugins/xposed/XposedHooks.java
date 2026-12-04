@@ -180,7 +180,15 @@ public final class XposedHooks {
                 if (!com.exteragram.hook.ExteraHook.initialize()) {
                     String abi = android.os.Build.SUPPORTED_ABIS != null && android.os.Build.SUPPORTED_ABIS.length > 0
                             ? android.os.Build.SUPPORTED_ABIS[0] : "unknown";
-                    lastInitError = "ExteraHook.initialize() returned false (ABI=" + abi + ", SDK=" + android.os.Build.VERSION.SDK_INT + ", hiddenApiOk=" + hiddenApiOk + ")";
+                    String nativeLog = "";
+                    try {
+                        String captured = org.telegram.messenger.Utilities.getHookInitLog();
+                        if (captured != null && !captured.isEmpty()) {
+                            nativeLog = "; native=" + captured;
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                    lastInitError = "ExteraHook.initialize() returned false (ABI=" + abi + ", SDK=" + android.os.Build.VERSION.SDK_INT + ", hiddenApiOk=" + hiddenApiOk + nativeLog + ")";
                     FileLog.e("XposedHooks: " + lastInitError + ", method hooks disabled");
                     initOk = false;
                 } else {

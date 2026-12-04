@@ -6,6 +6,10 @@
 #include <string>
 
 #include <android/log.h>
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
+#include <mutex>
 
 
 thread_local static char buf[PATH_MAX + 1];
@@ -60,3 +64,44 @@ size_t __hash_memory(const void *ptr, size_t size) noexcept {
 }  // namespace __ndk1
 }  // namespace std
 #endif
+
+#if defined(__ANDROID__) && defined(EXTERA_HOOK_EMBEDDED)
+static std::mutex g_hook_log_mutex;
+static std::string g_hook_init_log;
+
+extern "C" __attribute__((used)) int __wrap___android_log_print(int prio, const char *tag, const char *fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    if (tag != nullptr && prio >= ANDROID_LOG_INFO &&
+        (std::strcmp(tag, "exteraHook") == 0 || std::strcmp(tag, "LSPlant") == 0)) {
+        va_list ap_copy;
+        va_copy(ap_copy, ap);
+        char msg[512];
+        int n = std::vsnprintf(msg, sizeof(msg), fmt ? fmt : "", ap_copy);
+        va_end(ap_copy);
+        if (n > 0) {
+            std::lock_guard<std::mutex> lock(g_hook_log_mutex);
+            if (g_hook_init_log.size() < 1500) {
+                if (!g_hook_init_log.empty()) {
+                    g_hook_init_log.append(" | ");
+                }
+                g_hook_init_log.append(tag);
+                g_hook_init_log.append(": ");
+                g_hook_init_log.append(msg);
+            }
+        }
+    }
+    int ret = __android_log_vprint(prio, tag, fmt, ap);
+    va_end(ap);
+    return ret;
+}
+#endif
+
+extern "C" JNIEXPORT jstring Java_org_telegram_messenger_Utilities_getHookInitLog(JNIEnv *env, jclass clazz) {
+#if defined(__ANDROID__) && defined(EXTERA_HOOK_EMBEDDED)
+    std::lock_guard<std::mutex> lock(g_hook_log_mutex);
+    return env->NewStringUTF(g_hook_init_log.c_str());
+#else
+    return env->NewStringUTF("");
+#endif
+}
