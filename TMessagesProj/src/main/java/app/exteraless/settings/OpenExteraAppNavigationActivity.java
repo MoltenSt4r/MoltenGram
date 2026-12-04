@@ -181,7 +181,7 @@ public class OpenExteraAppNavigationActivity extends BaseFragment {
         }
 
         items.add(UItem.asHeader(getString(R.string.OEFabHeader)));
-        items.add(UItem.asButton(ID_FAB_APPEARANCE, R.drawable.msg_theme, getString(R.string.OEFabStudioTitle),
+        items.add(UItem.asButton(ID_FAB_APPEARANCE, R.drawable.msg_customize, getString(R.string.OEFabStudioTitle),
                 getString(R.string.OEFabStudioSubtitle)));
 
         items.add(UItem.asCheck(ID_FAB_SPEED_DIAL, getString(R.string.OEAppearanceMd3SpeedDial))

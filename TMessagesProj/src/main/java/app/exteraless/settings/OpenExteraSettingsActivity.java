@@ -252,7 +252,7 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
                 case TYPE_TEXT: {
                     TextCell cell = (TextCell) holder.itemView;
                     if (position == generalRow) {
-                        cell.setTextAndIcon(getString(R.string.OpenExteraGeneral), R.drawable.msg_settings, true);
+                        cell.setTextAndIcon(getString(R.string.OpenExteraGeneral), R.drawable.msg_media, true);
                     } else if (position == appearanceRow) {
                         cell.setTextAndIcon(getString(R.string.OpenExteraAppearance), R.drawable.msg_theme, true);
                     } else if (position == chatsRow) {
@@ -262,7 +262,7 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
                     } else if (position == toolsRow) {
                         cell.setTextAndIcon(getString(R.string.OpenExteraTools), R.drawable.baseline_build_outline_24, true);
                     } else if (position == otherRow) {
-                        cell.setTextAndIcon(getString(R.string.OpenExteraOther), R.drawable.msg_list, false);
+                        cell.setTextAndIcon(getString(R.string.OpenExteraOther), R.drawable.msg_fave, false);
                     } else if (position == whatsNewRow) {
                         String versionValue = org.telegram.messenger.BuildVars.BUILD_VERSION_STRING
                                 + ("staging".equals(org.telegram.messenger.BuildConfig.BUILD_TYPE) ? " · Canary" : "");

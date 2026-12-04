@@ -399,7 +399,7 @@ public class OpenExteraUpdatesActivity extends BaseNekoSettingsActivity implemen
                                 cell.setTextAndIcon(getString(R.string.OpenExteraUpdatesInstallNow), R.drawable.baseline_check_circle_24, false);
                             } else if (otaManager.isDownloading()) {
                                 int pct = (int) (otaManager.getDownloadProgress() * 100);
-                                cell.setTextAndIcon(formatString("OpenExteraUpdatesDownloading", R.string.OpenExteraUpdatesDownloading, pct) + (isRu ? " (пауза)" : " (pause)"), R.drawable.msg_retry, false);
+                                cell.setTextAndIcon(formatString("OpenExteraUpdatesDownloading", R.string.OpenExteraUpdatesDownloading, pct) + (isRu ? " (пауза)" : " (pause)"), R.drawable.baseline_pause_24, false);
                             } else if (otaManager.isDownloadPaused()) {
                                 int pct = (int) (otaManager.getDownloadProgress() * 100);
                                 cell.setTextAndIcon((isRu ? "Продолжить загрузку (" : "Resume download (") + pct + "%)", R.drawable.msg_download, false);

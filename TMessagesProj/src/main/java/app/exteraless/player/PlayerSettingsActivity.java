@@ -1352,6 +1352,6 @@ public class PlayerSettingsActivity extends BaseNekoSettingsActivity {
 
     @Override
     public int getSearchIcon() {
-        return R.drawable.baseline_music_note_outline_24;
+        return R.drawable.msg_filled_data_music;
     }
 }

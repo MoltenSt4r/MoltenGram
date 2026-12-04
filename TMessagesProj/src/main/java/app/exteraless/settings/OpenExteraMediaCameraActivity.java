@@ -217,7 +217,7 @@ public class OpenExteraMediaCameraActivity extends BaseNekoSettingsActivity {
 
     @Override
     public int getSearchIcon() {
-        return R.drawable.msg_photos;
+        return R.drawable.msg_camera;
     }
 
     @Override

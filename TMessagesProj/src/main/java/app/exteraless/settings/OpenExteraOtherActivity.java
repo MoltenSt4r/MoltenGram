@@ -523,7 +523,7 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
                         boolean hasUpd = app.exteraless.ota.MoltenGramOtaManager.getInstance().isUpdateAvailable();
                         cell.setTextAndValueAndIcon(getString(R.string.OpenExteraUpdates),
                                 hasUpd ? getString(R.string.OpenExteraUpdatesAvailable) : ("v" + org.telegram.messenger.BuildConfig.BUILD_VERSION_STRING),
-                                R.drawable.sync_outline_28, false);
+                                R.drawable.baseline_system_update_24, false);
                     } else if (position == exportEtgRow) {
                         cell.setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteBlackText);
                         cell.setTextAndIcon(getString(R.string.OEGeneralExportEtgSettings), R.drawable.msg_shareout, true);

@@ -131,7 +131,7 @@ public class OpenExteraToolsActivity extends BaseNekoSettingsActivity {
                                 getString(vcEnabled ? R.string.NotificationsOn : R.string.OEVoiceChangerOff),
                                 R.drawable.msg_voicechat, true);
                     } else if (position == ayuMomentsRow) {
-                        cell.setTextAndIcon(getString(R.string.OEGeneralAyuMoments), R.drawable.msg_secret, true);
+                        cell.setTextAndIcon(getString(R.string.OEGeneralAyuMoments), R.drawable.ayu_ghost, true);
                     } else if (position == torRow) {
                         int torStatus = app.exteraless.tor.TorController.getInstance().getStatus();
                         String statusStr;

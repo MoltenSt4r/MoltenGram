@@ -120,7 +120,7 @@ public class PluginStoreSettingsActivity extends BaseNekoSettingsActivity {
 
     @Override
     public int getSearchIcon() {
-        return R.drawable.msg_settings_old;
+        return R.drawable.menu_shop;
     }
 
     @Override

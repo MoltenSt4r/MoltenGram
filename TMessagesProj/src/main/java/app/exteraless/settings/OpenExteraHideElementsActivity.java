@@ -200,7 +200,7 @@ public class OpenExteraHideElementsActivity extends BaseNekoSettingsActivity {
 
     @Override
     public int getSearchIcon() {
-        return R.drawable.msg_secret;
+        return R.drawable.msg_archive_hide;
     }
 
     @Override

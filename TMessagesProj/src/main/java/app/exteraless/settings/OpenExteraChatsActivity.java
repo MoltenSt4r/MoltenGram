@@ -2776,7 +2776,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
                 cell.setTextAndIcon(getString(R.string.OEChatsMenus), R.drawable.msg_list, true);
                 cell.setSubtitle(getString(R.string.OEChatsMenusInfo));
             } else if (position == mediaCameraRow) {
-                cell.setTextAndIcon(getString(R.string.OEChatsMedia), R.drawable.msg_photos, true);
+                cell.setTextAndIcon(getString(R.string.OEChatsMedia), R.drawable.msg_camera, true);
                 cell.setSubtitle(getString(R.string.OEChatsMediaInfo));
             } else if (position == aiChatRow) {
                 cell.setTextAndIcon(getString(R.string.OEChatsAiChat), aiChatIcon(), true);
