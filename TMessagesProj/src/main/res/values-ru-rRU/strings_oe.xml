@@ -28,7 +28,7 @@
 <string name="AppIconsExteraMS" translatable="false">Иконки MoltenGram</string>
 <string name="AppIconsTelegram" translatable="false">Иконки Telegram</string>
 <string name="AppIconMoltenGramDefault">Material You</string>
-<string name="AppIconMoltenGramClassic">Classic</string>
+<string name="AppIconMoltenGramClassic">MoltenGram Dark</string>
 <string name="AppIconMoltenGramProton">Proton</string>
 <string name="AppIconMoltenGramSad">Sad</string>
 <string name="AppIconMoltenGramSchizophrenia">Schizophrenia</string>
@@ -37,9 +37,9 @@
 <string name="AppIconMoltenGramCinema">Cinema</string>
 <string name="AppIconMoltenGramSunrise">Sunrise</string>
 <string name="AppIconMoltenGramStar">Star</string>
-<string name="AppIconMoltenGramCoffee">Coffee</string>
+<string name="AppIconMoltenGramCoffee">Coffee Dark</string>
 <string name="AppIconMoltenGramGlacier">Glacier</string>
-<string name="AppIconMoltenGramGoogle">Google style</string>
+<string name="AppIconMoltenGramGoogle">Google</string>
 <string name="AppIconMoltenGramBeer">Beer</string>
 <string name="AppIconMoltenGramMagma">Magma</string>
 <string name="AppIconMoltenGramStillLife">Still Life</string>
@@ -47,15 +47,15 @@
 <string name="AppIconMoltenGramCoral">Coral</string>
 <string name="AppIconMoltenGramOnyx">Onyx</string>
 <string name="AppIconMoltenGramCandy">Candy</string>
-<string name="AppIconMoltenGramExteraGram">ExteraGram</string>
-<string name="AppIconMoltenGramNothing">Nothing OS</string>
+<string name="AppIconMoltenGramExteraGram">exteraGram</string>
+<string name="AppIconMoltenGramNothing">Nothing Dark</string>
 <string name="AppIconMoltenGramPizza">Пицца</string>
 <string name="AppIconMoltenGramYinYang">Инь-Ян</string>
 <string name="AppIconMoltenGramRage">Rage</string>
-<string name="AppIconMoltenGramAero">Aero</string>
+<string name="AppIconMoltenGramAero">Frutiger Aero</string>
 <string name="AppIconMoltenGramStone">Stone</string>
 <string name="AppIconMoltenGramChildhood">Childhood</string>
-<string name="AppIconMoltenGramDamagedFile">Damaged File</string>
+<string name="AppIconMoltenGramDamagedFile">Damaged File Dark</string>
 <string name="AppIconMoltenGramDreams">Dreams</string>
 <string name="AppIconMoltenGramAeroSolid">Aero Solid</string>
 <string name="AppIconMoltenGramAqua">Frutiger Aqua</string>
@@ -233,5 +233,15 @@
 <string name="OESearchAlgoHybrid">Умный гибрид</string>
 <string name="OESearchAlgoExact">Точный</string>
 <string name="OESearchAlgoFuzzy">Нечёткий</string>
+    <string name="AppIconMoltenGramLight">MoltenGram Light</string>
+    <string name="AppIconMoltenGramAltSquad">AltSquad</string>
+    <string name="AppIconMoltenGramBlueprintDark">Blueprint Dark</string>
+    <string name="AppIconMoltenGramBlueprintLight">Blueprint Light</string>
+    <string name="AppIconMoltenGramMonoDark">Mono Dark</string>
+    <string name="AppIconMoltenGramMonoLight">Mono Light</string>
+    <string name="AppIconMoltenGramNothingLight">Nothing Light</string>
+    <string name="AppIconMoltenGramCoffeeLight">Coffee Light</string>
+    <string name="AppIconMoltenGramDamagedFileLight">Damaged File Light</string>
+    <string name="AppIconMoltenGramWinter">Winter</string>
 </resources>
 
