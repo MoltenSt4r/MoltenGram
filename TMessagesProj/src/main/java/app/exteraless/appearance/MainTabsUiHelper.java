@@ -49,7 +49,7 @@ public final class MainTabsUiHelper {
     private MainTabsUiHelper() {
     }
 
-    public static final int EXPRESSIVE_TOOLBAR_HEIGHT_DP = 64;
+    public static final int EXPRESSIVE_TOOLBAR_HEIGHT_DP = 62;
     public static final int EXPRESSIVE_TOOLBAR_BOTTOM_MARGIN_DP = 12;
 
     public static boolean isExpressiveToolbar() {
@@ -162,7 +162,7 @@ public final class MainTabsUiHelper {
         if (isExpressiveToolbar()) {
             // Капсула стоит в 12dp над navBar и имеет высоту 64dp (центр на 44dp).
             // FAB имеет default marginBottom 14dp и размер fabSize (центр на 14 + fabSize/2).
-            return 30 - AppearanceConfig.fabSize() / 2;
+            return 29 - AppearanceConfig.fabSize() / 2;
         }
         if (isMaterial3FloatingGlass()) {
             return 64 + MainTabsHelper.getMainTabsMargin();
