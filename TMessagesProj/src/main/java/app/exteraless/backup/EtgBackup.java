@@ -518,6 +518,7 @@ public final class EtgBackup {
         bool(list, Category.APPEARANCE, "sectionsSeparatedHeaders", AppearanceConfig.separateHeaders);
         bool(list, Category.APPEARANCE, "newLoadingStyle", AppearanceConfig.newLoadingStyle);
         bool(list, Category.APPEARANCE, "newChatHeaderStyle", AppearanceConfig.newChatHeaderStyle);
+        bool(list, Category.APPEARANCE, "iosChatHeader", AppearanceConfig.iosChatHeader);
         bool(list, Category.APPEARANCE, "newNavigationBarStyle", AppearanceConfig.newNavigationBarStyle);
         bool(list, Category.APPEARANCE, "iosNavigationBarStyle", AppearanceConfig.iosNavigationBarStyle);
         bool(list, Category.APPEARANCE, "iosFirstFolderOnTabTap", AppearanceConfig.iosFirstFolderOnTabTap);
