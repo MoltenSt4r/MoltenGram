@@ -115,8 +115,7 @@ android {
                 '**/libc++_shared.so',
                 '**/libonnxruntime.so',
                 '**/libshadowhook.so',
-                    '**/liblsplant.so',
-                    '**/libexterahook.so'
+                    '**/liblsplant.so'
             ]
         }
     }
@@ -457,8 +456,7 @@ dependencies {
     // translator from nekogram
     implementation 'app.nekogram.translator:translator:1.6.1'
 
-    // plugins engine: exteraHook + LSPlant 6.4 (Android 14/15/16 + 16KB), MVEL-фильтры, генерация классов
-    implementation 'com.exteragram.hook:hook-core:1.0.0'
+    // plugins engine: open-source MoltenHook + LSPlant 6.4 (Android 14/15/16/17 + 16KB), MVEL-фильтры, генерация классов
     implementation 'com.exteragram.hook.thirdparty:lsplant:6.4-extera.8'
     implementation 'com.bytedance.android:shadowhook:2.0.1'
     implementation 'org.mvel:mvel2:2.5.2.Final'

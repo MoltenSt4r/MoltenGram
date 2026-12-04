@@ -250,9 +250,6 @@ public final class PluginPermissions {
             return new ArrayList<>(Collections.singletonList(UI));
         }
         if (level == PluginTrustLevel.TRUSTED) {
-            if (!raw.contains(HOOKS)) {
-                raw.add(HOOKS);
-            }
             return raw;
         }
         raw.remove(HOOKS);

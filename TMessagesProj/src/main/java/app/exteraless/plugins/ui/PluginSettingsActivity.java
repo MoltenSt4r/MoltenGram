@@ -608,13 +608,18 @@ public class PluginSettingsActivity extends BasePreferencesActivity {
         if (requested.isEmpty()) {
             return "";
         }
+        int total = 0;
         int granted = 0;
         for (String perm : requested) {
+            if (!PluginPermissionsActivity.isEnforced(perm)) {
+                continue;
+            }
+            total++;
             if (PluginPermissions.has(pluginId, perm)) {
                 granted++;
             }
         }
-        return granted + "/" + requested.size();
+        return total == 0 ? "" : granted + "/" + total;
     }
 
     // ---------- строка JSON -> UItem ----------

@@ -183,7 +183,6 @@ add_library(cpufeatures ${ANDROID_NDK}/sources/android/cpufeatures/cpu-features.
 if (EXTERA_HOOK_EMBEDDED AND (ANDROID_ABI STREQUAL "arm64-v8a" OR ANDROID_ABI STREQUAL "armeabi-v7a"))
     find_package(lsplant REQUIRED CONFIG)
     find_package(shadowhook REQUIRED CONFIG)
-    find_package(exterahook REQUIRED CONFIG)
 endif()
 
 set(NATIVE_LIB "tmessages.49")
@@ -209,6 +208,18 @@ add_library(${NATIVE_LIB} SHARED
 
 if (EXTERA_HOOK_EMBEDDED AND (ANDROID_ABI STREQUAL "arm64-v8a" OR ANDROID_ABI STREQUAL "armeabi-v7a"))
     target_compile_definitions(${NATIVE_LIB} PRIVATE EXTERA_HOOK_EMBEDDED=1)
+    target_include_directories(${NATIVE_LIB} PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/moltenhook
+            ${CMAKE_CURRENT_SOURCE_DIR}/moltenhook/xdl
+            ${CMAKE_CURRENT_SOURCE_DIR}/moltenhook/xdl/include)
+    target_sources(${NATIVE_LIB} PRIVATE
+            moltenhook/moltenhook.cpp
+            moltenhook/xdl_prefix.c
+            moltenhook/xdl/xdl_iterate.c
+            moltenhook/xdl/xdl_linker.c
+            moltenhook/xdl/xdl_lzma.c
+            moltenhook/xdl/xdl_util.c)
+    set_source_files_properties(moltenhook/moltenhook.cpp PROPERTIES COMPILE_OPTIONS "-std=c++20")
 endif()
 
 # HTML widgets are libtwidget.so, apart from the client library: the isolated engine process loads only it
@@ -385,13 +396,11 @@ target_link_libraries(${NATIVE_LIB}
 
 if (EXTERA_HOOK_EMBEDDED AND (ANDROID_ABI STREQUAL "arm64-v8a" OR ANDROID_ABI STREQUAL "armeabi-v7a"))
     target_link_libraries(${NATIVE_LIB}
-            exterahook::exterahook
             lsplant::lsplant
             lsplant::dex_builder_static
             shadowhook::shadowhook)
     target_link_options(${NATIVE_LIB} PRIVATE
-            -Wl,--wrap=__android_log_print
-            -Wl,--wrap=_ZN10exterahook6policy16IsRuntimeAllowedEP7_JNIEnvP7_jclass)
+            -Wl,--wrap=__android_log_print)
 endif()
 
 #if (${ANDROID_ABI} STREQUAL "x86" OR ${ANDROID_ABI} STREQUAL "x86_64")

@@ -73,7 +73,7 @@ extern "C" __attribute__((used)) int __wrap___android_log_print(int prio, const 
     va_list ap;
     va_start(ap, fmt);
     if (tag != nullptr && prio >= ANDROID_LOG_INFO &&
-        (std::strcmp(tag, "exteraHook") == 0 || std::strcmp(tag, "LSPlant") == 0)) {
+        (std::strcmp(tag, "MoltenHook") == 0 || std::strcmp(tag, "exteraHook") == 0 || std::strcmp(tag, "LSPlant") == 0)) {
         va_list ap_copy;
         va_copy(ap_copy, ap);
         char msg[512];
@@ -96,9 +96,6 @@ extern "C" __attribute__((used)) int __wrap___android_log_print(int prio, const 
     return ret;
 }
 
-extern "C" __attribute__((used)) bool __wrap__ZN10exterahook6policy16IsRuntimeAllowedEP7_JNIEnvP7_jclass(JNIEnv *, jclass) {
-    return true;
-}
 #endif
 
 extern "C" JNIEXPORT jstring Java_org_telegram_messenger_Utilities_getHookInitLog(JNIEnv *env, jclass clazz) {

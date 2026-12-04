@@ -310,7 +310,10 @@ public class PluginPermissionsActivity extends BaseFragment {
             cell.set(perm, titleOf(perm), infoOf(perm),
                     PluginCapabilityScan.evidenceOf(capabilities, perm),
                     i < enforced.size() - 1);
-            cell.setChecked(allowed && PluginPermissions.has(pluginId, perm), false);
+            boolean checked = allowed && PluginPermissions.has(pluginId, perm);
+            if (cell.isChecked() != checked) {
+                cell.setChecked(checked, false);
+            }
             cell.setEnabledState(allowed);
             cell.setExpanded(expanded.contains(perm), false);
             cell.setOnExpandChanged(() -> {
@@ -321,8 +324,7 @@ public class PluginPermissionsActivity extends BaseFragment {
                 }
             });
             cell.setOnToggle(!allowed ? null : () -> {
-                togglePermission(perm);
-                row.setChecked(PluginPermissions.has(pluginId, perm), true);
+                togglePermission(perm, row);
             });
             items.add(UItem.asCustom(ID_PERM_BASE + switchable.size(), cell));
             switchable.add(perm);
@@ -471,13 +473,7 @@ public class PluginPermissionsActivity extends BaseFragment {
     private void onItemClick(UItem item, View view, int position, float x, float y) {
         if (item.id == ID_ACTIVITY_LOG) {
             presentFragment(new PluginActivityLogActivity(pluginId));
-            return;
         }
-        int index = item.id - ID_PERM_BASE;
-        if (index < 0 || index >= switchable.size()) {
-            return;
-        }
-        togglePermission(switchable.get(index));
     }
 
     /**
@@ -486,18 +482,17 @@ public class PluginPermissionsActivity extends BaseFragment {
      * Список после этого не пересобираем: строка сама показывает новое
      * состояние, а пересборка схлопнула бы раскрытые улики соседних строк.
      */
-    private void togglePermission(String perm) {
+    private void togglePermission(String perm, PluginPermissionCell row) {
         if (!PluginTrustLevel.allows(pluginId, perm)) {
-            // Сюда клик не доходит: строка нарисована выключенной, а
-            // RecyclerListView не зовёт обработчик для таких (isEnabled,
-            // UniversalAdapter:1171). Проверка на случай, если это изменится:
-            // уровень не должен обходиться через интерфейс.
             return;
         }
         if (PluginPermissions.has(pluginId, perm)) {
             PluginPermissions.revoke(pluginId, perm);
         } else {
             PluginPermissions.grant(pluginId, perm);
+        }
+        if (row != null) {
+            row.setChecked(PluginPermissions.has(pluginId, perm), true);
         }
         if (PluginPermissions.isDangerous(perm) && listView != null) {
             // Единственное разрешение, от которого меняется текст под уровнем:
