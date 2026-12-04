@@ -179,9 +179,6 @@ public class ExportProgressSheet extends BottomSheet implements NotificationCent
 
         boolean wavy = ExteraConfig.getNewLoadingStyle();
         progressView = new LineProgressView(context);
-        progressView.setTrackThickness(AndroidUtilities.dp(4));
-        progressView.setTrackStopIndicatorSize(AndroidUtilities.dp(4));
-        progressView.setIndicatorTrackGapSize(AndroidUtilities.dp(4));
         progressView.setProgressColor(getThemedColor(Theme.key_featuredStickers_addButton));
         progressView.setBackColor(getThemedColor(Theme.key_dialogLineProgressBackground));
         layout.addView(progressView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, wavy ? 12 : 4, 0, 24, wavy ? 14 : 18, 24, 0));
@@ -346,7 +343,6 @@ public class ExportProgressSheet extends BottomSheet implements NotificationCent
         titleView.setVisibility(progress ? View.GONE : View.VISIBLE);
         descriptionView.setVisibility(progress ? View.GONE : View.VISIBLE);
         progressView.setVisibility(progress ? View.VISIBLE : View.GONE);
-        progressView.setProgressType(progress ? LineProgressView.TYPE_WAVE : LineProgressView.TYPE_FLAT);
         progressCell.setVisibility(progress ? View.VISIBLE : View.GONE);
         tableView.setVisibility(finished ? View.VISIBLE : View.GONE);
         secondaryButton.setVisibility(progress ? View.GONE : View.VISIBLE);

@@ -292,9 +292,9 @@ public class MaterialSymbolsSettingsActivity extends BaseFragment {
 
     private void selectStyle(int style) {
         IconPacksConfig.materialSymbolsStyle.setConfigInt(style);
-        outlinedCell.setChecked(style == MaterialSymbolsRenderer.STYLE_OUTLINED, true);
-        roundedCell.setChecked(style == MaterialSymbolsRenderer.STYLE_ROUNDED, true);
-        sharpCell.setChecked(style == MaterialSymbolsRenderer.STYLE_SHARP, true);
+        outlinedCell.setChecked(style == MaterialSymbolsRenderer.STYLE_OUTLINED);
+        roundedCell.setChecked(style == MaterialSymbolsRenderer.STYLE_ROUNDED);
+        sharpCell.setChecked(style == MaterialSymbolsRenderer.STYLE_SHARP);
         onAxisChanged();
     }
 
@@ -305,9 +305,9 @@ public class MaterialSymbolsSettingsActivity extends BaseFragment {
         IconPacksConfig.materialSymbolsGrade.setConfigInt(0);
         IconPacksConfig.materialSymbolsOpticalSize.setConfigInt(24);
 
-        outlinedCell.setChecked(false, true);
-        roundedCell.setChecked(true, true);
-        sharpCell.setChecked(false, true);
+        outlinedCell.setChecked(false);
+        roundedCell.setChecked(true);
+        sharpCell.setChecked(false);
         fillCell.setChecked(false);
         weightSeekBar.setProgress(3);
         weightValueView.setText("400");

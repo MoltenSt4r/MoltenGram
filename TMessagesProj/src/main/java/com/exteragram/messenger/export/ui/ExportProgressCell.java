@@ -122,8 +122,6 @@ public class ExportProgressCell extends LinearLayout {
 
         fileCounterView = createText(context, 13, Theme.key_windowBackgroundWhiteGrayText2, false);
         fileProgressView = new LineProgressView(context);
-        fileProgressView.setTrackThickness(dp(3));
-        fileProgressView.setTrackStopIndicatorSize(0);
         fileProgressView.setProgressColor(color(Theme.key_featuredStickers_addButton));
         fileProgressView.setBackColor(color(Theme.key_dialogLineProgressBackground));
 
