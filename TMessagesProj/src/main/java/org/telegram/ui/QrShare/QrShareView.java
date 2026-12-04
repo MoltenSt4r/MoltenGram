@@ -646,6 +646,10 @@ public class QrShareView extends View {
     static final int MONET_COLOR = 0;
     private static int[] DEEP_CENTER, DEEP_EDGE, DEEP_QR;
 
+    private static boolean isMonetBackdrop(int i) {
+        return i == MONET_COLOR && Backdrops.NAMES != null && Backdrops.NAMES.length > 0 && "Monet".equals(Backdrops.NAMES[0]);
+    }
+
     private static void buildDeep() {
         if (DEEP_CENTER != null) return;
         final int n = Backdrops.CENTER.length;
@@ -653,7 +657,7 @@ public class QrShareView extends View {
         DEEP_EDGE = new int[n];
         DEEP_QR = new int[n];
         for (int i = 0; i < n; i++) {
-            if (i == MONET_COLOR) {
+            if (isMonetBackdrop(i)) {
                 int c1 = AppearanceConfig.resolveThemeToken("a1_800", 0xFF1C1B1F);
                 int c2 = AppearanceConfig.resolveThemeToken("a1_900", 0xFF141218);
                 DEEP_CENTER[i] = c1;
@@ -669,7 +673,7 @@ public class QrShareView extends View {
     }
 
     private static int deepCenter(int i) {
-        if (i == MONET_COLOR) {
+        if (isMonetBackdrop(i)) {
             return AppearanceConfig.resolveThemeToken("a1_800", 0xFF1C1B1F);
         }
         if (i == TUNED_COLOR) return DEFAULT_TOP;
@@ -678,7 +682,7 @@ public class QrShareView extends View {
     }
 
     private static int deepEdge(int i) {
-        if (i == MONET_COLOR) {
+        if (isMonetBackdrop(i)) {
             return AppearanceConfig.resolveThemeToken("a1_900", 0xFF141218);
         }
         if (i == TUNED_COLOR) return DEFAULT_BOTTOM;
@@ -705,10 +709,13 @@ public class QrShareView extends View {
     static final int DEFAULT_TOP = 0xFF3FB1FF, DEFAULT_BOTTOM = 0xFF166ACE, DEFAULT_QR = 0xFF0075F1; // as tuned by the user 2026-10-15
 
     private Scene colorScene(int i) {
+        if (isMonetBackdrop(i) && !AppearanceConfig.md3QrCode() && !AppearanceConfig.md3QrShare() && DEFAULT_COLOR >= 0 && DEFAULT_COLOR != i) {
+            i = DEFAULT_COLOR;
+        }
         final Scene s = new Scene();
         s.type = SCENE_COLOR;
         s.index = i;
-        if (i == MONET_COLOR) {
+        if (isMonetBackdrop(i)) {
             int c1 = AppearanceConfig.resolveThemeToken("a1_800", 0xFF1C1B1F);
             int c2 = AppearanceConfig.resolveThemeToken("a1_900", 0xFF141218);
             s.center = c1;
@@ -3977,7 +3984,31 @@ public class QrShareView extends View {
                 c.save();
                 c.scale(ls, ls, lcx, lcy);
                 if (lp < 1f) c.saveLayerAlpha(lcx - lr - 2, lcy - lr - 2, lcx + lr + 2, lcy + lr + 2, (int) (255 * lp));
-                drawCenterMoltenLogo(c, lcx, lcy, lr, color);
+                fill.setColor(color);
+                c.drawCircle(lcx, lcy, lr, fill);
+                // Stock Telegram flying plane animation when custom MD3 QR is disabled
+                final long be = qr.buildElapsedMs();
+                final float pu = sharing || be == Long.MAX_VALUE ? 1f : be < 0 ? 0f : Utilities.clamp01(be / 500f);
+                final float pe = pu >= 1f ? 1f : 1f - (float) Math.pow(1f - pu, 3) + 0.015f * (float) Math.sin(Math.PI * pu) * pu;
+                if (pe > 0.004f) {
+                    c.save();
+                    logoClip.rewind();
+                    logoClip.addCircle(lcx, lcy, lr, Path.Direction.CW);
+                    c.clipPath(logoClip);
+                    final float off = (1f - Math.min(1f, pe)) * lr * 0.55f, psc = 0.5f + 0.5f * pe;
+                    c.translate(-off, off);
+                    c.scale(psc, psc, lcx, lcy);
+                    if (sharing && logoOptimal != null) {
+                        rect3.set(lcx - lr, lcy - lr, lcx + lr, lcy + lr);
+                        c.drawBitmap(logoOptimal, null, rect3, logoOptimalPaint);
+                    } else {
+                        logo.setAlpha((int) (255 * Utilities.clamp01(pu * 2f)));
+                        logo.setBounds((int) (lcx - lr), (int) (lcy - lr), (int) (lcx + lr), (int) (lcy + lr));
+                        logo.draw(c);
+                        logo.setAlpha(255);
+                    }
+                    c.restore();
+                }
                 if (lp < 1f) c.restore();
                 c.restore();
             }

@@ -391,7 +391,7 @@ public final class MoltenBackupUi {
     private static void importEtgStandalone(Activity activity, Theme.ResourcesProvider rp, File file) {
         JsonObject parsed = EtgBackup.readBackup(file);
         if (parsed == null) {
-            AlertUtil.showSimpleAlert(activity, getString(R.string.OEGeneralImportEtgError));
+            AlertUtil.showSimpleAlert(activity, getString(R.string.OEGeneralImportEtgEmpty));
             return;
         }
         Set<EtgBackup.Category> categories = EtgBackup.summarizeBackup(parsed).keySet();
@@ -446,7 +446,7 @@ public final class MoltenBackupUi {
             File cached = copyIncomingToCache(activity, uri, finalName);
             AndroidUtilities.runOnUIThread(() -> {
                 if (cached == null) {
-                    AlertUtil.showSimpleAlert(activity, getString(R.string.OEGeneralImportEtgError));
+                    AlertUtil.showSimpleAlert(activity, getString(R.string.OEGeneralImportEtgEmpty));
                     return;
                 }
                 importFile(activity, null, cached, finalName);

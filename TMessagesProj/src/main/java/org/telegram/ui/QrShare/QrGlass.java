@@ -42,7 +42,7 @@ public final class QrGlass {
     private static final String FLAT_FILL_TOKEN = "secondary_container_dark";
 
     public static boolean isFlat() {
-        return Theme.isCurrentThemeMonet();
+        return app.exteraless.appearance.AppearanceConfig.md3QrShare() && Theme.isCurrentThemeMonet();
     }
 
     public static int flatFill() {

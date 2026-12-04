@@ -1049,6 +1049,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
             return;
         } else if (position == md3QrShareRow) {
             boolean enabled = AppearanceConfig.md3QrShare.toggleConfigBool();
+            org.telegram.ui.QrShare.QrGlass.clearCache();
             if (view instanceof TextCheckCell) {
                 ((TextCheckCell) view).setChecked(enabled);
             }
@@ -1063,6 +1064,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
             return;
         } else if (position == md3QrCodeRow) {
             boolean enabled = AppearanceConfig.md3QrCode.toggleConfigBool();
+            org.telegram.ui.QrShare.QrGlass.clearCache();
             if (view instanceof TextCheckCell) {
                 ((TextCheckCell) view).setChecked(enabled);
             }
