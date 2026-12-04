@@ -368,8 +368,8 @@ public class SessionCell extends FrameLayout {
             colorKey2 = Theme.key_avatar_background2Cyan;
         } else if (session.app_name != null && session.app_name.toLowerCase().contains("moltengram")) {
             iconId = R.drawable.exteraless_notification;
-            colorKey = Theme.key_avatar_backgroundRed;
-            colorKey2 = Theme.key_avatar_background2Red;
+            colorKey = Theme.key_avatar_backgroundBlue;
+            colorKey2 = Theme.key_avatar_background2Blue;
         } else if (platform.contains("android")) {
             iconId = deviceModel.contains("tab") ? R.drawable.device_tablet_android : R.drawable.device_phone_android;
             colorKey = Theme.key_avatar_backgroundGreen;
@@ -412,8 +412,35 @@ public class SessionCell extends FrameLayout {
             colorKey2 = Theme.key_avatar_background2Pink;
         }
         Drawable iconDrawable = ContextCompat.getDrawable(ApplicationLoader.applicationContext, iconId).mutate();
-        iconDrawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_avatar_text), PorterDuff.Mode.SRC_IN));
-        Drawable bgDrawable = new CircleGradientDrawable(dp(sz), colorKey == -1 ? 0xFF000000 : Theme.getColor(colorKey), colorKey2 == -1 ? 0xFF000000 : Theme.getColor(colorKey2));
+        iconDrawable.setColorFilter(new PorterDuffColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN));
+        int bgTop, bgBottom;
+        if (colorKey == -1) {
+            bgTop = bgBottom = 0xFF000000;
+        } else if (Theme.isCurrentThemeDark()) {
+            if (colorKey == Theme.key_avatar_backgroundGreen) {
+                bgTop = 0xFF2E6342;
+                bgBottom = 0xFF245236;
+            } else if (colorKey == Theme.key_avatar_backgroundBlue) {
+                bgTop = 0xFF3E557D;
+                bgBottom = 0xFF33476B;
+            } else if (colorKey == Theme.key_avatar_backgroundCyan) {
+                bgTop = 0xFF2A5E70;
+                bgBottom = 0xFF214E5E;
+            } else if (colorKey == Theme.key_avatar_backgroundPink) {
+                bgTop = 0xFF703A52;
+                bgBottom = 0xFF5E2F44;
+            } else if (colorKey == Theme.key_avatar_backgroundRed) {
+                bgTop = 0xFF753B40;
+                bgBottom = 0xFF633035;
+            } else {
+                bgTop = Theme.getColor(colorKey);
+                bgBottom = Theme.getColor(colorKey2);
+            }
+        } else {
+            bgTop = Theme.getColor(colorKey);
+            bgBottom = Theme.getColor(colorKey2);
+        }
+        Drawable bgDrawable = new CircleGradientDrawable(dp(sz), bgTop, bgBottom);
         CombinedDrawable drawable = new CombinedDrawable(bgDrawable, iconDrawable);
         if (platform != null && platform.contains("fragment")) {
             drawable.setIconSize((int) (iconDrawable.getIntrinsicWidth() / 44.0f * sz), (int) (iconDrawable.getIntrinsicHeight() / 44.0f * sz));

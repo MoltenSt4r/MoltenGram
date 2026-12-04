@@ -8,385 +8,182 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.text.TextUtils;
 import android.util.TypedValue;
-import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.SeekBar;
 import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SendMessagesHelper;
-import org.telegram.ui.ActionBar.ActionBar;
-import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.TextCell;
 import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.DocumentSelectActivity;
 
 import java.io.File;
 import java.util.ArrayList;
 
+import app.exteraless.appearance.AvatarCornersSeekBar;
 import app.exteraless.appearance.CustomFontManager;
+import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
 import tw.nekomimi.nekogram.ui.cells.HeaderCell;
 
 /**
- * Typography settings screen:
- * - Separate custom TTF/OTF file pickers for Headers, Body text, and Monospace.
- * - Independent Google Sans Flex toggles with full variable axes (wght, ROND, wdth, opsz, slnt)
- *   for Headers and Body text, with live preview.
+ * MD3 Typography settings screen using BaseNekoSettingsActivity + AvatarCornersSeekBar:
+ * - Separate custom .ttf/.otf file pickers for Headers, Body text, and Monospace.
+ * - Independent Google Sans Flex toggles with full variable axes (wght, ROND, GRAD, wdth, opsz, slnt).
  */
-public class FontSettingsActivity extends BaseFragment {
+public class FontSettingsActivity extends BaseNekoSettingsActivity {
 
-    private TextView previewHeaderView;
-    private TextView previewBodyView;
-    private TextView previewMonoView;
+    private static final int TYPE_PREVIEW = 100;
+    private static final int TYPE_SLIDER_H_WGHT = 101;
+    private static final int TYPE_SLIDER_H_ROND = 102;
+    private static final int TYPE_SLIDER_H_GRAD = 103;
+    private static final int TYPE_SLIDER_H_WDTH = 104;
+    private static final int TYPE_SLIDER_H_OPSZ = 105;
+    private static final int TYPE_SLIDER_H_SLNT = 106;
+    private static final int TYPE_SLIDER_B_WGHT = 107;
+    private static final int TYPE_SLIDER_B_ROND = 108;
+    private static final int TYPE_SLIDER_B_GRAD = 109;
+    private static final int TYPE_SLIDER_B_WDTH = 110;
+    private static final int TYPE_SLIDER_B_OPSZ = 111;
+    private static final int TYPE_SLIDER_B_SLNT = 112;
 
-    // Header controls
-    private TextCheckCell gsfHeaderCheck;
-    private LinearLayout gsfHeaderSliders;
-    private TextCell customHeaderPickCell;
-    private TextCell customHeaderClearCell;
+    private int previewRow;
+    private int previewDividerRow;
 
-    // Body controls
-    private TextCheckCell gsfBodyCheck;
-    private LinearLayout gsfBodySliders;
-    private TextCell customBodyPickCell;
-    private TextCell customBodyClearCell;
+    private int headerSectionRow;
+    private int gsfHeaderToggleRow;
+    private int hWghtRow, hRondRow, hGradRow, hWdthRow, hOpszRow, hSlntRow;
+    private int customHeaderPickRow;
+    private int customHeaderResetRow;
+    private int headerDividerRow;
 
-    // Mono controls
-    private TextCell customMonoPickCell;
-    private TextCell customMonoClearCell;
+    private int bodySectionRow;
+    private int gsfBodyToggleRow;
+    private int bWghtRow, bRondRow, bGradRow, bWdthRow, bOpszRow, bSlntRow;
+    private int customBodyPickRow;
+    private int customBodyResetRow;
+    private int bodyDividerRow;
 
+    private int monoSectionRow;
+    private int customMonoPickRow;
+    private int customMonoResetRow;
+    private int monoDividerRow;
+
+    private int resetAllRow;
+    private int resetDividerRow;
+
+    private FontPreviewCell previewCell;
     private boolean changed;
 
     @Override
-    public View createView(Context context) {
-        actionBar.setBackButtonImage(R.drawable.ic_ab_back);
-        actionBar.setAllowOverlayTitle(true);
-        actionBar.setTitle(getString(R.string.CustomFontsTitle));
-        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
-            @Override
-            public void onItemClick(int id) {
-                if (id == -1) {
-                    finishFragment();
-                }
-            }
-        });
+    protected void updateRows() {
+        super.updateRows();
 
-        ScrollView scrollView = new ScrollView(context);
-        scrollView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
-        scrollView.setFillViewport(true);
+        previewRow = addRow("fontPreview");
+        previewDividerRow = addRow();
 
-        LinearLayout root = new LinearLayout(context);
-        root.setOrientation(LinearLayout.VERTICAL);
-        scrollView.addView(root, LayoutHelper.createScroll(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
+        // Headers
+        headerSectionRow = addRow("fontHeaderSec");
+        gsfHeaderToggleRow = addRow("gsfHeaderToggle");
+        if (CustomFontManager.isGsfHeaderEnabled()) {
+            hWghtRow = addRow("gsfHWght");
+            hRondRow = addRow("gsfHRond");
+            hGradRow = addRow("gsfHGrad");
+            hWdthRow = addRow("gsfHWdth");
+            hOpszRow = addRow("gsfHOpsz");
+            hSlntRow = addRow("gsfHSlnt");
+        } else {
+            hWghtRow = hRondRow = hGradRow = hWdthRow = hOpszRow = hSlntRow = -1;
+        }
+        customHeaderPickRow = addRow("customHeaderPick");
+        customHeaderResetRow = CustomFontManager.hasCustomFont(CustomFontManager.SLOT_HEADER) ? addRow("customHeaderReset") : -1;
+        headerDividerRow = addRow();
 
-        // ---- Live Preview Card ----
-        LinearLayout previewCard = new LinearLayout(context);
-        previewCard.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable cardBg = new GradientDrawable();
-        cardBg.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
-        cardBg.setCornerRadius(dp(16));
-        previewCard.setBackground(cardBg);
-        previewCard.setPadding(dp(18), dp(16), dp(18), dp(16));
+        // Body
+        bodySectionRow = addRow("fontBodySec");
+        gsfBodyToggleRow = addRow("gsfBodyToggle");
+        if (CustomFontManager.isGsfBodyEnabled()) {
+            bWghtRow = addRow("gsfBWght");
+            bRondRow = addRow("gsfBRond");
+            bGradRow = addRow("gsfBGrad");
+            bWdthRow = addRow("gsfBWdth");
+            bOpszRow = addRow("gsfBOpsz");
+            bSlntRow = addRow("gsfBSlnt");
+        } else {
+            bWghtRow = bRondRow = bGradRow = bWdthRow = bOpszRow = bSlntRow = -1;
+        }
+        customBodyPickRow = addRow("customBodyPick");
+        customBodyResetRow = CustomFontManager.hasCustomFont(CustomFontManager.SLOT_BODY) ? addRow("customBodyReset") : -1;
+        bodyDividerRow = addRow();
 
-        previewHeaderView = new TextView(context);
-        previewHeaderView.setText("MoltenGram · Header 123");
-        previewHeaderView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
-        previewHeaderView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-        previewCard.addView(previewHeaderView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 6));
+        // Monospace
+        monoSectionRow = addRow("fontMonoSec");
+        customMonoPickRow = addRow("customMonoPick");
+        customMonoResetRow = CustomFontManager.hasCustomFont(CustomFontManager.SLOT_MONO) ? addRow("customMonoReset") : -1;
+        monoDividerRow = addRow();
 
-        previewBodyView = new TextView(context);
-        previewBodyView.setText("The quick brown fox jumps over the lazy dog. Съешь ещё этих мягких французских булок, 0123456789.");
-        previewBodyView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
-        previewBodyView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
-        previewCard.addView(previewBodyView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 6));
+        // Reset all
+        resetAllRow = addRow("fontResetAll");
+        resetDividerRow = addRow();
+    }
 
-        previewMonoView = new TextView(context);
-        previewMonoView.setText("const font = \"MoltenGram\"; // 0xFF");
-        previewMonoView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-        previewMonoView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText));
-        previewCard.addView(previewMonoView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+    @Override
+    protected String getActionBarTitle() {
+        return getString(R.string.CustomFontsTitle);
+    }
 
-        root.addView(previewCard, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16, 12, 16, 12));
+    @Override
+    protected String getKey() {
+        return "custom_fonts";
+    }
 
-        // ---- Headers Section ----
-        LinearLayout headerSection = createSectionContainer(context);
-        HeaderCell headerTitle = new HeaderCell(context);
-        headerTitle.setText(getString(R.string.CustomFontsHeadersSection));
-        headerSection.addView(headerTitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+    @Override
+    protected BaseListAdapter createAdapter(Context context) {
+        return new ListAdapter(context);
+    }
 
-        gsfHeaderCheck = new TextCheckCell(context);
-        gsfHeaderCheck.setTextAndCheck("Google Sans Flex", CustomFontManager.isGsfHeaderEnabled(), true);
-        gsfHeaderCheck.setOnClickListener(v -> {
+    @Override
+    protected void onItemClick(View view, int position, float x, float y) {
+        if (position == gsfHeaderToggleRow) {
             boolean next = !CustomFontManager.isGsfHeaderEnabled();
             CustomFontManager.setGsfHeaderEnabled(next);
-            gsfHeaderCheck.setChecked(next);
-            gsfHeaderSliders.setVisibility(next ? View.VISIBLE : View.GONE);
-            onFontChanged();
-        });
-        headerSection.addView(gsfHeaderCheck, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        gsfHeaderSliders = new LinearLayout(context);
-        gsfHeaderSliders.setOrientation(LinearLayout.VERTICAL);
-        gsfHeaderSliders.setVisibility(CustomFontManager.isGsfHeaderEnabled() ? View.VISIBLE : View.GONE);
-        buildGsfSliders(context, gsfHeaderSliders, true);
-        headerSection.addView(gsfHeaderSliders, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        customHeaderPickCell = new TextCell(context);
-        customHeaderPickCell.setOnClickListener(v -> pickFontFile(CustomFontManager.SLOT_HEADER));
-        headerSection.addView(customHeaderPickCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        customHeaderClearCell = new TextCell(context);
-        customHeaderClearCell.setTextAndIcon(getString(R.string.CustomFontsResetSlot), R.drawable.msg_delete, false);
-        customHeaderClearCell.setColors(Theme.key_text_RedRegular, Theme.key_text_RedRegular);
-        customHeaderClearCell.setOnClickListener(v -> {
-            CustomFontManager.clearCustomFont(CustomFontManager.SLOT_HEADER);
-            updateCustomFileRows();
-            onFontChanged();
-        });
-        headerSection.addView(customHeaderClearCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        root.addView(headerSection, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
-
-        // ---- Body Section ----
-        LinearLayout bodySection = createSectionContainer(context);
-        HeaderCell bodyTitle = new HeaderCell(context);
-        bodyTitle.setText(getString(R.string.CustomFontsBodySection));
-        bodySection.addView(bodyTitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        gsfBodyCheck = new TextCheckCell(context);
-        gsfBodyCheck.setTextAndCheck("Google Sans Flex", CustomFontManager.isGsfBodyEnabled(), true);
-        gsfBodyCheck.setOnClickListener(v -> {
+            onFontChanged(true);
+        } else if (position == gsfBodyToggleRow) {
             boolean next = !CustomFontManager.isGsfBodyEnabled();
             CustomFontManager.setGsfBodyEnabled(next);
-            gsfBodyCheck.setChecked(next);
-            gsfBodySliders.setVisibility(next ? View.VISIBLE : View.GONE);
-            onFontChanged();
-        });
-        bodySection.addView(gsfBodyCheck, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        gsfBodySliders = new LinearLayout(context);
-        gsfBodySliders.setOrientation(LinearLayout.VERTICAL);
-        gsfBodySliders.setVisibility(CustomFontManager.isGsfBodyEnabled() ? View.VISIBLE : View.GONE);
-        buildGsfSliders(context, gsfBodySliders, false);
-        bodySection.addView(gsfBodySliders, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        customBodyPickCell = new TextCell(context);
-        customBodyPickCell.setOnClickListener(v -> pickFontFile(CustomFontManager.SLOT_BODY));
-        bodySection.addView(customBodyPickCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        customBodyClearCell = new TextCell(context);
-        customBodyClearCell.setTextAndIcon(getString(R.string.CustomFontsResetSlot), R.drawable.msg_delete, false);
-        customBodyClearCell.setColors(Theme.key_text_RedRegular, Theme.key_text_RedRegular);
-        customBodyClearCell.setOnClickListener(v -> {
+            onFontChanged(true);
+        } else if (position == customHeaderPickRow) {
+            pickFontFile(CustomFontManager.SLOT_HEADER);
+        } else if (position == customBodyPickRow) {
+            pickFontFile(CustomFontManager.SLOT_BODY);
+        } else if (position == customMonoPickRow) {
+            pickFontFile(CustomFontManager.SLOT_MONO);
+        } else if (position == customHeaderResetRow) {
+            CustomFontManager.clearCustomFont(CustomFontManager.SLOT_HEADER);
+            onFontChanged(true);
+        } else if (position == customBodyResetRow) {
             CustomFontManager.clearCustomFont(CustomFontManager.SLOT_BODY);
-            updateCustomFileRows();
-            onFontChanged();
-        });
-        bodySection.addView(customBodyClearCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        root.addView(bodySection, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
-
-        // ---- Monospace Section ----
-        LinearLayout monoSection = createSectionContainer(context);
-        HeaderCell monoTitle = new HeaderCell(context);
-        monoTitle.setText(getString(R.string.CustomFontsMonoSection));
-        monoSection.addView(monoTitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        customMonoPickCell = new TextCell(context);
-        customMonoPickCell.setOnClickListener(v -> pickFontFile(CustomFontManager.SLOT_MONO));
-        monoSection.addView(customMonoPickCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        customMonoClearCell = new TextCell(context);
-        customMonoClearCell.setTextAndIcon(getString(R.string.CustomFontsResetSlot), R.drawable.msg_delete, false);
-        customMonoClearCell.setColors(Theme.key_text_RedRegular, Theme.key_text_RedRegular);
-        customMonoClearCell.setOnClickListener(v -> {
+            onFontChanged(true);
+        } else if (position == customMonoResetRow) {
             CustomFontManager.clearCustomFont(CustomFontManager.SLOT_MONO);
-            updateCustomFileRows();
-            onFontChanged();
-        });
-        monoSection.addView(customMonoClearCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        root.addView(monoSection, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
-
-        // ---- Reset All ----
-        LinearLayout resetSection = createSectionContainer(context);
-        TextCell resetAllCell = new TextCell(context);
-        resetAllCell.setTextAndIcon(getString(R.string.ResetSettings), R.drawable.msg_reset, false);
-        resetAllCell.setColors(Theme.key_text_RedRegular, Theme.key_text_RedRegular);
-        resetAllCell.setOnClickListener(v -> {
+            onFontChanged(true);
+        } else if (position == resetAllRow) {
             CustomFontManager.resetAll();
-            gsfHeaderCheck.setChecked(false);
-            gsfHeaderSliders.setVisibility(View.GONE);
-            gsfBodyCheck.setChecked(false);
-            gsfBodySliders.setVisibility(View.GONE);
-            updateCustomFileRows();
-            onFontChanged();
-        });
-        resetSection.addView(resetAllCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-        root.addView(resetSection, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 24));
-
-        updateCustomFileRows();
-        updatePreview();
-
-        fragmentView = scrollView;
-        return fragmentView;
-    }
-
-    private LinearLayout createSectionContainer(Context context) {
-        LinearLayout section = new LinearLayout(context);
-        section.setOrientation(LinearLayout.VERTICAL);
-        section.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
-        return section;
-    }
-
-    private void buildGsfSliders(Context context, LinearLayout container, boolean isHeader) {
-        int initWght = isHeader ? CustomFontManager.getGsfHeaderWeight() : CustomFontManager.getGsfBodyWeight();
-        int initRond = isHeader ? CustomFontManager.getGsfHeaderRoundness() : CustomFontManager.getGsfBodyRoundness();
-        int initWdth = isHeader ? CustomFontManager.getGsfHeaderWidth() : CustomFontManager.getGsfBodyWidth();
-        int initOpsz = isHeader ? CustomFontManager.getGsfHeaderOpticalSize() : CustomFontManager.getGsfBodyOpticalSize();
-        int initSlnt = isHeader ? CustomFontManager.getGsfHeaderSlant() : CustomFontManager.getGsfBodySlant();
-        int initGrad = isHeader ? CustomFontManager.getGsfHeaderGrade() : CustomFontManager.getGsfBodyGrade();
-
-        // Weight: 100..900 (step 25 -> 0..32)
-        addSlider(context, container, getString(R.string.CustomFontsAxisWeight), 32, (initWght - 100) / 25,
-                p -> String.valueOf(100 + p * 25),
-                p -> {
-                    int v = 100 + p * 25;
-                    if (isHeader) CustomFontManager.setGsfHeaderWeight(v);
-                    else CustomFontManager.setGsfBodyWeight(v);
-                    onFontChanged();
-                });
-
-        // Roundness (ROND): 0..100 (step 5 -> 0..20)
-        addSlider(context, container, getString(R.string.CustomFontsAxisRoundness), 20, initRond / 5,
-                p -> String.valueOf(p * 5),
-                p -> {
-                    int v = p * 5;
-                    if (isHeader) CustomFontManager.setGsfHeaderRoundness(v);
-                    else CustomFontManager.setGsfBodyRoundness(v);
-                    onFontChanged();
-                });
-
-        // Grade (GRAD): 0..100 (step 5 -> 0..20)
-        addSlider(context, container, getString(R.string.MaterialSymbolsGrade), 20, initGrad / 5,
-                p -> String.valueOf(p * 5),
-                p -> {
-                    int v = p * 5;
-                    if (isHeader) CustomFontManager.setGsfHeaderGrade(v);
-                    else CustomFontManager.setGsfBodyGrade(v);
-                    onFontChanged();
-                });
-
-        // Width (wdth): 50..150 (step 5 -> 0..20)
-        addSlider(context, container, getString(R.string.CustomFontsAxisWidth), 20, (initWdth - 50) / 5,
-                p -> (50 + p * 5) + "%",
-                p -> {
-                    int v = 50 + p * 5;
-                    if (isHeader) CustomFontManager.setGsfHeaderWidth(v);
-                    else CustomFontManager.setGsfBodyWidth(v);
-                    onFontChanged();
-                });
-
-        // Optical size (opsz): 8..72 (step 2 -> 0..32)
-        addSlider(context, container, getString(R.string.CustomFontsAxisOpticalSize), 32, (initOpsz - 8) / 2,
-                p -> String.valueOf(8 + p * 2),
-                p -> {
-                    int v = 8 + p * 2;
-                    if (isHeader) CustomFontManager.setGsfHeaderOpticalSize(v);
-                    else CustomFontManager.setGsfBodyOpticalSize(v);
-                    onFontChanged();
-                });
-
-        // Slant (slnt): -10..0 (step 1 -> 0..10, where 0 is -10 and 10 is 0)
-        addSlider(context, container, getString(R.string.CustomFontsAxisSlant), 10, initSlnt + 10,
-                p -> String.valueOf(p - 10),
-                p -> {
-                    int v = p - 10;
-                    if (isHeader) CustomFontManager.setGsfHeaderSlant(v);
-                    else CustomFontManager.setGsfBodySlant(v);
-                    onFontChanged();
-                });
-    }
-
-    private interface IntFormatter {
-        String format(int progress);
-    }
-
-    private interface IntConsumer {
-        void accept(int progress);
-    }
-
-    private void addSlider(Context context, LinearLayout parent, String label, int max, int current,
-                           IntFormatter formatter, IntConsumer onChanged) {
-        LinearLayout row = new LinearLayout(context);
-        row.setOrientation(LinearLayout.VERTICAL);
-        row.setPadding(dp(20), dp(8), dp(20), dp(8));
-
-        LinearLayout header = new LinearLayout(context);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-
-        TextView titleTv = new TextView(context);
-        titleTv.setText(label);
-        titleTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-        titleTv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-        header.addView(titleTv, new LinearLayout.LayoutParams(0, LayoutHelper.WRAP_CONTENT, 1f));
-
-        TextView valueTv = new TextView(context);
-        int clamped = Math.max(0, Math.min(max, current));
-        valueTv.setText(formatter.format(clamped));
-        valueTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-        valueTv.setTypeface(AndroidUtilities.bold());
-        valueTv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteValueText));
-        header.addView(valueTv, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
-
-        row.addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 4));
-
-        SeekBar sb = new SeekBar(context);
-        sb.setMax(max);
-        sb.setProgress(clamped);
-        sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                if (fromUser) {
-                    valueTv.setText(formatter.format(progress));
-                    onChanged.accept(progress);
-                }
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {}
-
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {}
-        });
-        row.addView(sb, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-        parent.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-    }
-
-    private void updateCustomFileRows() {
-        updateSlotRow(CustomFontManager.SLOT_HEADER, customHeaderPickCell, customHeaderClearCell);
-        updateSlotRow(CustomFontManager.SLOT_BODY, customBodyPickCell, customBodyClearCell);
-        updateSlotRow(CustomFontManager.SLOT_MONO, customMonoPickCell, customMonoClearCell);
-    }
-
-    private void updateSlotRow(int slot, TextCell pickCell, TextCell clearCell) {
-        boolean has = CustomFontManager.hasCustomFont(slot);
-        String name = CustomFontManager.getCustomFontName(slot);
-        String val = has && !TextUtils.isEmpty(name) ? name : getString(R.string.Default);
-        pickCell.setTextAndValueAndIcon(getString(R.string.CustomFontsPickFile), val, R.drawable.msg_view_file, has);
-        clearCell.setVisibility(has ? View.VISIBLE : View.GONE);
+            onFontChanged(true);
+        }
     }
 
     private void pickFontFile(int slot) {
@@ -416,8 +213,7 @@ public class FontSettingsActivity extends BaseFragment {
                 if (err != null) {
                     BulletinFactory.of(FontSettingsActivity.this).createErrorBulletin(err).show();
                 } else {
-                    updateCustomFileRows();
-                    onFontChanged();
+                    onFontChanged(true);
                     BulletinFactory.of(FontSettingsActivity.this)
                             .createSimpleBulletin(R.raw.done, getString(R.string.CustomFontsApplied))
                             .show();
@@ -433,24 +229,17 @@ public class FontSettingsActivity extends BaseFragment {
         presentFragment(fragment);
     }
 
-    private void onFontChanged() {
+    private void onFontChanged(boolean rebuildRows) {
         changed = true;
         AndroidUtilities.clearTypefaceCache();
-        updatePreview();
-    }
-
-    private void updatePreview() {
-        if (previewHeaderView != null) {
-            Typeface h = AndroidUtilities.headerTypeface();
-            previewHeaderView.setTypeface(h != null ? h : Typeface.DEFAULT_BOLD);
+        if (rebuildRows) {
+            updateRows();
+            if (listAdapter != null) {
+                listAdapter.notifyDataSetChanged();
+            }
         }
-        if (previewBodyView != null) {
-            Typeface b = AndroidUtilities.regular();
-            previewBodyView.setTypeface(b != null ? b : Typeface.DEFAULT);
-        }
-        if (previewMonoView != null) {
-            Typeface m = AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_MONO);
-            previewMonoView.setTypeface(m != null ? m : Typeface.MONOSPACE);
+        if (previewCell != null) {
+            previewCell.updatePreview();
         }
     }
 
@@ -463,6 +252,204 @@ public class FontSettingsActivity extends BaseFragment {
                 Theme.reloadAllResources(getParentActivity());
             }
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
+        }
+    }
+
+    private static class FontPreviewCell extends LinearLayout {
+        private final TextView headerView;
+        private final TextView bodyView;
+        private final TextView monoView;
+
+        FontPreviewCell(Context context) {
+            super(context);
+            setOrientation(VERTICAL);
+            setPadding(dp(20), dp(16), dp(20), dp(16));
+            setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+
+            headerView = new TextView(context);
+            headerView.setText("MoltenGram · Header 123");
+            headerView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
+            headerView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            addView(headerView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 6));
+
+            bodyView = new TextView(context);
+            bodyView.setText("The quick brown fox jumps over the lazy dog. Съешь ещё этих мягких французских булок, 0123456789.");
+            bodyView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+            bodyView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+            addView(bodyView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 6));
+
+            monoView = new TextView(context);
+            monoView.setText("const font = \"MoltenGram\"; // 0xFF");
+            monoView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+            monoView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText));
+            addView(monoView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+            updatePreview();
+        }
+
+        void updatePreview() {
+            Typeface h = AndroidUtilities.headerTypeface();
+            headerView.setTypeface(h != null ? h : Typeface.DEFAULT_BOLD);
+            Typeface b = AndroidUtilities.regular();
+            bodyView.setTypeface(b != null ? b : Typeface.DEFAULT);
+            Typeface m = AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_MONO);
+            monoView.setTypeface(m != null ? m : Typeface.MONOSPACE);
+        }
+    }
+
+    private class ListAdapter extends BaseListAdapter {
+
+        ListAdapter(Context context) {
+            super(context);
+        }
+
+        private AvatarCornersSeekBar makeSlider(int min, int max, String title, String left, String right, AvatarCornersSeekBar.OnDrag onDrag) {
+            AvatarCornersSeekBar slider = new AvatarCornersSeekBar(mContext, onDrag, min, max, title, left, right);
+            slider.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            slider.setLayoutParams(new RecyclerView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            return slider;
+        }
+
+        @NonNull
+        @Override
+        public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            switch (viewType) {
+                case TYPE_PREVIEW:
+                    previewCell = new FontPreviewCell(mContext);
+                    previewCell.setLayoutParams(new RecyclerView.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                    return new RecyclerListView.Holder(previewCell);
+                case TYPE_SLIDER_H_WGHT:
+                    return new RecyclerListView.Holder(makeSlider(100, 900, getString(R.string.CustomFontsAxisWeight), "100", "900",
+                            v -> { CustomFontManager.setGsfHeaderWeight(v); onFontChanged(false); }));
+                case TYPE_SLIDER_H_ROND:
+                    return new RecyclerListView.Holder(makeSlider(0, 100, getString(R.string.CustomFontsAxisRoundness), "0", "100",
+                            v -> { CustomFontManager.setGsfHeaderRoundness(v); onFontChanged(false); }));
+                case TYPE_SLIDER_H_GRAD:
+                    return new RecyclerListView.Holder(makeSlider(0, 100, getString(R.string.MaterialSymbolsGrade), "0", "100",
+                            v -> { CustomFontManager.setGsfHeaderGrade(v); onFontChanged(false); }));
+                case TYPE_SLIDER_H_WDTH:
+                    return new RecyclerListView.Holder(makeSlider(50, 150, getString(R.string.CustomFontsAxisWidth), "50%", "150%",
+                            v -> { CustomFontManager.setGsfHeaderWidth(v); onFontChanged(false); }));
+                case TYPE_SLIDER_H_OPSZ:
+                    return new RecyclerListView.Holder(makeSlider(8, 72, getString(R.string.CustomFontsAxisOpticalSize), "8", "72",
+                            v -> { CustomFontManager.setGsfHeaderOpticalSize(v); onFontChanged(false); }));
+                case TYPE_SLIDER_H_SLNT:
+                    return new RecyclerListView.Holder(makeSlider(-10, 0, getString(R.string.CustomFontsAxisSlant), "-10", "0",
+                            v -> { CustomFontManager.setGsfHeaderSlant(v); onFontChanged(false); }));
+                case TYPE_SLIDER_B_WGHT:
+                    return new RecyclerListView.Holder(makeSlider(100, 900, getString(R.string.CustomFontsAxisWeight), "100", "900",
+                            v -> { CustomFontManager.setGsfBodyWeight(v); onFontChanged(false); }));
+                case TYPE_SLIDER_B_ROND:
+                    return new RecyclerListView.Holder(makeSlider(0, 100, getString(R.string.CustomFontsAxisRoundness), "0", "100",
+                            v -> { CustomFontManager.setGsfBodyRoundness(v); onFontChanged(false); }));
+                case TYPE_SLIDER_B_GRAD:
+                    return new RecyclerListView.Holder(makeSlider(0, 100, getString(R.string.MaterialSymbolsGrade), "0", "100",
+                            v -> { CustomFontManager.setGsfBodyGrade(v); onFontChanged(false); }));
+                case TYPE_SLIDER_B_WDTH:
+                    return new RecyclerListView.Holder(makeSlider(50, 150, getString(R.string.CustomFontsAxisWidth), "50%", "150%",
+                            v -> { CustomFontManager.setGsfBodyWidth(v); onFontChanged(false); }));
+                case TYPE_SLIDER_B_OPSZ:
+                    return new RecyclerListView.Holder(makeSlider(8, 72, getString(R.string.CustomFontsAxisOpticalSize), "8", "72",
+                            v -> { CustomFontManager.setGsfBodyOpticalSize(v); onFontChanged(false); }));
+                case TYPE_SLIDER_B_SLNT:
+                    return new RecyclerListView.Holder(makeSlider(-10, 0, getString(R.string.CustomFontsAxisSlant), "-10", "0",
+                            v -> { CustomFontManager.setGsfBodySlant(v); onFontChanged(false); }));
+            }
+            return super.onCreateViewHolder(parent, viewType);
+        }
+
+        @Override
+        public void onBindViewHolder(RecyclerView.ViewHolder holder, int position, boolean partial) {
+            switch (holder.getItemViewType()) {
+                case TYPE_PREVIEW:
+                    ((FontPreviewCell) holder.itemView).updatePreview();
+                    break;
+                case TYPE_HEADER: {
+                    HeaderCell cell = (HeaderCell) holder.itemView;
+                    if (position == headerSectionRow) cell.setText(getString(R.string.CustomFontsHeadersSection));
+                    else if (position == bodySectionRow) cell.setText(getString(R.string.CustomFontsBodySection));
+                    else if (position == monoSectionRow) cell.setText(getString(R.string.CustomFontsMonoSection));
+                    break;
+                }
+                case TYPE_CHECK: {
+                    TextCheckCell cell = (TextCheckCell) holder.itemView;
+                    if (position == gsfHeaderToggleRow) {
+                        cell.setTextAndCheck("Google Sans Flex", CustomFontManager.isGsfHeaderEnabled(), true);
+                    } else if (position == gsfBodyToggleRow) {
+                        cell.setTextAndCheck("Google Sans Flex", CustomFontManager.isGsfBodyEnabled(), true);
+                    }
+                    break;
+                }
+                case TYPE_TEXT: {
+                    TextCell cell = (TextCell) holder.itemView;
+                    if (position == customHeaderPickRow) {
+                        bindPickRow(cell, CustomFontManager.SLOT_HEADER, customHeaderResetRow != -1);
+                    } else if (position == customBodyPickRow) {
+                        bindPickRow(cell, CustomFontManager.SLOT_BODY, customBodyResetRow != -1);
+                    } else if (position == customMonoPickRow) {
+                        bindPickRow(cell, CustomFontManager.SLOT_MONO, customMonoResetRow != -1);
+                    } else if (position == customHeaderResetRow || position == customBodyResetRow || position == customMonoResetRow) {
+                        cell.setTextAndIcon(getString(R.string.CustomFontsResetSlot), R.drawable.msg_delete, false);
+                        cell.setColors(Theme.key_text_RedRegular, Theme.key_text_RedRegular);
+                    } else if (position == resetAllRow) {
+                        cell.setTextAndIcon(getString(R.string.ResetSettings), R.drawable.msg_reset, false);
+                        cell.setColors(Theme.key_text_RedRegular, Theme.key_text_RedRegular);
+                    }
+                    break;
+                }
+                case TYPE_SLIDER_H_WGHT: ((AvatarCornersSeekBar) holder.itemView).setValue(CustomFontManager.getGsfHeaderWeight()); break;
+                case TYPE_SLIDER_H_ROND: ((AvatarCornersSeekBar) holder.itemView).setValue(CustomFontManager.getGsfHeaderRoundness()); break;
+                case TYPE_SLIDER_H_GRAD: ((AvatarCornersSeekBar) holder.itemView).setValue(CustomFontManager.getGsfHeaderGrade()); break;
+                case TYPE_SLIDER_H_WDTH: ((AvatarCornersSeekBar) holder.itemView).setValue(CustomFontManager.getGsfHeaderWidth()); break;
+                case TYPE_SLIDER_H_OPSZ: ((AvatarCornersSeekBar) holder.itemView).setValue(CustomFontManager.getGsfHeaderOpticalSize()); break;
+                case TYPE_SLIDER_H_SLNT: ((AvatarCornersSeekBar) holder.itemView).setValue(CustomFontManager.getGsfHeaderSlant()); break;
+                case TYPE_SLIDER_B_WGHT: ((AvatarCornersSeekBar) holder.itemView).setValue(CustomFontManager.getGsfBodyWeight()); break;
+                case TYPE_SLIDER_B_ROND: ((AvatarCornersSeekBar) holder.itemView).setValue(CustomFontManager.getGsfBodyRoundness()); break;
+                case TYPE_SLIDER_B_GRAD: ((AvatarCornersSeekBar) holder.itemView).setValue(CustomFontManager.getGsfBodyGrade()); break;
+                case TYPE_SLIDER_B_WDTH: ((AvatarCornersSeekBar) holder.itemView).setValue(CustomFontManager.getGsfBodyWidth()); break;
+                case TYPE_SLIDER_B_OPSZ: ((AvatarCornersSeekBar) holder.itemView).setValue(CustomFontManager.getGsfBodyOpticalSize()); break;
+                case TYPE_SLIDER_B_SLNT: ((AvatarCornersSeekBar) holder.itemView).setValue(CustomFontManager.getGsfBodySlant()); break;
+            }
+        }
+
+        private void bindPickRow(TextCell cell, int slot, boolean divider) {
+            boolean has = CustomFontManager.hasCustomFont(slot);
+            String name = CustomFontManager.getCustomFontName(slot);
+            String val = has && !TextUtils.isEmpty(name) ? name : getString(R.string.Default);
+            cell.setTextAndValueAndIcon(getString(R.string.CustomFontsPickFile), val, R.drawable.msg_view_file, divider);
+            cell.setColors(Theme.key_windowBackgroundWhiteBlueIcon, Theme.key_windowBackgroundWhiteBlackText);
+        }
+
+        @Override
+        public boolean isEnabled(RecyclerView.ViewHolder holder) {
+            int type = holder.getItemViewType();
+            return type == TYPE_CHECK || type == TYPE_TEXT;
+        }
+
+        @Override
+        public int getItemViewType(int position) {
+            if (position == previewRow) return TYPE_PREVIEW;
+            if (position == headerSectionRow || position == bodySectionRow || position == monoSectionRow) return TYPE_HEADER;
+            if (position == gsfHeaderToggleRow || position == gsfBodyToggleRow) return TYPE_CHECK;
+            if (position == customHeaderPickRow || position == customHeaderResetRow
+                    || position == customBodyPickRow || position == customBodyResetRow
+                    || position == customMonoPickRow || position == customMonoResetRow
+                    || position == resetAllRow) return TYPE_TEXT;
+            if (position == hWghtRow) return TYPE_SLIDER_H_WGHT;
+            if (position == hRondRow) return TYPE_SLIDER_H_ROND;
+            if (position == hGradRow) return TYPE_SLIDER_H_GRAD;
+            if (position == hWdthRow) return TYPE_SLIDER_H_WDTH;
+            if (position == hOpszRow) return TYPE_SLIDER_H_OPSZ;
+            if (position == hSlntRow) return TYPE_SLIDER_H_SLNT;
+            if (position == bWghtRow) return TYPE_SLIDER_B_WGHT;
+            if (position == bRondRow) return TYPE_SLIDER_B_ROND;
+            if (position == bGradRow) return TYPE_SLIDER_B_GRAD;
+            if (position == bWdthRow) return TYPE_SLIDER_B_WDTH;
+            if (position == bOpszRow) return TYPE_SLIDER_B_OPSZ;
+            if (position == bSlntRow) return TYPE_SLIDER_B_SLNT;
+            return TYPE_SHADOW;
         }
     }
 }

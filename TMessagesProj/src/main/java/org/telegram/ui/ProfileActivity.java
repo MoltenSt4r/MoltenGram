@@ -674,7 +674,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final static int enable_no_forwards = 46;
     private final static int disable_no_forwards = 47;
     private final static int send_money = 48;
-    private final static int export_history = 49;
+    private final static int export_history = 9001;
     private final static int set_emoji_status_menu = 49;
 
     private final static int event_log = 102;

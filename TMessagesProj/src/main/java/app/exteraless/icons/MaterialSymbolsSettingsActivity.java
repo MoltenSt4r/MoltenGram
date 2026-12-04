@@ -5,34 +5,38 @@ import static org.telegram.messenger.LocaleController.getString;
 
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.drawable.GradientDrawable;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.SeekBar;
-import android.widget.TextView;
 
-import org.telegram.messenger.AndroidUtilities;
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.RecyclerView;
+
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
-import org.telegram.ui.ActionBar.ActionBar;
-import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.TextCell;
 import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextRadioCell;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.RecyclerListView;
 
+import app.exteraless.appearance.AvatarCornersSeekBar;
+import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
 import tw.nekomimi.nekogram.ui.cells.HeaderCell;
 
 /**
- * Settings screen for the local Material Symbols variable icon pack.
- * Allows tuning style (Outlined / Rounded / Sharp), FILL, wght, GRAD, and opsz with live preview.
+ * MD3 settings screen for the local Material Symbols variable icon pack.
+ * Uses BaseNekoSettingsActivity + AvatarCornersSeekBar to match MoltenGram's native MD3 design.
  */
-public class MaterialSymbolsSettingsActivity extends BaseFragment {
+public class MaterialSymbolsSettingsActivity extends BaseNekoSettingsActivity {
+
+    private static final int TYPE_PREVIEW = 100;
+    private static final int TYPE_SLIDER_WEIGHT = 101;
+    private static final int TYPE_SLIDER_GRADE = 102;
+    private static final int TYPE_SLIDER_OPSZ = 103;
 
     private static final int[] PREVIEW_RES_IDS = new int[]{
             R.drawable.msg_message,
@@ -45,299 +49,113 @@ public class MaterialSymbolsSettingsActivity extends BaseFragment {
             R.drawable.msg_edit
     };
 
-    private ImageView[] previewViews;
-    private TextRadioCell outlinedCell;
-    private TextRadioCell roundedCell;
-    private TextRadioCell sharpCell;
-    private TextCheckCell fillCell;
-    private TextView weightValueView;
-    private SeekBar weightSeekBar;
-    private TextView gradeValueView;
-    private SeekBar gradeSeekBar;
-    private TextView opszValueView;
-    private SeekBar opszSeekBar;
+    private int previewRow;
+    private int previewDividerRow;
 
+    private int styleHeaderRow;
+    private int styleOutlinedRow;
+    private int styleRoundedRow;
+    private int styleSharpRow;
+    private int styleDividerRow;
+
+    private int axesHeaderRow;
+    private int fillRow;
+    private int weightRow;
+    private int gradeRow;
+    private int opszRow;
+    private int axesDividerRow;
+
+    private int resetRow;
+    private int resetDividerRow;
+
+    private PreviewCell previewCell;
     private boolean changed;
 
     @Override
-    public View createView(Context context) {
+    public boolean onFragmentCreate() {
         IconPacksConfig.init();
+        return super.onFragmentCreate();
+    }
 
-        actionBar.setBackButtonImage(R.drawable.ic_ab_back);
-        actionBar.setAllowOverlayTitle(true);
-        actionBar.setTitle(getString(R.string.MaterialSymbolsTitle));
-        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
-            @Override
-            public void onItemClick(int id) {
-                if (id == -1) {
-                    finishFragment();
-                }
+    @Override
+    protected void updateRows() {
+        super.updateRows();
+
+        previewRow = addRow("msPreview");
+        previewDividerRow = addRow();
+
+        styleHeaderRow = addRow("msStyleHeader");
+        styleOutlinedRow = addRow("msStyleOutlined");
+        styleRoundedRow = addRow("msStyleRounded");
+        styleSharpRow = addRow("msStyleSharp");
+        styleDividerRow = addRow();
+
+        axesHeaderRow = addRow("msAxesHeader");
+        fillRow = addRow("msFill");
+        weightRow = addRow("msWeight");
+        gradeRow = addRow("msGrade");
+        opszRow = addRow("msOpsz");
+        axesDividerRow = addRow();
+
+        resetRow = addRow("msReset");
+        resetDividerRow = addRow();
+    }
+
+    @Override
+    protected String getActionBarTitle() {
+        return getString(R.string.MaterialSymbolsTitle);
+    }
+
+    @Override
+    protected String getKey() {
+        return "material_symbols";
+    }
+
+    @Override
+    protected BaseListAdapter createAdapter(Context context) {
+        return new ListAdapter(context);
+    }
+
+    @Override
+    protected void onItemClick(View view, int position, float x, float y) {
+        if (position == styleOutlinedRow || position == styleRoundedRow || position == styleSharpRow) {
+            int style = position == styleOutlinedRow ? MaterialSymbolsRenderer.STYLE_OUTLINED
+                    : position == styleSharpRow ? MaterialSymbolsRenderer.STYLE_SHARP
+                    : MaterialSymbolsRenderer.STYLE_ROUNDED;
+            if (style == IconPacksConfig.materialSymbolsStyle()) {
+                return;
             }
-        });
-
-        ScrollView scrollView = new ScrollView(context);
-        scrollView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
-        scrollView.setFillViewport(true);
-
-        LinearLayout root = new LinearLayout(context);
-        root.setOrientation(LinearLayout.VERTICAL);
-        scrollView.addView(root, LayoutHelper.createScroll(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
-
-        // ---- Live preview card ----
-        LinearLayout previewCard = new LinearLayout(context);
-        previewCard.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable cardBg = new GradientDrawable();
-        cardBg.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
-        cardBg.setCornerRadius(dp(16));
-        previewCard.setBackground(cardBg);
-        previewCard.setPadding(dp(16), dp(16), dp(16), dp(16));
-
-        TextView previewTitle = new TextView(context);
-        previewTitle.setText(getString(R.string.MaterialSymbolsPreview));
-        previewTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-        previewTitle.setTypeface(AndroidUtilities.bold());
-        previewTitle.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader));
-        previewCard.addView(previewTitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
-
-        LinearLayout iconsRow = new LinearLayout(context);
-        iconsRow.setOrientation(LinearLayout.HORIZONTAL);
-        iconsRow.setGravity(Gravity.CENTER);
-        previewViews = new ImageView[PREVIEW_RES_IDS.length];
-        for (int i = 0; i < PREVIEW_RES_IDS.length; i++) {
-            ImageView iv = new ImageView(context);
-            iv.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            previewViews[i] = iv;
-            iconsRow.addView(iv, new LinearLayout.LayoutParams(0, dp(32), 1f));
-        }
-        previewCard.addView(iconsRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        root.addView(previewCard, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16, 12, 16, 12));
-
-        // ---- Style section ----
-        LinearLayout styleSection = createSectionContainer(context);
-        HeaderCell styleHeader = new HeaderCell(context);
-        styleHeader.setText(getString(R.string.MaterialSymbolsStyle));
-        styleSection.addView(styleHeader, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        outlinedCell = new TextRadioCell(context);
-        outlinedCell.setTextAndCheck("Outlined", IconPacksConfig.materialSymbolsStyle() == MaterialSymbolsRenderer.STYLE_OUTLINED, true);
-        outlinedCell.setOnClickListener(v -> selectStyle(MaterialSymbolsRenderer.STYLE_OUTLINED));
-        styleSection.addView(outlinedCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        roundedCell = new TextRadioCell(context);
-        roundedCell.setTextAndCheck("Rounded", IconPacksConfig.materialSymbolsStyle() == MaterialSymbolsRenderer.STYLE_ROUNDED, true);
-        roundedCell.setOnClickListener(v -> selectStyle(MaterialSymbolsRenderer.STYLE_ROUNDED));
-        styleSection.addView(roundedCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        sharpCell = new TextRadioCell(context);
-        sharpCell.setTextAndCheck("Sharp", IconPacksConfig.materialSymbolsStyle() == MaterialSymbolsRenderer.STYLE_SHARP, false);
-        sharpCell.setOnClickListener(v -> selectStyle(MaterialSymbolsRenderer.STYLE_SHARP));
-        styleSection.addView(sharpCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        root.addView(styleSection, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
-
-        // ---- Variable axes section ----
-        LinearLayout axesSection = createSectionContainer(context);
-        HeaderCell axesHeader = new HeaderCell(context);
-        axesHeader.setText(getString(R.string.MaterialSymbolsAxes));
-        axesSection.addView(axesHeader, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        fillCell = new TextCheckCell(context);
-        fillCell.setTextAndCheck(getString(R.string.MaterialSymbolsFill), IconPacksConfig.materialSymbolsFill(), true);
-        fillCell.setOnClickListener(v -> {
+            IconPacksConfig.materialSymbolsStyle.setConfigInt(style);
+            if (listAdapter != null) {
+                listAdapter.notifyItemRangeChanged(styleOutlinedRow, 3);
+            }
+            onAxisChanged();
+        } else if (position == fillRow) {
             boolean next = !IconPacksConfig.materialSymbolsFill();
             IconPacksConfig.materialSymbolsFill.setConfigBool(next);
-            fillCell.setChecked(next);
-            onAxisChanged();
-        });
-        axesSection.addView(fillCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        // Weight: 100..700 (step 100 -> 0..6)
-        weightValueView = addAxisSlider(
-                context,
-                axesSection,
-                getString(R.string.MaterialSymbolsWeight),
-                6,
-                (IconPacksConfig.materialSymbolsWeight() - 100) / 100,
-                progress -> {
-                    int val = 100 + progress * 100;
-                    IconPacksConfig.materialSymbolsWeight.setConfigInt(val);
-                    weightValueView.setText(String.valueOf(val));
-                    onAxisChanged();
-                },
-                bar -> weightSeekBar = bar
-        );
-        weightValueView.setText(String.valueOf(IconPacksConfig.materialSymbolsWeight()));
-
-        // Grade: -50..200 (step 25 -> 0..10)
-        gradeValueView = addAxisSlider(
-                context,
-                axesSection,
-                getString(R.string.MaterialSymbolsGrade),
-                10,
-                (IconPacksConfig.materialSymbolsGrade() + 50) / 25,
-                progress -> {
-                    int val = -50 + progress * 25;
-                    IconPacksConfig.materialSymbolsGrade.setConfigInt(val);
-                    gradeValueView.setText(String.valueOf(val));
-                    onAxisChanged();
-                },
-                bar -> gradeSeekBar = bar
-        );
-        gradeValueView.setText(String.valueOf(IconPacksConfig.materialSymbolsGrade()));
-
-        // Optical size: 20..48 (step 4 -> 0..7)
-        opszValueView = addAxisSlider(
-                context,
-                axesSection,
-                getString(R.string.MaterialSymbolsOpticalSize),
-                7,
-                (IconPacksConfig.materialSymbolsOpticalSize() - 20) / 4,
-                progress -> {
-                    int val = 20 + progress * 4;
-                    IconPacksConfig.materialSymbolsOpticalSize.setConfigInt(val);
-                    opszValueView.setText(val + "dp");
-                    onAxisChanged();
-                },
-                bar -> opszSeekBar = bar
-        );
-        opszValueView.setText(IconPacksConfig.materialSymbolsOpticalSize() + "dp");
-
-        root.addView(axesSection, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
-
-        // ---- Reset button ----
-        LinearLayout actionsSection = createSectionContainer(context);
-        TextCell resetCell = new TextCell(context);
-        resetCell.setTextAndIcon(getString(R.string.ResetSettings), R.drawable.msg_reset, false);
-        resetCell.setColors(Theme.key_text_RedRegular, Theme.key_text_RedRegular);
-        resetCell.setOnClickListener(v -> resetDefaults());
-        actionsSection.addView(resetCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-        root.addView(actionsSection, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 24));
-
-        updatePreview();
-
-        fragmentView = scrollView;
-        return fragmentView;
-    }
-
-    private LinearLayout createSectionContainer(Context context) {
-        LinearLayout section = new LinearLayout(context);
-        section.setOrientation(LinearLayout.VERTICAL);
-        section.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
-        return section;
-    }
-
-    private interface IntConsumer {
-        void accept(int value);
-    }
-
-    private interface SeekBarConsumer {
-        void accept(SeekBar bar);
-    }
-
-    private TextView addAxisSlider(
-            Context context,
-            LinearLayout parent,
-            String label,
-            int maxSteps,
-            int currentStep,
-            IntConsumer onChanged,
-            SeekBarConsumer barOut
-    ) {
-        LinearLayout row = new LinearLayout(context);
-        row.setOrientation(LinearLayout.VERTICAL);
-        row.setPadding(dp(20), dp(10), dp(20), dp(10));
-
-        LinearLayout header = new LinearLayout(context);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-
-        TextView titleTv = new TextView(context);
-        titleTv.setText(label);
-        titleTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
-        titleTv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-        header.addView(titleTv, new LinearLayout.LayoutParams(0, LayoutHelper.WRAP_CONTENT, 1f));
-
-        TextView valueTv = new TextView(context);
-        valueTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-        valueTv.setTypeface(AndroidUtilities.bold());
-        valueTv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteValueText));
-        header.addView(valueTv, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
-
-        row.addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 6));
-
-        SeekBar seekBar = new SeekBar(context);
-        seekBar.setMax(maxSteps);
-        seekBar.setProgress(Math.max(0, Math.min(maxSteps, currentStep)));
-        seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
-                if (fromUser) {
-                    onChanged.accept(progress);
-                }
+            if (view instanceof TextCheckCell) {
+                ((TextCheckCell) view).setChecked(next);
             }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar sb) {}
-
-            @Override
-            public void onStopTrackingTouch(SeekBar sb) {}
-        });
-        barOut.accept(seekBar);
-        row.addView(seekBar, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        parent.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-        return valueTv;
-    }
-
-    private void selectStyle(int style) {
-        IconPacksConfig.materialSymbolsStyle.setConfigInt(style);
-        outlinedCell.setChecked(style == MaterialSymbolsRenderer.STYLE_OUTLINED);
-        roundedCell.setChecked(style == MaterialSymbolsRenderer.STYLE_ROUNDED);
-        sharpCell.setChecked(style == MaterialSymbolsRenderer.STYLE_SHARP);
-        onAxisChanged();
-    }
-
-    private void resetDefaults() {
-        IconPacksConfig.materialSymbolsStyle.setConfigInt(MaterialSymbolsRenderer.STYLE_ROUNDED);
-        IconPacksConfig.materialSymbolsFill.setConfigBool(false);
-        IconPacksConfig.materialSymbolsWeight.setConfigInt(400);
-        IconPacksConfig.materialSymbolsGrade.setConfigInt(0);
-        IconPacksConfig.materialSymbolsOpticalSize.setConfigInt(24);
-
-        outlinedCell.setChecked(false);
-        roundedCell.setChecked(true);
-        sharpCell.setChecked(false);
-        fillCell.setChecked(false);
-        weightSeekBar.setProgress(3);
-        weightValueView.setText("400");
-        gradeSeekBar.setProgress(2);
-        gradeValueView.setText("0");
-        opszSeekBar.setProgress(1);
-        opszValueView.setText("24dp");
-        onAxisChanged();
+            onAxisChanged();
+        } else if (position == resetRow) {
+            IconPacksConfig.materialSymbolsStyle.setConfigInt(MaterialSymbolsRenderer.STYLE_ROUNDED);
+            IconPacksConfig.materialSymbolsFill.setConfigBool(false);
+            IconPacksConfig.materialSymbolsWeight.setConfigInt(400);
+            IconPacksConfig.materialSymbolsGrade.setConfigInt(0);
+            IconPacksConfig.materialSymbolsOpticalSize.setConfigInt(24);
+            onAxisChanged();
+            if (listAdapter != null) {
+                listAdapter.notifyDataSetChanged();
+            }
+        }
     }
 
     private void onAxisChanged() {
         changed = true;
         MaterialSymbolsRenderer.getInstance().clearCache();
         IconPackManager.getInstance().clearCachesSync();
-        updatePreview();
-    }
-
-    private void updatePreview() {
-        if (previewViews == null) {
-            return;
-        }
-        int color = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText);
-        int sizePx = dp(28);
-        MaterialSymbolsRenderer renderer = MaterialSymbolsRenderer.getInstance();
-        for (int i = 0; i < PREVIEW_RES_IDS.length; i++) {
-            int cp = MaterialSymbolsMap.getCodepoint(PREVIEW_RES_IDS[i]);
-            if (cp != 0) {
-                Bitmap bmp = renderer.renderPreviewBitmap(cp, sizePx, color);
-                previewViews[i].setImageBitmap(bmp);
-            }
+        if (previewCell != null) {
+            previewCell.updatePreview();
         }
     }
 
@@ -351,6 +169,176 @@ public class MaterialSymbolsSettingsActivity extends BaseFragment {
                 Theme.reloadAllResources(getParentActivity());
             }
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
+        }
+    }
+
+    private static class PreviewCell extends LinearLayout {
+        private final ImageView[] views = new ImageView[PREVIEW_RES_IDS.length];
+
+        PreviewCell(Context context) {
+            super(context);
+            setOrientation(HORIZONTAL);
+            setGravity(Gravity.CENTER);
+            setPadding(dp(16), dp(20), dp(16), dp(20));
+            setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            for (int i = 0; i < PREVIEW_RES_IDS.length; i++) {
+                ImageView iv = new ImageView(context);
+                iv.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+                views[i] = iv;
+                addView(iv, new LayoutParams(0, dp(32), 1f));
+            }
+            updatePreview();
+        }
+
+        void updatePreview() {
+            int color = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText);
+            int sizePx = dp(28);
+            MaterialSymbolsRenderer renderer = MaterialSymbolsRenderer.getInstance();
+            for (int i = 0; i < PREVIEW_RES_IDS.length; i++) {
+                int cp = MaterialSymbolsMap.getCodepoint(PREVIEW_RES_IDS[i]);
+                if (cp != 0) {
+                    Bitmap bmp = renderer.renderPreviewBitmap(cp, sizePx, color);
+                    views[i].setImageBitmap(bmp);
+                }
+            }
+        }
+    }
+
+    private class ListAdapter extends BaseListAdapter {
+
+        ListAdapter(Context context) {
+            super(context);
+        }
+
+        @NonNull
+        @Override
+        public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            if (viewType == TYPE_PREVIEW) {
+                previewCell = new PreviewCell(mContext);
+                previewCell.setLayoutParams(new RecyclerView.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                return new RecyclerListView.Holder(previewCell);
+            } else if (viewType == TYPE_SLIDER_WEIGHT) {
+                AvatarCornersSeekBar slider = new AvatarCornersSeekBar(mContext, val -> {
+                    int snapped = Math.max(100, Math.min(700, Math.round(val / 100f) * 100));
+                    IconPacksConfig.materialSymbolsWeight.setConfigInt(snapped);
+                    onAxisChanged();
+                }, 100, 700, getString(R.string.MaterialSymbolsWeight), "100", "700");
+                slider.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                slider.setLayoutParams(new RecyclerView.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                return new RecyclerListView.Holder(slider);
+            } else if (viewType == TYPE_SLIDER_GRADE) {
+                AvatarCornersSeekBar slider = new AvatarCornersSeekBar(mContext, val -> {
+                    int snapped = Math.max(-50, Math.min(200, Math.round(val / 25f) * 25));
+                    IconPacksConfig.materialSymbolsGrade.setConfigInt(snapped);
+                    onAxisChanged();
+                }, -50, 200, getString(R.string.MaterialSymbolsGrade), "-50", "200");
+                slider.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                slider.setLayoutParams(new RecyclerView.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                return new RecyclerListView.Holder(slider);
+            } else if (viewType == TYPE_SLIDER_OPSZ) {
+                AvatarCornersSeekBar slider = new AvatarCornersSeekBar(mContext, val -> {
+                    int snapped = Math.max(20, Math.min(48, Math.round(val / 4f) * 4));
+                    IconPacksConfig.materialSymbolsOpticalSize.setConfigInt(snapped);
+                    onAxisChanged();
+                }, 20, 48, getString(R.string.MaterialSymbolsOpticalSize), "20dp", "48dp");
+                slider.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                slider.setLayoutParams(new RecyclerView.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                return new RecyclerListView.Holder(slider);
+            }
+            return super.onCreateViewHolder(parent, viewType);
+        }
+
+        @Override
+        public void onBindViewHolder(RecyclerView.ViewHolder holder, int position, boolean partial) {
+            switch (holder.getItemViewType()) {
+                case TYPE_PREVIEW: {
+                    ((PreviewCell) holder.itemView).updatePreview();
+                    break;
+                }
+                case TYPE_HEADER: {
+                    HeaderCell cell = (HeaderCell) holder.itemView;
+                    if (position == styleHeaderRow) {
+                        cell.setText(getString(R.string.MaterialSymbolsStyle));
+                    } else if (position == axesHeaderRow) {
+                        cell.setText(getString(R.string.MaterialSymbolsAxes));
+                    }
+                    break;
+                }
+                case TYPE_RADIO: {
+                    TextRadioCell cell = (TextRadioCell) holder.itemView;
+                    int cur = IconPacksConfig.materialSymbolsStyle();
+                    if (position == styleOutlinedRow) {
+                        cell.setTextAndCheck("Outlined", cur == MaterialSymbolsRenderer.STYLE_OUTLINED, true);
+                    } else if (position == styleRoundedRow) {
+                        cell.setTextAndCheck("Rounded", cur == MaterialSymbolsRenderer.STYLE_ROUNDED, true);
+                    } else if (position == styleSharpRow) {
+                        cell.setTextAndCheck("Sharp", cur == MaterialSymbolsRenderer.STYLE_SHARP, false);
+                    }
+                    break;
+                }
+                case TYPE_CHECK: {
+                    TextCheckCell cell = (TextCheckCell) holder.itemView;
+                    if (position == fillRow) {
+                        cell.setTextAndCheck(getString(R.string.MaterialSymbolsFill), IconPacksConfig.materialSymbolsFill(), true);
+                    }
+                    break;
+                }
+                case TYPE_SLIDER_WEIGHT: {
+                    AvatarCornersSeekBar slider = (AvatarCornersSeekBar) holder.itemView;
+                    slider.setValue(IconPacksConfig.materialSymbolsWeight());
+                    break;
+                }
+                case TYPE_SLIDER_GRADE: {
+                    AvatarCornersSeekBar slider = (AvatarCornersSeekBar) holder.itemView;
+                    slider.setValue(IconPacksConfig.materialSymbolsGrade());
+                    break;
+                }
+                case TYPE_SLIDER_OPSZ: {
+                    AvatarCornersSeekBar slider = (AvatarCornersSeekBar) holder.itemView;
+                    slider.setValue(IconPacksConfig.materialSymbolsOpticalSize());
+                    break;
+                }
+                case TYPE_TEXT: {
+                    TextCell cell = (TextCell) holder.itemView;
+                    if (position == resetRow) {
+                        cell.setTextAndIcon(getString(R.string.ResetSettings), R.drawable.msg_reset, false);
+                        cell.setColors(Theme.key_text_RedRegular, Theme.key_text_RedRegular);
+                    }
+                    break;
+                }
+            }
+        }
+
+        @Override
+        public boolean isEnabled(RecyclerView.ViewHolder holder) {
+            int type = holder.getItemViewType();
+            return type == TYPE_RADIO || type == TYPE_CHECK || type == TYPE_TEXT;
+        }
+
+        @Override
+        public int getItemViewType(int position) {
+            if (position == previewRow) {
+                return TYPE_PREVIEW;
+            } else if (position == styleHeaderRow || position == axesHeaderRow) {
+                return TYPE_HEADER;
+            } else if (position == styleOutlinedRow || position == styleRoundedRow || position == styleSharpRow) {
+                return TYPE_RADIO;
+            } else if (position == fillRow) {
+                return TYPE_CHECK;
+            } else if (position == weightRow) {
+                return TYPE_SLIDER_WEIGHT;
+            } else if (position == gradeRow) {
+                return TYPE_SLIDER_GRADE;
+            } else if (position == opszRow) {
+                return TYPE_SLIDER_OPSZ;
+            } else if (position == resetRow) {
+                return TYPE_TEXT;
+            }
+            return TYPE_SHADOW;
         }
     }
 }
