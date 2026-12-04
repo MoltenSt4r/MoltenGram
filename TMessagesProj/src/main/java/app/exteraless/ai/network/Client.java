@@ -563,7 +563,7 @@ public class Client {
                 .url(url)
                 .addHeader("Content-Type", "application/json")
                 .addHeader("Authorization", "Bearer " + service.getKey())
-                .addHeader("HTTP-Referer", "https://github.com/MoltenSt4r/MoltenGram")
+                .addHeader("HTTP-Referer", "https://github.com/AltSquad/MoltenGram")
                 .addHeader("X-Title", "MoltenGram")
                 .post(RequestBody.create(body.toString(), JSON))
                 .build();

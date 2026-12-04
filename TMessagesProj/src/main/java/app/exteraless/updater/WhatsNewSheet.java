@@ -64,7 +64,7 @@ import tw.nekomimi.nekogram.helpers.SettingsHelper;
  */
 public class WhatsNewSheet extends BottomSheet {
 
-    private static final String MOLTENGRAM_RELEASES_URL = "https://github.com/MoltenSt4r/MoltenGram/releases";
+    private static final String MOLTENGRAM_RELEASES_URL = "https://github.com/AltSquad/MoltenGram/releases";
     private static final Pattern HEADING_PATTERN = Pattern.compile("^\\s{0,3}#{1,6}\\s+(.+?)\\s*#*\\s*$");
     private static final Pattern BULLET_PATTERN = Pattern.compile("^\\s*[-*+•]\\s+(.*)$");
     private static final Pattern LINK_PATTERN = Pattern.compile("\\[([^\\]]+)]\\(((?:https?|tg)://[^)\\s]+)\\)");

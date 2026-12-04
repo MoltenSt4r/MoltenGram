@@ -49,7 +49,7 @@ import xyz.nextalone.nagram.NaConfig;
 
 public final class GitHubUpdater {
 
-    private static final String REPO = "MoltenSt4r/MoltenGram";
+    private static final String REPO = "AltSquad/MoltenGram";
     public static final String RELEASES_URL = "https://github.com/" + REPO + "/releases";
     private static final String API = "https://api.github.com/repos/" + REPO;
     private static final int RELEASES_PER_PAGE = 30;
@@ -240,7 +240,15 @@ public final class GitHubUpdater {
     public static List<Release> fetchRecentReleases(boolean includeBeta, boolean includeCanary) throws Exception {
         List<Release> collected = new ArrayList<>();
         for (int page = 1; page <= MAX_RELEASE_PAGES; page++) {
-            JSONObject wrapper = getJson(API + "/releases?per_page=" + RELEASES_PER_PAGE + "&page=" + page);
+            JSONObject wrapper;
+            try {
+                wrapper = getJson(API + "/releases?per_page=" + RELEASES_PER_PAGE + "&page=" + page);
+            } catch (Exception e) {
+                if (page > 1 && !collected.isEmpty()) {
+                    break;
+                }
+                throw e;
+            }
             JSONArray releases = wrapper == null ? null : wrapper.optJSONArray("items");
             if (releases == null || releases.length() == 0) {
                 break;
@@ -279,7 +287,7 @@ public final class GitHubUpdater {
                 release.published = assetTime > 0 ? assetTime : relTime;
                 collected.add(release);
             }
-            if (releases.length() < RELEASES_PER_PAGE) {
+            if (releases.length() < RELEASES_PER_PAGE || !collected.isEmpty()) {
                 break;
             }
         }
@@ -414,7 +422,7 @@ public final class GitHubUpdater {
             return versionOrder > 0;
         }
         int remoteBuild = extractApkBuildCode(release.apkName);
-        if (remoteBuild > 0 && BuildConfig.VERSION_CODE > 0) {
+        if (remoteBuild >= 20000 && BuildConfig.VERSION_CODE >= 20000) {
             return remoteBuild > BuildConfig.VERSION_CODE;
         }
         String commit = BuildConfig.BUILD_COMMIT_ID;

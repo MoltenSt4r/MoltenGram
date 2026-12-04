@@ -207,7 +207,7 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
             getMessagesController().openByUserName("MoltenGram", this, 1);
         } else if (position == sourceRow) {
             org.telegram.messenger.browser.Browser.openUrl(getParentActivity(),
-                    "https://github.com/MoltenSt4r/MoltenGram");
+                    "https://github.com/AltSquad/MoltenGram");
         } else if (position == creditsExteralessRow) {
             getMessagesController().openByUserName("exteraless", this, 1);
         } else if (position == creditsNagramXRow) {

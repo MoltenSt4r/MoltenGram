@@ -60,12 +60,17 @@ import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RadialProgressView;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
 import tw.nekomimi.nekogram.helpers.MonetHelper;
+import tw.nekomimi.nekogram.utils.HttpClient;
 
 public class MoltenGramOtaManager {
 
     private static final String PREFS_NAME = "moltengram_ota";
-    private static final String GITHUB_RELEASES_API = "https://api.github.com/repos/MoltenSt4r/MoltenGram/releases";
+    private static final String GITHUB_RELEASES_API = "https://api.github.com/repos/AltSquad/MoltenGram/releases";
     private static final int RELEASES_PER_PAGE = 30;
     private static final int MAX_RELEASE_PAGES = 3;
 
@@ -133,6 +138,7 @@ public class MoltenGramOtaManager {
     private final SharedPreferences prefs;
     private OtaUpdate pendingUpdate;
     private boolean isChecking = false;
+    private final java.util.List<CheckCallback> pendingCheckCallbacks = new java.util.ArrayList<>();
     private volatile boolean isDownloading = false;
     private volatile boolean isDownloadPaused = false;
     private boolean isInstalling = false;
@@ -313,6 +319,11 @@ public class MoltenGramOtaManager {
 
     public void checkUpdates(boolean force, Activity activity, CheckCallback callback) {
         if (isChecking) {
+            if (callback != null) {
+                synchronized (pendingCheckCallbacks) {
+                    pendingCheckCallbacks.add(callback);
+                }
+            }
             return;
         }
         if (!force && !isOtaEnabled()) {
@@ -323,45 +334,92 @@ public class MoltenGramOtaManager {
         }
 
         isChecking = true;
+        if (callback != null) {
+            synchronized (pendingCheckCallbacks) {
+                pendingCheckCallbacks.add(callback);
+            }
+        }
         Utilities.globalQueue.postRunnable(() -> {
             try {
+                boolean includeBetaPre = isIncludeBeta();
+                boolean includeCanaryPre = isIncludeCanary();
                 java.util.List<JSONObject> allReleases = new java.util.ArrayList<>();
-                for (int page = 1; page <= MAX_RELEASE_PAGES; page++) {
-                    HttpURLConnection conn = null;
-                    try {
-                        URL url = new URL(GITHUB_RELEASES_API + "?per_page=" + RELEASES_PER_PAGE + "&page=" + page);
-                        conn = (HttpURLConnection) url.openConnection();
-                        conn.setRequestMethod("GET");
-                        conn.setRequestProperty("User-Agent", "MoltenGram/" + BuildConfig.BUILD_VERSION_STRING + " (Android)");
-                        conn.setRequestProperty("Accept", "application/vnd.github.v3+json");
-                        conn.setConnectTimeout(15000);
-                        conn.setReadTimeout(15000);
+                OkHttpClient okClient = HttpClient.INSTANCE.getInstance().newBuilder()
+                        .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+                        .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+                        .followRedirects(true)
+                        .followSslRedirects(true)
+                        .build();
 
-                        int code = conn.getResponseCode();
-                        if (code != 200) {
+                for (int page = 1; page <= MAX_RELEASE_PAGES; page++) {
+                    String pageUrl = GITHUB_RELEASES_API + "?per_page=" + RELEASES_PER_PAGE + "&page=" + page;
+                    Request.Builder reqBuilder = new Request.Builder()
+                            .url(pageUrl)
+                            .header("User-Agent", "MoltenGram/" + BuildConfig.BUILD_VERSION_STRING + " (Android)")
+                            .header("Accept", "application/vnd.github+json");
+                    String cachedEtag = (page == 1) ? prefs.getString("ota_page1_etag", null) : null;
+                    String cachedJson = (page == 1) ? prefs.getString("ota_page1_json", null) : null;
+                    if (page == 1 && !TextUtils.isEmpty(cachedEtag) && !TextUtils.isEmpty(cachedJson)) {
+                        reqBuilder.header("If-None-Match", cachedEtag);
+                    }
+
+                    String response = null;
+                    try (Response resp = okClient.newCall(reqBuilder.build()).execute()) {
+                        int code = resp.code();
+                        if (code == 304 && page == 1 && !TextUtils.isEmpty(cachedJson)) {
+                            response = cachedJson;
+                        } else if (code == 200) {
+                            ResponseBody body = resp.body();
+                            response = body != null ? body.string() : "";
+                            if (page == 1 && !TextUtils.isEmpty(response)) {
+                                String newEtag = resp.header("ETag");
+                                SharedPreferences.Editor ed = prefs.edit().putString("ota_page1_json", response);
+                                if (!TextUtils.isEmpty(newEtag)) {
+                                    ed.putString("ota_page1_etag", newEtag);
+                                }
+                                ed.apply();
+                            }
+                        } else if (page > 1 && !allReleases.isEmpty()) {
+                            break;
+                        } else if (page == 1 && code == 403 && !TextUtils.isEmpty(cachedJson)) {
+                            response = cachedJson;
+                        } else {
                             throw new Exception("GitHub API HTTP " + code);
                         }
-
-                        InputStream is = conn.getInputStream();
-                        Scanner scanner = new Scanner(is, "UTF-8").useDelimiter("\\A");
-                        String response = scanner.hasNext() ? scanner.next() : "";
-                        scanner.close();
-                        is.close();
-
-                        JSONArray pageReleases = new JSONArray(response);
-                        for (int i = 0; i < pageReleases.length(); i++) {
-                            JSONObject rel = pageReleases.optJSONObject(i);
-                            if (rel != null) {
-                                allReleases.add(rel);
-                            }
-                        }
-                        if (pageReleases.length() < RELEASES_PER_PAGE) {
+                    } catch (Exception pageErr) {
+                        if (page > 1 && !allReleases.isEmpty()) {
                             break;
                         }
-                    } finally {
-                        if (conn != null) {
-                            conn.disconnect();
+                        if (page == 1 && !TextUtils.isEmpty(cachedJson)) {
+                            response = cachedJson;
+                        } else {
+                            throw pageErr;
                         }
+                    }
+
+                    JSONArray pageReleases = new JSONArray(response);
+                    boolean foundAllowedChannelOnPage = false;
+                    for (int i = 0; i < pageReleases.length(); i++) {
+                        JSONObject rel = pageReleases.optJSONObject(i);
+                        if (rel != null) {
+                            allReleases.add(rel);
+                            if (!rel.optBoolean("draft", false)) {
+                                int ch = classifyReleaseChannel(
+                                        rel.optBoolean("prerelease", false),
+                                        rel.optString("tag_name", ""),
+                                        rel.optString("name", ""),
+                                        ""
+                                );
+                                if (ch == CHANNEL_STABLE
+                                        || (ch == CHANNEL_BETA && includeBetaPre)
+                                        || (ch == CHANNEL_CANARY && includeCanaryPre)) {
+                                    foundAllowedChannelOnPage = true;
+                                }
+                            }
+                        }
+                    }
+                    if (pageReleases.length() < RELEASES_PER_PAGE || foundAllowedChannelOnPage) {
+                        break;
                     }
                 }
 
@@ -512,8 +570,15 @@ public class MoltenGramOtaManager {
                         }
                     }
 
-                    if (callback != null) {
-                        callback.onResult(resultUpdate, null);
+                    java.util.List<CheckCallback> cbs;
+                    synchronized (pendingCheckCallbacks) {
+                        cbs = new java.util.ArrayList<>(pendingCheckCallbacks);
+                        pendingCheckCallbacks.clear();
+                    }
+                    for (CheckCallback cb : cbs) {
+                        try {
+                            cb.onResult(resultUpdate, null);
+                        } catch (Throwable ignored) {}
                     }
                 });
 
@@ -521,8 +586,15 @@ public class MoltenGramOtaManager {
                 FileLog.e(e);
                 AndroidUtilities.runOnUIThread(() -> {
                     isChecking = false;
-                    if (callback != null) {
-                        callback.onResult(null, e.getMessage());
+                    java.util.List<CheckCallback> cbs;
+                    synchronized (pendingCheckCallbacks) {
+                        cbs = new java.util.ArrayList<>(pendingCheckCallbacks);
+                        pendingCheckCallbacks.clear();
+                    }
+                    for (CheckCallback cb : cbs) {
+                        try {
+                            cb.onResult(null, e.getMessage());
+                        } catch (Throwable ignored) {}
                     }
                 });
             }
@@ -750,7 +822,9 @@ public class MoltenGramOtaManager {
             remoteBuild = extractBuildCode(remoteVer);
         }
         int curBuild = BuildConfig.VERSION_CODE;
-        if (remoteBuild > 0 && curBuild > 0) {
+        if (remoteBuild >= 20000 && curBuild >= 20000) {
+            return remoteBuild > curBuild;
+        } else if (remoteBuild > 0 && curBuild > 0 && remoteBuild < 20000 && curBuild < 20000) {
             return remoteBuild > curBuild;
         }
 
