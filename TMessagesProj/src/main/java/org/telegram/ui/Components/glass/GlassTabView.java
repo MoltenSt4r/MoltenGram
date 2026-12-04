@@ -303,8 +303,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             canvas.save();
 
             final float gap = dpf2(1.33f);
-            final float cx = mainTabExpressive ? (expressiveIconX + dp(11) + dpf2(8)) : (viewWidth / 2f + dpf2(11));
-            final float cy = mainTabExpressive ? (getHeight() / 2f - dpf2(8)) : MainTabsUiHelper.getMainTabCounterCenterY(mainTabMaterial3, getHeight());
+            final float cx = mainTabExpressive ? (expressiveIconX + dp(17)) : (viewWidth / 2f + dpf2(11));
+            final float cy = mainTabExpressive ? (getHeight() / 2f - dpf2(9)) : MainTabsUiHelper.getMainTabCounterCenterY(mainTabMaterial3, getHeight());
             final float height = dpf2(16);
             final float width = Math.max(height, counter.getCurrentWidth() + dp(8));
             final float rOuter = dpf2(9.333f);
@@ -332,7 +332,10 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 premiumStarDrawable.setBounds(x, y, x + dp(14), y + dp(14));
                 premiumStarDrawable.draw(canvas);
             } else {
-                paintCounterBackground.setColor(ColorUtils.blendARGB(Theme.getColor(Theme.key_telegram_color), Theme.getColor(Theme.key_fill_RedNormal), isHasCounterErrorAnimator.getFloatValue()));
+                final int counterBgColor = mainTabExpressive
+                        ? Theme.getColor(Theme.key_fill_RedNormal, resourcesProvider)
+                        : ColorUtils.blendARGB(Theme.getColor(Theme.key_telegram_color), Theme.getColor(Theme.key_fill_RedNormal), isHasCounterErrorAnimator.getFloatValue());
+                paintCounterBackground.setColor(counterBgColor);
                 canvas.drawRoundRect(tmpRectF, rInner, rInner, paintCounterBackground);
                 counter.setBounds(tmpRectF);
                 counter.draw(canvas);

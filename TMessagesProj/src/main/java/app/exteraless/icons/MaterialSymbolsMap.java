@@ -43,7 +43,7 @@ public final class MaterialSymbolsMap {
         m.put(R.drawable.attach_send, 0xE163); // send
         m.put(R.drawable.ayu_ghost, 0xE8F5); // visibility_off
         m.put(R.drawable.bot_file, 0xE873); // description
-        m.put(R.drawable.bot_location, 0xF06C); // smart_toy
+        m.put(R.drawable.bot_location, 0xF1DB); // location_on
         m.put(R.drawable.calls_bluetooth, 0xE60F); // bluetooth_audio
         m.put(R.drawable.calls_camera_mini, 0xE04B); // videocam
         m.put(R.drawable.calls_decline, 0xF0BC); // call_end
@@ -57,7 +57,7 @@ public final class MaterialSymbolsMap {
         m.put(R.drawable.camera, 0xE412); // photo_camera
         m.put(R.drawable.camera_revert1, 0xE412); // photo_camera
         m.put(R.drawable.camera_revert2, 0xE412); // photo_camera
-        m.put(R.drawable.chat_calls_video, 0xF0D4); // call
+        m.put(R.drawable.chat_calls_video, 0xE04B); // videocam
         m.put(R.drawable.chat_calls_voice, 0xF0D4); // call
         m.put(R.drawable.chats_archive, 0xE149); // archive
         m.put(R.drawable.chats_pin, 0xF10D); // push_pin
@@ -70,30 +70,29 @@ public final class MaterialSymbolsMap {
         m.put(R.drawable.emoji_tabs_new3, 0xE813); // sentiment_satisfied
         m.put(R.drawable.files_folder, 0xE2C7); // folder
         m.put(R.drawable.files_gallery, 0xE413); // photo_library
-        m.put(R.drawable.files_internal, 0xE873); // description
-        m.put(R.drawable.files_storage, 0xE873); // description
-        m.put(R.drawable.filled_add_photo, 0xE693); // photo
+        m.put(R.drawable.files_internal, 0xE7BA); // smartphone
+        m.put(R.drawable.files_storage, 0xE1DB); // storage
+        m.put(R.drawable.filled_add_photo, 0xE439); // add_a_photo
         m.put(R.drawable.filled_button_reply, 0xE15E); // reply
         m.put(R.drawable.filled_button_share, 0xE80D); // share
-        m.put(R.drawable.filled_chatlist_mention, 0xE0C9); // chat
-        m.put(R.drawable.filled_chatlist_poll, 0xE0C9); // chat
-        m.put(R.drawable.filled_chatlist_reaction, 0xE0C9); // chat
+        m.put(R.drawable.filled_chatlist_mention, 0xE0E6); // alternate_email
+        m.put(R.drawable.filled_chatlist_poll, 0xF0CC); // poll
+        m.put(R.drawable.filled_chatlist_reaction, 0xE87E); // favorite
         m.put(R.drawable.filled_forward, 0xF57A); // forward
         m.put(R.drawable.filled_link, 0xE250); // link
         m.put(R.drawable.filled_open_message, 0xE0C9); // chat
         m.put(R.drawable.filled_profile_call_24, 0xF0D4); // call
         m.put(R.drawable.filled_profile_edit_24, 0xF097); // edit
-        m.put(R.drawable.filled_profile_member_24, 0xE873); // description
-        m.put(R.drawable.filled_profile_message_24, 0xE873); // description
+        m.put(R.drawable.filled_profile_member_24, 0xEA21); // group
+        m.put(R.drawable.filled_profile_message_24, 0xE0C9); // chat
         m.put(R.drawable.filled_profile_mute_24, 0xE04F); // volume_off
         m.put(R.drawable.filled_profile_photo, 0xE693); // photo
-        m.put(R.drawable.filled_profile_settings, 0xE873); // description
+        m.put(R.drawable.filled_profile_settings, 0xE8B8); // settings
         m.put(R.drawable.filled_profile_stop_24, 0xE047); // stop
-        m.put(R.drawable.filled_profile_story, 0xE873); // description
-        m.put(R.drawable.filled_profile_unmute_24, 0xE04F); // volume_off
+        m.put(R.drawable.filled_profile_unmute_24, 0xE050); // volume_up
         m.put(R.drawable.filled_profile_video_24, 0xE04B); // videocam
         m.put(R.drawable.filled_reply_quote, 0xE15E); // reply
-        m.put(R.drawable.filled_reply_settings, 0xE15E); // reply
+        m.put(R.drawable.filled_reply_settings, 0xE8B8); // settings
         m.put(R.drawable.filter_airplane, 0xE539); // flight
         m.put(R.drawable.filter_all, 0xE8AF); // forum
         m.put(R.drawable.filter_book, 0xEA19); // menu_book
@@ -124,18 +123,15 @@ public final class MaterialSymbolsMap {
         m.put(R.drawable.filter_unmuted, 0xE7F7); // notifications_active
         m.put(R.drawable.filter_unread, 0xF189); // mark_chat_unread
         m.put(R.drawable.filter_work, 0xE943); // work
-        m.put(R.drawable.flash_auto, 0xEA0B); // bolt
-        m.put(R.drawable.flash_off, 0xEA0B); // bolt
-        m.put(R.drawable.flash_on, 0xEA0B); // bolt
         m.put(R.drawable.ghost, 0xE8F5); // visibility_off
-        m.put(R.drawable.gift, 0xE7A3); // gif_box
+        m.put(R.drawable.gift, 0xE8F6); // redeem
         m.put(R.drawable.group_edit, 0xF097); // edit
         m.put(R.drawable.group_edit_profile, 0xF097); // edit
         m.put(R.drawable.header_qr_24, 0xEF6B); // qr_code
         m.put(R.drawable.ic_ab_back, 0xE5C4); // arrow_back
         m.put(R.drawable.ic_ab_other, 0xE5D4); // more_vert
         m.put(R.drawable.ic_arrow_drop_down, 0xE5C5); // arrow_drop_down
-        m.put(R.drawable.ic_chatlist_add_2, 0xE0C9); // chat
+        m.put(R.drawable.ic_chatlist_add_2, 0xE266); // add_comment
         m.put(R.drawable.ic_feed, 0xF009); // feed
         m.put(R.drawable.ic_gallery_background, 0xE413); // photo_library
         m.put(R.drawable.ic_goinline, 0xF1E2); // north_west
@@ -150,7 +146,7 @@ public final class MaterialSymbolsMap {
         m.put(R.drawable.input_calendar1, 0xE935); // calendar_today
         m.put(R.drawable.input_calendar2, 0xEBCC); // calendar_month
         m.put(R.drawable.input_forward, 0xF57A); // forward
-        m.put(R.drawable.input_gift_s, 0xE7A3); // gif_box
+        m.put(R.drawable.input_gift_s, 0xE8F6); // redeem
         m.put(R.drawable.input_keyboard, 0xE312); // keyboard
         m.put(R.drawable.input_message, 0xE0C9); // message
         m.put(R.drawable.input_mic, 0xE31D); // mic
@@ -163,7 +159,6 @@ public final class MaterialSymbolsMap {
         m.put(R.drawable.input_sticker, 0xE707); // sticker
         m.put(R.drawable.input_video, 0xE04B); // videocam
         m.put(R.drawable.input_video_pressed, 0xE04B); // videocam
-        m.put(R.drawable.left_status_profile, 0xE873); // description
         m.put(R.drawable.list_mute, 0xE04F); // volume_off
         m.put(R.drawable.list_pin, 0xF10D); // push_pin
         m.put(R.drawable.list_reorder, 0xE8FE); // reorder
@@ -175,49 +170,46 @@ public final class MaterialSymbolsMap {
         m.put(R.drawable.media_flip, 0xE3E8); // flip
         m.put(R.drawable.media_like, 0xF577); // thumb_up
         m.put(R.drawable.media_like_active, 0xF577); // thumb_up
-        m.put(R.drawable.media_photo_flash_auto2, 0xE693); // photo
-        m.put(R.drawable.media_photo_flash_off2, 0xE693); // photo
-        m.put(R.drawable.media_photo_flash_on2, 0xE693); // photo
         m.put(R.drawable.media_settings, 0xE8B8); // settings
         m.put(R.drawable.media_share, 0xE80D); // share
-        m.put(R.drawable.menu_2sv, 0xE5D2); // menu
-        m.put(R.drawable.menu_2sv_on, 0xE5D2); // menu
+        m.put(R.drawable.menu_2sv, 0xE9E0); // shield
+        m.put(R.drawable.menu_2sv_on, 0xF013); // verified_user
         m.put(R.drawable.menu_add_tab_24, 0xE145); // add
         m.put(R.drawable.menu_album_add, 0xE145); // add
-        m.put(R.drawable.menu_birthday, 0xE5D2); // menu
+        m.put(R.drawable.menu_birthday, 0xEA65); // celebration
         m.put(R.drawable.menu_browser_bookmarks, 0xE8E7); // bookmark
         m.put(R.drawable.menu_clear_cache, 0xE5CD); // clear
         m.put(R.drawable.menu_clear_cookies, 0xE5CD); // clear
         m.put(R.drawable.menu_clear_recent, 0xE5CD); // clear
-        m.put(R.drawable.menu_day_mode_24, 0xE5D2); // menu
+        m.put(R.drawable.menu_day_mode_24, 0xE1AC); // brightness_high
         m.put(R.drawable.menu_devices, 0xE326); // devices
         m.put(R.drawable.menu_download_round, 0xF090); // download
         m.put(R.drawable.menu_edit_appearance, 0xF097); // edit
         m.put(R.drawable.menu_edit_price, 0xF097); // edit
-        m.put(R.drawable.menu_feature_paid, 0xE5D2); // menu
+        m.put(R.drawable.menu_feature_paid, 0xEF63); // payments
         m.put(R.drawable.menu_feature_reactions, 0xE1D3); // add_reaction
-        m.put(R.drawable.menu_feature_wallpaper, 0xE5D2); // menu
-        m.put(R.drawable.menu_folder_add, 0xE2C7); // folder
+        m.put(R.drawable.menu_feature_wallpaper, 0xE1BC); // wallpaper
+        m.put(R.drawable.menu_folder_add, 0xE2CC); // create_new_folder
         m.put(R.drawable.menu_gift, 0xE8F6); // redeem
-        m.put(R.drawable.menu_hide_gift, 0xE7A3); // gif_box
-        m.put(R.drawable.menu_instant_view, 0xE5D2); // menu
+        m.put(R.drawable.menu_hide_gift, 0xE8F6); // redeem
+        m.put(R.drawable.menu_instant_view, 0xEA0B); // bolt
         m.put(R.drawable.menu_intro, 0xE8FD); // help
-        m.put(R.drawable.menu_invit_telegram, 0xE5D2); // menu
+        m.put(R.drawable.menu_invit_telegram, 0xEA4D); // person_add
         m.put(R.drawable.menu_link_create, 0xE250); // link
-        m.put(R.drawable.menu_night_mode_24, 0xE5D2); // menu
+        m.put(R.drawable.menu_night_mode_24, 0xE1AD); // brightness_low
         m.put(R.drawable.menu_passkey_add, 0xE73C); // key
         m.put(R.drawable.menu_phone, 0xF0D4); // phone
         m.put(R.drawable.menu_premium_clock, 0xEFD6); // schedule
-        m.put(R.drawable.menu_premium_clock_add, 0xE899); // lock
+        m.put(R.drawable.menu_premium_clock_add, 0xEFD6); // schedule
         m.put(R.drawable.menu_privacy_policy, 0xEA17); // policy
-        m.put(R.drawable.menu_profile_colors, 0xE873); // description
+        m.put(R.drawable.menu_profile_colors, 0xE40A); // palette
         m.put(R.drawable.menu_quality_hd, 0xE052); // hd
         m.put(R.drawable.menu_quality_sd, 0xE9DD); // sd
         m.put(R.drawable.menu_quote_delete, 0xE92E); // delete
-        m.put(R.drawable.menu_quote_specific, 0xE5D2); // menu
-        m.put(R.drawable.menu_recent, 0xE5D2); // menu
+        m.put(R.drawable.menu_quote_specific, 0xE244); // format_quote
+        m.put(R.drawable.menu_recent, 0xE8B3); // history
         m.put(R.drawable.menu_reply, 0xE15E); // reply
-        m.put(R.drawable.menu_saved, 0xE161); // save
+        m.put(R.drawable.menu_saved, 0xE8E7); // bookmark
         m.put(R.drawable.menu_select_quote, 0xE244); // format_quote
         m.put(R.drawable.menu_share_off_24, 0xE80D); // share
         m.put(R.drawable.menu_share_on_24, 0xE80D); // share
@@ -300,7 +292,7 @@ public final class MaterialSymbolsMap {
         m.put(R.drawable.msg_clearcache, 0xF0FF); // cleaning_services
         m.put(R.drawable.msg_close, 0xE5CD); // close
         m.put(R.drawable.msg_colors, 0xE40A); // palette
-        m.put(R.drawable.msg_contact_add, 0xE0BA); // contacts
+        m.put(R.drawable.msg_contact_add, 0xEA4D); // person_add
         m.put(R.drawable.msg_contacts, 0xE0BA); // contacts
         m.put(R.drawable.msg_contacts_name, 0xE053); // sort_by_alpha
         m.put(R.drawable.msg_contacts_time, 0xEFD6); // schedule
@@ -321,8 +313,7 @@ public final class MaterialSymbolsMap {
         m.put(R.drawable.msg_emoji_flags, 0xF0C6); // flag
         m.put(R.drawable.msg_emoji_food, 0xEA61); // lunch_dining
         m.put(R.drawable.msg_emoji_objects, 0xE90F); // lightbulb
-        m.put(R.drawable.msg_emoji_other, 0xE0C9); // chat
-        m.put(R.drawable.msg_emoji_question, 0xE0C9); // chat
+        m.put(R.drawable.msg_emoji_question, 0xE8FD); // help
         m.put(R.drawable.msg_emoji_recent, 0xEFD6); // schedule
         m.put(R.drawable.msg_emoji_smiles, 0xE813); // sentiment_satisfied
         m.put(R.drawable.msg_emoji_stickers, 0xF1FC); // sticky_note_2
@@ -330,7 +321,7 @@ public final class MaterialSymbolsMap {
         m.put(R.drawable.msg_endcall, 0xF0BC); // call_end
         m.put(R.drawable.msg_fave, 0xF09A); // star
         m.put(R.drawable.msg_filehq, 0xE873); // description
-        m.put(R.drawable.msg_filled_blocked, 0xE899); // lock
+        m.put(R.drawable.msg_filled_blocked, 0xF08C); // block
         m.put(R.drawable.msg_filled_data_calls, 0xF0D4); // call
         m.put(R.drawable.msg_filled_data_files, 0xE873); // description
         m.put(R.drawable.msg_filled_data_messages, 0xE0C9); // chat
@@ -340,7 +331,7 @@ public final class MaterialSymbolsMap {
         m.put(R.drawable.msg_filled_data_sent, 0xF09B); // upload
         m.put(R.drawable.msg_filled_data_videos, 0xE04B); // videocam
         m.put(R.drawable.msg_filled_data_voice, 0xE31D); // mic
-        m.put(R.drawable.msg_filled_datausage, 0xE0C9); // chat
+        m.put(R.drawable.msg_filled_datausage, 0xEFF2); // data_usage
         m.put(R.drawable.msg_filled_menu_channels, 0xEF49); // campaign
         m.put(R.drawable.msg_filled_menu_groups, 0xEA21); // group
         m.put(R.drawable.msg_filled_menu_users, 0xF0D3); // person
@@ -395,8 +386,7 @@ public final class MaterialSymbolsMap {
         m.put(R.drawable.msg_markunread, 0xF189); // mark_chat_unread
         m.put(R.drawable.msg_mask, 0xF218); // masks
         m.put(R.drawable.msg_media, 0xE8A7); // perm_media
-        m.put(R.drawable.msg_mention, 0xE0C9); // chat
-        m.put(R.drawable.msg_menu_stories, 0xE0C9); // chat
+        m.put(R.drawable.msg_mention, 0xE0E6); // alternate_email
         m.put(R.drawable.msg_message, 0xE0C9); // chat
         m.put(R.drawable.msg_mini_autodelete, 0xEA4C); // auto_delete
         m.put(R.drawable.msg_mini_autodelete_empty, 0xEA4C); // auto_delete
@@ -464,7 +454,7 @@ public final class MaterialSymbolsMap {
         m.put(R.drawable.msg_report_personal, 0xF567); // person_alert
         m.put(R.drawable.msg_report_violence, 0xF083); // warning
         m.put(R.drawable.msg_report_xxx, 0xF08C); // block
-        m.put(R.drawable.msg_requests, 0xE0C9); // chat
+        m.put(R.drawable.msg_requests, 0xEA4D); // person_add
         m.put(R.drawable.msg_reset, 0xF053); // restart_alt
         m.put(R.drawable.msg_retry, 0xE5D5); // refresh
         m.put(R.drawable.msg_round_file_s, 0xE873); // description
@@ -498,8 +488,8 @@ public final class MaterialSymbolsMap {
         m.put(R.drawable.msg_tone_add, 0xE405); // music_note
         m.put(R.drawable.msg_tone_off, 0xE440); // music_off
         m.put(R.drawable.msg_tone_on, 0xE405); // music_note
-        m.put(R.drawable.msg_topic_close, 0xE0C9); // chat
-        m.put(R.drawable.msg_topic_create, 0xE0C9); // chat
+        m.put(R.drawable.msg_topic_close, 0xE899); // lock
+        m.put(R.drawable.msg_topic_create, 0xE266); // add_comment
         m.put(R.drawable.msg_topics, 0xE8AF); // forum
         m.put(R.drawable.msg_translate, 0xE8E2); // translate
         m.put(R.drawable.msg_unarchive, 0xE169); // unarchive
@@ -534,8 +524,8 @@ public final class MaterialSymbolsMap {
         m.put(R.drawable.outline_add_account, 0xF20B); // account_circle
         m.put(R.drawable.outline_groups_24, 0xEA21); // group
         m.put(R.drawable.outline_header_search, 0xEF7A); // search
-        m.put(R.drawable.outline_profile_settings, 0xE873); // description
-        m.put(R.drawable.outline_saved_24, 0xE161); // save
+        m.put(R.drawable.outline_profile_settings, 0xE8B8); // settings
+        m.put(R.drawable.outline_saved_24, 0xE8E7); // bookmark
         m.put(R.drawable.outline_shield_check, 0xE9E0); // shield
         m.put(R.drawable.outline_shield_plain_24, 0xE9E0); // shield
         m.put(R.drawable.permissions_camera1, 0xE412); // photo_camera
@@ -547,10 +537,10 @@ public final class MaterialSymbolsMap {
         m.put(R.drawable.photo_undo, 0xE166); // undo
         m.put(R.drawable.pin, 0xF10D); // push_pin
         m.put(R.drawable.profile_discuss, 0xE8AF); // forum
-        m.put(R.drawable.profile_newmsg, 0xE0C9); // chat
+        m.put(R.drawable.profile_newmsg, 0xE266); // add_comment
         m.put(R.drawable.profile_phone, 0xF0D4); // call
         m.put(R.drawable.profile_video, 0xE04B); // videocam
-        m.put(R.drawable.qr_flashlight, 0xEF6B); // qr_code
+        m.put(R.drawable.qr_flashlight, 0xE90F); // lightbulb
         m.put(R.drawable.qr_gallery, 0xE413); // photo_library
         m.put(R.drawable.reactionbutton, 0xE1D3); // add_reaction
         m.put(R.drawable.report, 0xF052); // report
@@ -567,8 +557,8 @@ public final class MaterialSymbolsMap {
         m.put(R.drawable.smiles_tab_stickers, 0xF1FC); // sticky_note_2
         m.put(R.drawable.stickers_empty, 0xF1FC); // sticky_note_2
         m.put(R.drawable.stickers_favorites, 0xF09A); // star
-        m.put(R.drawable.stickers_gifs_trending, 0xF1FC); // sticky_note_2
-        m.put(R.drawable.stickers_recent, 0xF1FC); // sticky_note_2
+        m.put(R.drawable.stickers_gifs_trending, 0xE8E5); // trending_up
+        m.put(R.drawable.stickers_recent, 0xE8B3); // history
         m.put(R.drawable.tabs_calls_24, 0xF0D4); // call
         m.put(R.drawable.tabs_calls_active_24, 0xF0D4); // call
         m.put(R.drawable.tabs_chats_24, 0xE0C9); // chat
@@ -577,8 +567,6 @@ public final class MaterialSymbolsMap {
         m.put(R.drawable.tabs_contacts_24, 0xE0BA); // contacts
         m.put(R.drawable.tabs_reorder, 0xE8FE); // reorder
         m.put(R.drawable.theme_picker, 0xE40A); // palette
-        m.put(R.drawable.verified_check, 0xE668); // check
-        m.put(R.drawable.verified_profile, 0xE873); // description
         return m;
     }
 }
