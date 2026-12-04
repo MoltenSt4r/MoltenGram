@@ -1206,7 +1206,7 @@ public class MoltenGramOtaManager {
         if (pendingUpdate != null && !isDownloading) {
             isDownloadPaused = false;
             pauseDownloadRequested = false;
-            downloadUpdate(activeDownloadCallback);
+            startDownload(activeDownloadCallback);
         }
     }
 
