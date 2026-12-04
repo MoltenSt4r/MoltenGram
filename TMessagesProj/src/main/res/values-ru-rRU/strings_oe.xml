@@ -243,5 +243,7 @@
     <string name="AppIconMoltenGramCoffeeLight">Coffee Light</string>
     <string name="AppIconMoltenGramDamagedFileLight">Damaged File Light</string>
     <string name="AppIconMoltenGramWinter">Winter</string>
+    <string name="AppIconThemeDark">Тёмная</string>
+    <string name="AppIconThemeLight">Светлая</string>
 </resources>
 

@@ -22,11 +22,15 @@ import org.telegram.ui.LauncherIconController.LauncherIcon;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 
 public final class AppIcons {
 
     private static final HashMap<String, Integer> DESCRIPTIONS = new HashMap<>();
     private static final HashMap<LauncherIcon, Integer> accents = new HashMap<>();
+    private static final HashMap<LauncherIcon, LauncherIcon> THEME_PAIRS = new HashMap<>();
+    private static final HashSet<LauncherIcon> LIGHT_VARIANTS = new HashSet<>();
+    private static final HashMap<LauncherIcon, String> FAMILY_TITLES = new HashMap<>();
     private static volatile LauncherIcon pending;
 
     // пока все подписи пустые, строка под названием не показывается
@@ -48,13 +52,71 @@ public final class AppIcons {
         DESCRIPTIONS.put("PREMIUM", R.string.AppIconInfoPremium);
         DESCRIPTIONS.put("TURBO", R.string.AppIconInfoTurbo);
         DESCRIPTIONS.put("NOX", R.string.AppIconInfoNox);
+
+        registerThemePair(LauncherIcon.MOLTENGRAM_CLASSIC, LauncherIcon.MOLTENGRAM_LIGHT, "MoltenGram");
+        registerThemePair(LauncherIcon.MOLTENGRAM_BLUEPRINT_DARK, LauncherIcon.MOLTENGRAM_BLUEPRINT_LIGHT, "Blueprint");
+        registerThemePair(LauncherIcon.MOLTENGRAM_MONO_DARK, LauncherIcon.MOLTENGRAM_MONO_LIGHT, "Mono");
+        registerThemePair(LauncherIcon.MOLTENGRAM_NOTHING, LauncherIcon.MOLTENGRAM_NOTHING_LIGHT, "Nothing");
+        registerThemePair(LauncherIcon.MOLTENGRAM_COFFEE, LauncherIcon.MOLTENGRAM_COFFEE_LIGHT, "Coffee");
+        registerThemePair(LauncherIcon.MOLTENGRAM_DAMAGED_FILE, LauncherIcon.MOLTENGRAM_DAMAGED_FILE_LIGHT, "Damaged File");
+    }
+
+    private static void registerThemePair(LauncherIcon dark, LauncherIcon light, String familyTitle) {
+        THEME_PAIRS.put(dark, light);
+        THEME_PAIRS.put(light, dark);
+        LIGHT_VARIANTS.add(light);
+        FAMILY_TITLES.put(dark, familyTitle);
+        FAMILY_TITLES.put(light, familyTitle);
     }
 
     private AppIcons() {
     }
 
+    public static boolean hasThemeVariant(LauncherIcon icon) {
+        return icon != null && THEME_PAIRS.containsKey(icon);
+    }
+
+    public static boolean isLightVariant(LauncherIcon icon) {
+        return icon != null && LIGHT_VARIANTS.contains(icon);
+    }
+
+    public static LauncherIcon toggleThemeVariant(LauncherIcon icon) {
+        if (icon == null) {
+            return null;
+        }
+        LauncherIcon pair = THEME_PAIRS.get(icon);
+        return pair != null ? pair : icon;
+    }
+
+    public static LauncherIcon baseIcon(LauncherIcon icon) {
+        if (icon == null) {
+            return null;
+        }
+        if (LIGHT_VARIANTS.contains(icon)) {
+            LauncherIcon dark = THEME_PAIRS.get(icon);
+            if (dark != null) {
+                return dark;
+            }
+        }
+        return icon;
+    }
+
+    public static boolean sameFamily(LauncherIcon a, LauncherIcon b) {
+        return a != null && b != null && baseIcon(a) == baseIcon(b);
+    }
+
     public static CharSequence title(LauncherIcon icon) {
         return LocaleController.getString(icon.title);
+    }
+
+    public static CharSequence gridTitle(LauncherIcon icon) {
+        if (icon != null) {
+            String family = FAMILY_TITLES.get(icon);
+            if (!TextUtils.isEmpty(family)) {
+                return family;
+            }
+        }
+        return title(icon);
     }
 
     public static CharSequence description(LauncherIcon icon) {
@@ -81,6 +143,9 @@ public final class AppIcons {
         boolean blocked = MessagesController.getInstance(account).premiumFeaturesBlocked();
         ArrayList<LauncherIcon> icons = new ArrayList<>();
         for (LauncherIcon icon : LauncherIcon.values()) {
+            if (LIGHT_VARIANTS.contains(icon)) {
+                continue;
+            }
             if (!icon.premium || !blocked || LauncherIconController.isEnabled(icon)) {
                 icons.add(icon);
             }

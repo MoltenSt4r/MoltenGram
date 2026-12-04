@@ -75,8 +75,8 @@ public class AppIconCell extends LinearLayout {
     }
 
     public void set(LauncherIcon icon, boolean checked, boolean animated) {
-        preview.setIcon(icon, false);
-        title.setText(AppIcons.title(icon));
+        preview.setIcon(icon, animated && preview.getIcon() != null && AppIcons.sameFamily(preview.getIcon(), icon) && preview.getIcon() != icon);
+        title.setText(AppIcons.gridTitle(icon));
         checkBox.setChecked(checked, animated);
         float to = checked ? 1f : 0f;
         if (selectionAnimator != null) {

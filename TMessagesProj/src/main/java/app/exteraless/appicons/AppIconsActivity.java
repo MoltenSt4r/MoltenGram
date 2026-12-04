@@ -10,13 +10,19 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.RadialGradient;
 import android.graphics.Shader;
 import android.graphics.drawable.GradientDrawable;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
@@ -34,6 +40,7 @@ import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.Premium.PremiumFeatureBottomSheet;
 import org.telegram.ui.Components.RecyclerListView;
+import org.telegram.ui.Components.ScaleStateListAnimator;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 import org.telegram.utils.glass.source.GlassSourceColor;
@@ -55,6 +62,10 @@ public class AppIconsActivity extends BaseFragment {
     private Adapter adapter;
     private GridLayoutManager layoutManager;
     private FrameLayout buttonContainer;
+    private LinearLayout buttonRow;
+    private LinearLayout themeToggleButton;
+    private ImageView themeToggleIcon;
+    private TextView themeToggleText;
     private ButtonWithCounterView button;
 
     private int tint;
@@ -115,7 +126,10 @@ public class AppIconsActivity extends BaseFragment {
         listView.setSelectorDrawableColor(Color.TRANSPARENT);
         listView.setOnItemClickListener((view, position) -> {
             if (position >= 0 && position < icons.size()) {
-                preview(icons.get(position));
+                LauncherIcon target = displayIconForPosition(position);
+                if (!AppIcons.sameFamily(target, previewIcon)) {
+                    preview(target);
+                }
             }
         });
         listView.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -126,12 +140,53 @@ public class AppIconsActivity extends BaseFragment {
         });
         contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
+        buttonRow = new LinearLayout(context);
+        buttonRow.setOrientation(LinearLayout.HORIZONTAL);
+        buttonRow.setGravity(Gravity.CENTER_VERTICAL);
+        buttonRow.setClipChildren(false);
+
+        themeToggleButton = new LinearLayout(context);
+        themeToggleButton.setOrientation(LinearLayout.HORIZONTAL);
+        themeToggleButton.setGravity(Gravity.CENTER);
+        themeToggleButton.setPadding(AndroidUtilities.dp(16), 0, AndroidUtilities.dp(16), 0);
+        int bgBase = getThemedColor(Theme.key_windowBackgroundWhite);
+        int accentColor = getThemedColor(Theme.key_featuredStickers_addButton);
+        int tonalBg = ColorUtils.blendARGB(bgBase, accentColor, 0.14f);
+        int tonalPressed = ColorUtils.blendARGB(bgBase, accentColor, 0.24f);
+        int onTonal = getThemedColor(Theme.key_windowBackgroundWhiteBlackText);
+        themeToggleButton.setBackground(Theme.createSimpleSelectorRoundRectDrawable(AndroidUtilities.dp(24), tonalBg, tonalPressed));
+        ScaleStateListAnimator.apply(themeToggleButton, 0.04f, 1.2f);
+        themeToggleButton.setOnClickListener(v -> {
+            if (AppIcons.hasThemeVariant(previewIcon)) {
+                preview(AppIcons.toggleThemeVariant(previewIcon));
+            }
+        });
+
+        themeToggleIcon = new ImageView(context);
+        themeToggleIcon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        themeToggleIcon.setColorFilter(new PorterDuffColorFilter(onTonal, PorterDuff.Mode.MULTIPLY));
+        themeToggleButton.addView(themeToggleIcon, LayoutHelper.createLinear(20, 20, Gravity.CENTER_VERTICAL, 0, 0, 8, 0));
+
+        themeToggleText = new TextView(context);
+        themeToggleText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+        themeToggleText.setTypeface(AndroidUtilities.bold());
+        themeToggleText.setTextColor(onTonal);
+        themeToggleText.setSingleLine(true);
+        themeToggleButton.addView(themeToggleText, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL));
+
+        buttonRow.addView(themeToggleButton, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 48, 0f, Gravity.CENTER_VERTICAL, 0, 0, 10, 0));
+
         button = new ButtonWithCounterView(context, true, getResourceProvider());
         button.setRoundRadius(24);
         button.setOnClickListener(v -> apply());
+        buttonRow.addView(button, LayoutHelper.createLinear(0, 48, 1f, Gravity.CENTER_VERTICAL));
+
         updateButton(false);
+        updateThemeToggle(false);
+
         buttonContainer = new FrameLayout(context);
-        buttonContainer.addView(button, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.BOTTOM, 16, 12, 16, 12));
+        buttonContainer.setClipChildren(false);
+        buttonContainer.addView(buttonRow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.BOTTOM, 16, 12, 16, 12));
         buttonContainer.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> updateListPadding());
         contentView.addView(buttonContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
 
@@ -139,6 +194,73 @@ public class AppIconsActivity extends BaseFragment {
         updateButtonFade();
         fragmentView = contentView;
         return contentView;
+    }
+
+    private LauncherIcon displayIconForPosition(int position) {
+        LauncherIcon base = icons.get(position);
+        if (AppIcons.sameFamily(base, previewIcon)) {
+            return previewIcon;
+        }
+        if (AppIcons.sameFamily(base, appliedIcon)) {
+            return appliedIcon;
+        }
+        return base;
+    }
+
+    private void updateThemeToggle(boolean animated) {
+        if (themeToggleButton == null) {
+            return;
+        }
+        boolean hasVariant = AppIcons.hasThemeVariant(previewIcon);
+        if (hasVariant) {
+            boolean isLight = AppIcons.isLightVariant(previewIcon);
+            themeToggleIcon.setImageResource(isLight ? R.drawable.weather_sunny : R.drawable.menu_night_mode_24);
+            themeToggleText.setText(getString(isLight ? R.string.AppIconThemeLight : R.string.AppIconThemeDark));
+            if (themeToggleButton.getVisibility() != View.VISIBLE) {
+                themeToggleButton.animate().cancel();
+                themeToggleButton.setVisibility(View.VISIBLE);
+                if (animated) {
+                    themeToggleButton.setAlpha(0f);
+                    themeToggleButton.setScaleX(0.9f);
+                    themeToggleButton.setScaleY(0.9f);
+                    themeToggleButton.animate()
+                            .alpha(1f)
+                            .scaleX(1f)
+                            .scaleY(1f)
+                            .setDuration(200)
+                            .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
+                            .setListener(null)
+                            .start();
+                } else {
+                    themeToggleButton.setAlpha(1f);
+                    themeToggleButton.setScaleX(1f);
+                    themeToggleButton.setScaleY(1f);
+                }
+            }
+        } else {
+            if (themeToggleButton.getVisibility() != View.GONE) {
+                themeToggleButton.animate().cancel();
+                if (animated) {
+                    themeToggleButton.animate()
+                            .alpha(0f)
+                            .scaleX(0.9f)
+                            .scaleY(0.9f)
+                            .setDuration(150)
+                            .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
+                            .setListener(new AnimatorListenerAdapter() {
+                                @Override
+                                public void onAnimationEnd(Animator animation) {
+                                    if (!AppIcons.hasThemeVariant(previewIcon)) {
+                                        themeToggleButton.setVisibility(View.GONE);
+                                    }
+                                }
+                            })
+                            .start();
+                } else {
+                    themeToggleButton.setVisibility(View.GONE);
+                }
+            }
+        }
     }
 
     @Override
@@ -179,20 +301,25 @@ public class AppIconsActivity extends BaseFragment {
         heroView.set(icon);
         animateTint(AppIcons.tint(AppIcons.accent(getContext(), icon)));
         updateButton(true);
+        updateThemeToggle(true);
         for (int i = 0; i < listView.getChildCount(); i++) {
             View child = listView.getChildAt(i);
             if (child instanceof AppIconCell) {
                 AppIconCell cell = (AppIconCell) child;
-                cell.set(cell.getIcon(), cell.getIcon() == previewIcon, true);
+                int pos = listView.getChildAdapterPosition(child);
+                if (pos >= 0 && pos < icons.size()) {
+                    LauncherIcon cellIcon = displayIconForPosition(pos);
+                    cell.set(cellIcon, AppIcons.sameFamily(cellIcon, previewIcon), true);
+                }
             }
         }
         if (adapter != null) {
-            int oldPos = icons.indexOf(oldIcon);
-            int newPos = icons.indexOf(icon);
+            int oldPos = icons.indexOf(AppIcons.baseIcon(oldIcon));
+            int newPos = icons.indexOf(AppIcons.baseIcon(icon));
             if (oldPos != -1) {
                 adapter.notifyItemChanged(oldPos);
             }
-            if (newPos != -1) {
+            if (newPos != -1 && newPos != oldPos) {
                 adapter.notifyItemChanged(newPos);
             }
         }
@@ -443,18 +570,18 @@ public class AppIconsActivity extends BaseFragment {
 
         @Override
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
-            LauncherIcon icon = icons.get(position);
-            ((AppIconCell) holder.itemView).set(icon, icon == previewIcon, false);
+            LauncherIcon icon = displayIconForPosition(position);
+            ((AppIconCell) holder.itemView).set(icon, AppIcons.sameFamily(icon, previewIcon), false);
         }
 
         @Override
         public void onViewAttachedToWindow(@NonNull RecyclerView.ViewHolder holder) {
             super.onViewAttachedToWindow(holder);
             if (holder.itemView instanceof AppIconCell) {
-                AppIconCell cell = (AppIconCell) holder.itemView;
-                LauncherIcon icon = cell.getIcon();
-                if (icon != null) {
-                    cell.set(icon, icon == previewIcon, false);
+                int pos = holder.getAdapterPosition();
+                if (pos >= 0 && pos < icons.size()) {
+                    LauncherIcon icon = displayIconForPosition(pos);
+                    ((AppIconCell) holder.itemView).set(icon, AppIcons.sameFamily(icon, previewIcon), false);
                 }
             }
         }
