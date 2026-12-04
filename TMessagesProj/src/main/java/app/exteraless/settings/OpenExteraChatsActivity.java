@@ -2648,13 +2648,11 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
             } else if (position == addCommaRow) {
                 cell.setTextAndCheck(getString(R.string.AddCommaAfterMention), OpenExteraConfig.addCommaAfterMention.Bool(), true);
             } else if (position == disableMarkdownRow) {
-                cell.setTextAndValueAndCheck(getString(R.string.OEChatsDisableMarkdown),
-                        getString(R.string.OEChatsDisableMarkdownInfo),
-                        NaConfig.INSTANCE.getDisableMarkdown().Bool(), true, true);
+                cell.setTextAndCheck(getString(R.string.OEChatsDisableMarkdown),
+                        NaConfig.INSTANCE.getDisableMarkdown().Bool(), true);
             } else if (position == pluginCommandSuggestionsRow) {
-                cell.setTextAndValueAndCheck(getString(R.string.OEPluginCommandSuggestions),
-                        getString(R.string.OEPluginCommandSuggestionsInfo),
-                        OpenExteraConfig.pluginCommandSuggestions.Bool(), true,
+                cell.setTextAndCheck(getString(R.string.OEPluginCommandSuggestions),
+                        OpenExteraConfig.pluginCommandSuggestions.Bool(),
                         OpenExteraConfig.pluginCommandSuggestions.Bool());
             } else if (position == customEmojiStatusRow) {
                 boolean botReady = OpenExteraConfig.botProfileSync.Bool();
@@ -2667,16 +2665,14 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
                         botReady && OpenExteraConfig.freeProfileAppearance.Bool(), true);
                 cell.setEnabled(botReady, null);
             } else if (position == botProfileSyncRow) {
-                cell.setTextAndValueAndCheck(getString(R.string.OEBotProfileSync),
-                        getString(R.string.OEBotProfileSyncInfo),
-                        OpenExteraConfig.botProfileSync.Bool(), true, true);
+                cell.setTextAndCheck(getString(R.string.OEBotProfileSync),
+                        OpenExteraConfig.botProfileSync.Bool(), true);
             } else if (position == coloredTextRow) {
                 cell.setTextAndCheck(getString(R.string.OEColoredText),
                         OpenExteraConfig.coloredText.Bool(), true);
             } else if (position == inlineMathRow) {
-                cell.setTextAndValueAndCheck(getString(R.string.OEChatsInlineMath),
-                        getString(R.string.OEChatsInlineMathInfo),
-                        ChatsConfig.inlineMathResult.Bool(), true, true);
+                cell.setTextAndCheck(getString(R.string.OEChatsInlineMath),
+                        ChatsConfig.inlineMathResult.Bool(), true);
             } else if (position == hideSendAsPeerRow) {
                 cell.setTextAndCheck(getString(R.string.OEChatsHideSendAsPeer), NekoConfig.hideSendAsChannel.Bool(), false);
             } else if (position == tapToSwitchRecordRow) {
@@ -2726,17 +2722,15 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
                 cell.setTextAndCheck(getString(R.string.OEChatsRememberLastUsedCamera),
                         ChatsConfig.rememberLastUsedCamera.Bool(), true);
             } else if (position == zoomSliderRow) {
-                cell.setTextAndValueAndCheck(getString(R.string.OEChatsZoomSlider),
-                        getString(R.string.OEChatsZoomSliderInfo),
-                        ChatsConfig.zoomSlider.Bool(), true, true);
+                cell.setTextAndCheck(getString(R.string.OEChatsZoomSlider),
+                        ChatsConfig.zoomSlider.Bool(), true);
             } else if (position == staticZoomRow) {
                 cell.setTextAndCheck(getString(R.string.OEChatsStaticZoom), ChatsConfig.staticZoom.Bool(), false);
             } else if (position == alwaysSendHdRow) {
                 cell.setTextAndCheck(getString(R.string.OEChatsAlwaysSendInHD), ChatsConfig.alwaysSendInHD.Bool(), true);
             } else if (position == hdrPhotosRow) {
-                cell.setTextAndValueAndCheck(getString(R.string.OEChatsHdrPhotos),
-                        getString(R.string.OEChatsHdrPhotosInfo),
-                        ChatsConfig.hdrPhotos.Bool(), true, true);
+                cell.setTextAndCheck(getString(R.string.OEChatsHdrPhotos),
+                        ChatsConfig.hdrPhotos.Bool(), true);
             } else if (position == hideCameraTileRow) {
                 cell.setTextAndCheck(getString(R.string.OEChatsHideCameraTile), ChatsConfig.hideCameraTile.Bool(), false);
             } else if (position == preferOriginalQualityRow) {

@@ -228,7 +228,11 @@ public class OpenExteraUpdatesActivity extends BaseNekoSettingsActivity implemen
             if (otaManager.isDownloaded()) {
                 otaManager.installUpdate(getParentActivity());
             } else if (otaManager.isDownloading()) {
-                otaManager.cancelDownload();
+                otaManager.pauseDownload();
+                updateRows();
+                if (listAdapter != null) listAdapter.notifyDataSetChanged();
+            } else if (otaManager.isDownloadPaused()) {
+                otaManager.resumeDownload();
                 updateRows();
                 if (listAdapter != null) listAdapter.notifyDataSetChanged();
             } else {
@@ -378,7 +382,7 @@ public class OpenExteraUpdatesActivity extends BaseNekoSettingsActivity implemen
                         cell.setIcon(R.drawable.msg_info);
                     } else if (position == buildNumberRow) {
                         cell.setTextAndValue(isRu ? "Номер сборки" : "Build Number", BuildConfig.VERSION_CODE + " (Telegram " + BuildVars.BUILD_VERSION_STRING + ")", true);
-                        cell.setIcon(R.drawable.msg_permissions);
+                        cell.setIcon(R.drawable.msg_log);
                     } else if (position == autoDownloadRow) {
                         cell.setTextAndValue(getString(R.string.OpenExteraUpdatesAutoDownload), getAutoDownloadModeString(), false);
                     }
@@ -395,7 +399,10 @@ public class OpenExteraUpdatesActivity extends BaseNekoSettingsActivity implemen
                                 cell.setTextAndIcon(getString(R.string.OpenExteraUpdatesInstallNow), R.drawable.baseline_check_circle_24, false);
                             } else if (otaManager.isDownloading()) {
                                 int pct = (int) (otaManager.getDownloadProgress() * 100);
-                                cell.setTextAndIcon(formatString("OpenExteraUpdatesDownloading", R.string.OpenExteraUpdatesDownloading, pct) + (isRu ? " (отмена)" : " (cancel)"), R.drawable.msg_retry, false);
+                                cell.setTextAndIcon(formatString("OpenExteraUpdatesDownloading", R.string.OpenExteraUpdatesDownloading, pct) + (isRu ? " (пауза)" : " (pause)"), R.drawable.msg_retry, false);
+                            } else if (otaManager.isDownloadPaused()) {
+                                int pct = (int) (otaManager.getDownloadProgress() * 100);
+                                cell.setTextAndIcon((isRu ? "Продолжить загрузку (" : "Resume download (") + pct + "%)", R.drawable.msg_download, false);
                             } else {
                                 MoltenGramOtaManager.OtaUpdate u = otaManager.getPendingUpdate();
                                 String sizeStr = u != null && u.fileSize > 0 ? " (" + AndroidUtilities.formatFileSize(u.fileSize) + ")" : "";
@@ -406,7 +413,7 @@ public class OpenExteraUpdatesActivity extends BaseNekoSettingsActivity implemen
                         }
                     } else if (position == changelogRow) {
                         cell.setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteBlackText);
-                        cell.setTextAndValueAndIcon(getString(R.string.OpenExteraWhatsNew), getCurrentVersionString(), R.drawable.msg_help, true);
+                        cell.setTextAndValueAndIcon(getString(R.string.OpenExteraWhatsNew), getCurrentVersionString(), R.drawable.msg_list, true);
                     } else if (position == channelRow) {
                         cell.setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteBlackText);
                         cell.setTextAndValueAndIcon(getString(R.string.OpenExteraUpdatesChannel), "@MoltenGram", R.drawable.msg_channel, false);
@@ -416,18 +423,14 @@ public class OpenExteraUpdatesActivity extends BaseNekoSettingsActivity implemen
                 case TYPE_CHECK: {
                     TextCheckCell cell = (TextCheckCell) holder.itemView;
                     if (position == includeBetaRow) {
-                        cell.setTextAndValueAndCheck(getString(R.string.OpenExteraUpdatesBeta),
-                                getString(R.string.OpenExteraUpdatesBetaDesc), otaManager.isIncludeBeta(), true, true);
+                        cell.setTextAndCheck(getString(R.string.OpenExteraUpdatesBeta), otaManager.isIncludeBeta(), true);
                     } else if (position == includeCanaryRow) {
-                        cell.setTextAndValueAndCheck(getString(R.string.OpenExteraUpdatesCanary),
-                                getString(R.string.OpenExteraUpdatesCanaryDesc), otaManager.isIncludeCanary(), true, true);
+                        cell.setTextAndCheck(getString(R.string.OpenExteraUpdatesCanary), otaManager.isIncludeCanary(), true);
                     } else if (position == autoCheckRow) {
-                        cell.setTextAndValueAndCheck(getString(R.string.OpenExteraUpdatesAutoCheck),
-                                getString(R.string.OpenExteraUpdatesAutoCheckDesc), otaManager.isOtaEnabled(), true, true);
+                        cell.setTextAndCheck(getString(R.string.OpenExteraUpdatesAutoCheck), otaManager.isOtaEnabled(), true);
                     } else if (position == shizukuSilentRow) {
-                        cell.setTextAndValueAndCheck("Тихая установка с Shizuku",
-                                "Автоматически обновлять в фоне без участия пользователя",
-                                ShizukuConfig.getInstance().isSilentUpdatesEnabled(), true, false);
+                        cell.setTextAndCheck(isRu ? "Тихая установка с Shizuku" : "Silent install via Shizuku",
+                                ShizukuConfig.getInstance().isSilentUpdatesEnabled(), false);
                     }
                     break;
                 }

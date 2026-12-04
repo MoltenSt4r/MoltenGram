@@ -568,18 +568,24 @@ public class SettingsHelper {
                     fragment = new LiteModeSettingsActivity();
                     break;
                 case "ota_updates":
+                case "updates":
+                case "update":
                     fragment = neko_fragment = new OpenExteraUpdatesActivity();
                     break;
                 case "plugin_store_settings":
+                case "plugin_store":
                     fragment = neko_fragment = new PluginStoreSettingsActivity();
                     break;
                 case "shizuku_settings":
+                case "shizuku":
                     fragment = neko_fragment = new ShizukuSettingsActivity();
                     break;
                 case "tor_settings":
+                case "tor":
                     fragment = neko_fragment = new TorSettingsActivity();
                     break;
                 case "player_settings":
+                case "player":
                     fragment = neko_fragment = new PlayerSettingsActivity();
                     break;
                 case "chip_folders_settings":
@@ -589,7 +595,12 @@ public class SettingsHelper {
                     fragment = neko_fragment = new TextAnimationSettingsActivity();
                     break;
                 case "ai_settings":
+                case "ai":
                     fragment = neko_fragment = new AiSettingsActivity();
+                    break;
+                case "fonts":
+                case "custom_fonts":
+                    fragment = neko_fragment = new app.exteraless.settings.FontSettingsActivity();
                     break;
                 case "cloud":
                     fragment = neko_fragment = new OpenExteraCloudActivity();
@@ -630,9 +641,12 @@ public class SettingsHelper {
                     fragment = neko_fragment = new app.exteraless.appearance.Md3FabAppearanceActivity();
                     break;
                 case "pillstackweather":
+                case "weather":
                     fragment = neko_fragment = new WeatherSettingsActivity();
                     break;
                 case "iconpacks":
+                case "icon_packs":
+                case "icons":
                     fragment = neko_fragment = new IconPacksActivity();
                     break;
                 case "inline_results":
@@ -644,6 +658,7 @@ public class SettingsHelper {
                     fragment = new app.exteraless.settings.SwipeActionsPreferencesActivity();
                     break;
                 case "app_icons":
+                case "app_icon":
                     fragment = new app.exteraless.appicons.AppIconsActivity();
                     break;
                 case "custom_commands":

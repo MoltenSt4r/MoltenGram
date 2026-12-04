@@ -1711,7 +1711,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                     } else if (position == md3QrShareRow) {
                         cell.setTextAndCheck(getString(R.string.OEAppearanceMd3QrShare), AppearanceConfig.md3QrShare.Bool(), true);
                     } else if (position == freeQrPremiumRow) {
-                        cell.setTextAndValueAndCheck(getString(R.string.OEAppearanceFreeQrPremium), getString(R.string.OEAppearanceFreeQrPremiumDesc), AppearanceConfig.freeQrPremium.Bool(), true, true);
+                        cell.setTextAndCheck(getString(R.string.OEAppearanceFreeQrPremium), AppearanceConfig.freeQrPremium.Bool(), true);
                     } else if (position == md3QrCodeRow) {
                         cell.setTextAndCheck(getString(R.string.OEAppearanceMd3QrCode), AppearanceConfig.md3QrCode.Bool(), md3QrTopRightShapeRow != -1);
                     } else if (position == md3SwitchExpressiveColorsRow) {
@@ -1966,7 +1966,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                     // Иконка слева, подпись под заголовком.
                     TextDetailSettingsCell cell = (TextDetailSettingsCell) holder.itemView;
                     if (position == appNavigationRow) {
-                        cell.setTextAndValueAndIcon(getString(R.string.OEAppearanceNavigation), getString(R.string.OEAppearanceNavigationSub), R.drawable.msg_newphone, true);
+                        cell.setTextAndValueAndIcon(getString(R.string.OEAppearanceNavigation), getString(R.string.OEAppearanceNavigationSub), R.drawable.msg_folders, true);
                     } else if (position == fabStudioRow) {
                         cell.setTextAndValueAndIcon(getString(R.string.OEFabStudioTitle), getString(R.string.OEFabStudioSubtitle), R.drawable.msg_customize, true);
                     } else if (position == appIconRow) {
@@ -1981,13 +1981,13 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                         cell.setTextAndValueAndIcon(getString(R.string.EmojiSets), getString(NekoConfig.useSystemEmoji.Bool()
                                 ? R.string.OEAppearanceUseSystemEmoji : R.string.OEAppearanceEmojiSetsInfo), R.drawable.msg_emoji_smiles, true);
                     } else if (position == pillStackRow) {
-                        cell.setTextAndValueAndIcon(org.telegram.ui.Cells.TextCell.applyNewSpan(getString(R.string.OEAppearancePillStack)), getString(R.string.OEAppearancePillStackInfo), R.drawable.outline_header_search, true);
+                        cell.setTextAndValueAndIcon(org.telegram.ui.Cells.TextCell.applyNewSpan(getString(R.string.OEAppearancePillStack)), getString(R.string.OEAppearancePillStackInfo), R.drawable.msg_view_file, true);
                     } else if (position == playerSettingsRow) {
                         cell.setTextAndValueAndIcon(getString(R.string.OEAppearancePlayerSettings), getString(R.string.OEAppearancePlayerAppearanceHeader), R.drawable.baseline_music_note_outline_24, true);
                     } else if (position == hideElementsRow) {
                         cell.setTextAndValueAndIcon(getString(R.string.OEAppearanceHiding), getString(R.string.OEAppearanceHidingInfo), R.drawable.msg_secret, false);
                     } else if (position == liquidGlassRow) {
-                        cell.setTextAndValueAndIcon(getString(R.string.SG_GlassSettings), getString(R.string.SG_GlassSub), R.drawable.msg_customize, true);
+                        cell.setTextAndValueAndIcon(getString(R.string.SG_GlassSettings), getString(R.string.SG_GlassSub), R.drawable.msg_photo_blur, true);
                     }
                     break;
                 }

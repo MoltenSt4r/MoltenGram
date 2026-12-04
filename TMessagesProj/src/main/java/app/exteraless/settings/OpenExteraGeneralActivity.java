@@ -1404,9 +1404,8 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
                         cell.setTextAndCheck(getString(R.string.OEGeneralUploadBoost),
                                 NekoConfig.uploadBoost.Bool(), true);
                     } else if (position == keepDownloadsOnChatLeaveRow) {
-                        cell.setTextAndValueAndCheck(getString(R.string.OEGeneralKeepDownloadsOnChatLeave),
-                                getString(R.string.OEGeneralKeepDownloadsOnChatLeaveInfo),
-                                GeneralConfig.keepDownloadsOnChatLeave.Bool(), true, true);
+                        cell.setTextAndCheck(getString(R.string.OEGeneralKeepDownloadsOnChatLeave),
+                                GeneralConfig.keepDownloadsOnChatLeave.Bool(), true);
                     } else if (position == translateInSheetRow) {
                         cell.setTextAndCheck(getString(R.string.OEChatsTranslateInSheet),
                                 ChatsConfig.translateInSheet.Bool(), false);
