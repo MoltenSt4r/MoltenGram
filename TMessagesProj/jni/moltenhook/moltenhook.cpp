@@ -80,13 +80,9 @@ jboolean NativeInitialize(JNIEnv *env, jclass) {
     }
 
     int sh_ret = shadowhook_init(SHADOWHOOK_MODE_UNIQUE, false);
-    if (sh_ret != SHADOWHOOK_ERRNO_OK) {
-        int init_err = shadowhook_get_init_errno();
-        if (init_err != SHADOWHOOK_ERRNO_OK) {
-            MH_LOGE("shadowhook_init failed: ret=%d err=%d (%s)",
-                    sh_ret, init_err, shadowhook_to_errmsg(init_err));
-            return JNI_FALSE;
-        }
+    if (sh_ret != 0) {
+        MH_LOGE("shadowhook_init failed: ret=%d", sh_ret);
+        return JNI_FALSE;
     }
 
     if (!EnsureArtHandleLocked()) {
