@@ -37848,6 +37848,11 @@ public class ChatActivity extends BaseFragment implements
                                     presentFragment(new StickersActivity(finalLocFile));
                                 }
                         );
+                    } else if (locFile.getName().toLowerCase().endsWith(app.exteraless.backup.MoltenBackup.EXTENSION)
+                            || fileName.endsWith(app.exteraless.backup.MoltenBackup.EXTENSION)
+                            || locFile.getName().toLowerCase().endsWith(app.exteraless.backup.MoltenBackup.EXTERALESS_EXTENSION)
+                            || fileName.endsWith(app.exteraless.backup.MoltenBackup.EXTERALESS_EXTENSION)) {
+                        app.exteraless.backup.MoltenBackupUi.importFile(getParentActivity(), this, locFile, fileName);
                     } else if (locFile.getName().toLowerCase().endsWith(".nekox-settings.json") || fileName.endsWith(".nekox-settings.json")) {
                         File finalLocFile = locFile;
                         SettingsBackupHelper.importSettings(getParentActivity(), finalLocFile);
@@ -47399,6 +47404,9 @@ public class ChatActivity extends BaseFragment implements
                             R.drawable.msg_sticker, getString(R.string.Import), false, () -> {
                                 presentFragment(new StickersActivity(finalLocFile));
                             });
+                } else if (message.getDocumentName().toLowerCase().endsWith(app.exteraless.backup.MoltenBackup.EXTENSION)
+                        || message.getDocumentName().toLowerCase().endsWith(app.exteraless.backup.MoltenBackup.EXTERALESS_EXTENSION)) {
+                    app.exteraless.backup.MoltenBackupUi.importFile(getParentActivity(), ChatActivity.this, locFile, message.getDocumentName());
                 } else if (message.getDocumentName().toLowerCase().endsWith(".nekox-settings.json")) {
                     File finalLocFile = locFile;
                     SettingsBackupHelper.importSettings(getParentActivity(), finalLocFile);

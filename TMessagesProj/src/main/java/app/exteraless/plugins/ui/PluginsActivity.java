@@ -144,9 +144,7 @@ public class PluginsActivity extends BaseFragment {
                 actionBar.createMenu().addItem(MENU_OTHER, R.drawable.ic_ab_other);
         other.addSubItem(MENU_STORE, R.drawable.menu_shop, getString(R.string.PluginsStoreTitle));
         other.addSubItem(MENU_CHECK_UPDATES, R.drawable.msg_retry, getString(R.string.PluginsStoreUpdate));
-        other.addSubItem(MENU_SORT_PLUGINS, R.drawable.msg_list, getString(R.string.PluginsSort));
-        other.addSubItem(MENU_EXPORT_PLUGINS, R.drawable.msg_shareout, getString(R.string.PluginsExportAll));
-        other.addSubItem(MENU_IMPORT_PLUGINS, R.drawable.msg_download, getString(R.string.PluginsImportAll));
+        addSortSubmenu(other);
         other.addSubItem(MENU_EXPORT_LOGS, R.drawable.msg_share, getString(R.string.PluginsExportLogs));
         other.addSubItem(MENU_CLEAR_LOGS, R.drawable.msg_delete, getString(R.string.PluginsClearLogs));
 
@@ -234,6 +232,51 @@ public class PluginsActivity extends BaseFragment {
                 updateRows();
             });
         }
+    }
+
+    private org.telegram.ui.ActionBar.ActionBarMenuSubItem sortItemName;
+    private org.telegram.ui.ActionBar.ActionBarMenuSubItem sortItemEnabled;
+    private org.telegram.ui.ActionBar.ActionBarMenuSubItem sortItemRecent;
+
+    private void addSortSubmenu(org.telegram.ui.ActionBar.ActionBarMenuItem menu) {
+        final org.telegram.ui.Components.PopupSwipeBackLayout swipeBack = menu.getPopupLayout().getSwipeBack();
+        final org.telegram.ui.ActionBar.ActionBarPopupWindow.ActionBarPopupWindowLayout sortLayout =
+                new org.telegram.ui.ActionBar.ActionBarPopupWindow.ActionBarPopupWindowLayout(menu.getContext(), 0, getResourceProvider());
+        sortLayout.setFitItems(true);
+        org.telegram.ui.ActionBar.ActionBarMenuItem.addItem(sortLayout, R.drawable.msg_arrow_back, getString(R.string.Back), false, getResourceProvider())
+                .setOnClickListener(view -> swipeBack.closeForeground());
+        org.telegram.ui.ActionBar.ActionBarMenuItem.addColoredGap(sortLayout, getResourceProvider());
+        sortItemName = addSortAction(menu, sortLayout, R.string.PluginsSortName, SORT_BY_NAME);
+        sortItemEnabled = addSortAction(menu, sortLayout, R.string.PluginsSortEnabled, SORT_BY_ENABLED);
+        sortItemRecent = addSortAction(menu, sortLayout, R.string.PluginsSortRecent, SORT_BY_RECENT);
+        updateSortChecks();
+        menu.addSwipeBackItem(R.drawable.msg_contacts_name, null, getString(R.string.PluginsSort), sortLayout);
+    }
+
+    private org.telegram.ui.ActionBar.ActionBarMenuSubItem addSortAction(
+            org.telegram.ui.ActionBar.ActionBarMenuItem menu,
+            org.telegram.ui.ActionBar.ActionBarPopupWindow.ActionBarPopupWindowLayout layout,
+            int titleRes,
+            int mode) {
+        final org.telegram.ui.ActionBar.ActionBarMenuSubItem item =
+                org.telegram.ui.ActionBar.ActionBarMenuItem.addItem(layout, 0, getString(titleRes), true, getResourceProvider());
+        item.setOnClickListener(view -> {
+            org.telegram.messenger.ApplicationLoader.applicationContext
+                    .getSharedPreferences("exteraless_plugins_ui", Context.MODE_PRIVATE)
+                    .edit().putInt("sort_mode", mode).apply();
+            updateSortChecks();
+            refreshPlugins(false);
+            updateRows();
+            menu.closeSubMenu();
+        });
+        return item;
+    }
+
+    private void updateSortChecks() {
+        int current = getSortMode();
+        if (sortItemName != null) sortItemName.setChecked(current == SORT_BY_NAME);
+        if (sortItemEnabled != null) sortItemEnabled.setChecked(current == SORT_BY_ENABLED);
+        if (sortItemRecent != null) sortItemRecent.setChecked(current == SORT_BY_RECENT);
     }
 
     private int getSortMode() {

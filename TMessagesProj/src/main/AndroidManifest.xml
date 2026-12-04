@@ -801,10 +801,19 @@
                 <data android:scheme="content"/>
                 <data android:host="*"/>
                 <data android:pathPattern=".*\\.plugin"/>
+                <data android:pathPattern=".*\\..*\\.plugin"/>
                 <data android:pathPattern=".*\\.elyx"/>
+                <data android:pathPattern=".*\\..*\\.elyx"/>
                 <data android:pathPattern=".*\\.eaf"/>
-                <data android:mimeType="application/*"/>
-                <data android:mimeType="text/*"/>
+                <data android:pathPattern=".*\\..*\\.eaf"/>
+                <data android:pathPattern=".*\\.py"/>
+                <data android:pathPattern=".*\\..*\\.py"/>
+                <data android:pathPattern=".*\\.molten"/>
+                <data android:pathPattern=".*\\..*\\.molten"/>
+                <data android:pathPattern=".*\\.extera"/>
+                <data android:pathPattern=".*\\..*\\.extera"/>
+                <data android:pathPattern=".*\\.exteraless\\.json"/>
+                <data android:mimeType="*/*"/>
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>

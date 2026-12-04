@@ -99,12 +99,13 @@ public final class SettingsBackupHelper {
         if ("tor_config".equals(spName)) {
             return SECTION_TOR;
         }
-        if ("shizuku_config".equals(spName) || "moltengram_ota".equals(spName)) {
+        if ("shizuku_config".equals(spName) || "moltengram_ota".equals(spName) || "device_spoof_prefs".equals(spName)) {
             return SECTION_SHIZUKU;
         }
         if ("plugin_store_config".equals(spName) || "exteraless_plugins".equals(spName)
-                || "exteraless_plugins_metadata".equals(spName) || "exteraless_plugin_grants".equals(spName)
-                || "exteraless_plugins_foreign".equals(spName) || (spName != null && spName.startsWith("exteraless_plugin_"))) {
+                || "exteraless_plugins_metadata".equals(spName) || "exteraless_plugins_ui".equals(spName)
+                || (spName != null && spName.startsWith("exteraless_plugin_")
+                    && !"exteraless_plugin_grants".equals(spName) && !"exteraless_plugins_foreign".equals(spName))) {
             return SECTION_PLUGINS;
         }
         if ("media_saved_pos".equals(spName) || "video_subtitles".equals(spName)) {
@@ -128,14 +129,14 @@ public final class SettingsBackupHelper {
     }
 
     private static final Set<String> SAFE_MAINCONFIG_KEYS = new HashSet<>(Arrays.asList(
-            "saveIncomingPhotos", "noSoundHintShowed", "directShareHash",
+            "saveIncomingPhotos", "noSoundHintShowed",
             "useThreeLinesLayout", "archiveHidden", "distanceSystemType",
             "loopStickers", "keepMedia", "noStatusBar", "lastKeepMediaCheckTime",
             "searchMessagesAsListHintShows", "searchMessagesAsListUsed",
             "stickersReorderingHintUsed", "textSelectionHintShows",
             "scheduledOrNoSoundHintShows", "lockRecordAudioVideoHint",
             "disableVoiceAudioEffects", "chatSwipeAction", "ChatSwipeAction",
-            "selectedAutoNightType", "lang_code", "web_restricted_domains2",
+            "selectedAutoNightType", "lang_code",
             "fons_size", "bubbleRadius", "iv_font_size", "allowBigEmoji",
             "useSystemEmoji", "useSystemBoldFont", "forceForumTabs",
             "suggestStickers", "suggestAnimatedEmoji", "repeatMode"
@@ -156,14 +157,7 @@ public final class SettingsBackupHelper {
         JSONObject configJson = new JSONObject();
 
         if (enabledSections == null || enabledSections.contains(SECTION_GENERAL)) {
-            ArrayList<String> userconfig = new ArrayList<>();
-            userconfig.add("saveIncomingPhotos");
-            userconfig.add("passcodeHash");
-            userconfig.add("passcodeType");
-            userconfig.add("autoLockIn");
-            userconfig.add("useFingerprint");
-            spToJSON("userconfing", configJson, userconfig::contains, isCloud);
-
+            // Security: NEVER export userconfing (passcodeHash, session/auth data).
             spToJSON("mainconfig", configJson, SAFE_MAINCONFIG_KEYS::contains, includeApiKeys);
 
             if (!isCloud) {
@@ -185,19 +179,21 @@ public final class SettingsBackupHelper {
 
         if (enabledSections == null || enabledSections.contains(SECTION_SHIZUKU)) {
             spToJSON("shizuku_config", configJson, null, includeApiKeys);
-            spToJSON("moltengram_ota", configJson, null, includeApiKeys);
+            spToJSON("moltengram_ota", configJson, key -> !"lastUpdateCheckTime".equals(key), includeApiKeys);
+            spToJSON("device_spoof_prefs", configJson, null, includeApiKeys);
         }
 
         if (enabledSections == null || enabledSections.contains(SECTION_TOR)) {
-            spToJSON("tor_config", configJson, null, includeApiKeys);
+            spToJSON("tor_config", configJson, key -> includeApiKeys || !isSensitiveTorKey(key), includeApiKeys);
         }
 
         if (enabledSections == null || enabledSections.contains(SECTION_PLUGINS)) {
             spToJSON("plugin_store_config", configJson, null, includeApiKeys);
-            spToJSON(app.exteraless.plugins.PluginsConstants.PREFS_NAME, configJson, null, includeApiKeys);
+            // Security: NEVER export plugin permission grants, crash counters, or foreign keys.
+            spToJSON(app.exteraless.plugins.PluginsConstants.PREFS_NAME, configJson,
+                    key -> !isPluginSecurityKey(key), includeApiKeys);
             spToJSON("exteraless_plugins_metadata", configJson, null, includeApiKeys);
-            spToJSON("exteraless_plugin_grants", configJson, null, includeApiKeys);
-            spToJSON("exteraless_plugins_foreign", configJson, null, includeApiKeys);
+            spToJSON("exteraless_plugins_ui", configJson, null, includeApiKeys);
             try {
                 for (app.exteraless.plugins.Plugin p : app.exteraless.plugins.PluginsController.getInstance().getPluginsSnapshot()) {
                     if (p != null && p.id != null) {
@@ -237,8 +233,7 @@ public final class SettingsBackupHelper {
             if ("nkmrcfg".equals(sp) && isDeviceSpecificPushKey(key)) {
                 continue;
             }
-            if (!includeApiKeys && (key.endsWith("Key") || key.contains("Token") || key.contains("AccountID")
-                    || ("nkmrcfg".equals(sp) && isPrivateAccountMetadataKey(key)))) {
+            if (!includeApiKeys && isSensitiveKey(sp, key)) {
                 continue;
             }
             if (filter != null && !filter.apply(key)) {
@@ -254,6 +249,94 @@ public final class SettingsBackupHelper {
         object.put(sp, jsonConfig);
     }
 
+
+    public static String backupExteralessJson(int indentSpaces, boolean includePersonalData) throws JSONException {
+        JSONObject configJson = new JSONObject();
+        spToJSON("mainconfig", configJson, SAFE_MAINCONFIG_KEYS::contains, includePersonalData);
+        spToJSON("themeconfig", configJson, key -> !"themes2".equals(key), includePersonalData);
+        spToJSON("nkmrcfg", configJson, null, includePersonalData);
+        spToJSON("exteraconfig", configJson, null, includePersonalData);
+        spToJSON("custom_icons", configJson, null, includePersonalData);
+        spToJSON(app.exteraless.pillstack.custom.CustomPillStore.CONFIG_NAME, configJson,
+                key -> !key.startsWith(app.exteraless.pillstack.custom.CustomPillStore.KEY_CACHE_PREFIX)
+                        && (includePersonalData || !app.exteraless.pillstack.custom.CustomPillStore.KEY_SECRETS.equals(key)),
+                includePersonalData);
+        spToJSON("exteraless_notifications", configJson, null, includePersonalData);
+        spToJSON(app.exteraless.plugins.PluginsConstants.PREFS_NAME, configJson,
+                key -> !isPluginSecurityKey(key), includePersonalData);
+        if (includePersonalData) {
+            spToJSON("aiConfig", configJson, key -> !"history".equals(key), true);
+        } else {
+            spToJSON("aiConfig", configJson, key -> !"history".equals(key) && !"services".equals(key), false);
+        }
+        return configJson.toString(indentSpaces);
+    }
+
+    private static boolean isPluginSecurityKey(String key) {
+        if (key == null) return true;
+        String lower = key.toLowerCase(java.util.Locale.ROOT);
+        return key.startsWith(app.exteraless.plugins.PluginsConstants.KEY_PLUGIN_PERMS_PREFIX)
+                || lower.contains("perm")
+                || lower.contains("grant")
+                || lower.contains("safe_mode")
+                || lower.contains("crash");
+    }
+
+    private static boolean isSensitiveTorKey(String key) {
+        if (key == null) return false;
+        String lower = key.toLowerCase(java.util.Locale.ROOT);
+        return lower.contains("bridge") || lower.contains("proxy") || lower.contains("pass") || lower.contains("secret");
+    }
+
+    private static boolean isSensitiveKey(String sp, String key) {
+        if (key == null) return false;
+        String lower = key.toLowerCase(java.util.Locale.ROOT);
+        if (key.endsWith("Key") || lower.contains("apikey") || lower.contains("api_key")
+                || lower.contains("token") || lower.contains("secret")
+                || lower.contains("password") || lower.contains("passcode")
+                || lower.contains("cookie") || lower.contains("accountid")) {
+            return true;
+        }
+        return "nkmrcfg".equals(sp) && isPrivateAccountMetadataKey(key);
+    }
+
+    public static boolean isAllowedBackupSp(String spName) {
+        if (spName == null || spName.isEmpty()) return false;
+        if ("userconfing".equals(spName)
+                || "exteraless_plugin_grants".equals(spName)
+                || "exteraless_plugins_foreign".equals(spName)
+                || "nekocloud".equals(spName)
+                || spName.contains("/") || spName.contains("\\") || spName.contains("..")) {
+            return false;
+        }
+        if ("mainconfig".equals(spName)
+                || "themeconfig".equals(spName)
+                || "nkmrcfg".equals(spName)
+                || "exteraconfig".equals(spName)
+                || "custom_icons".equals(spName)
+                || app.exteraless.pillstack.custom.CustomPillStore.CONFIG_NAME.equals(spName)
+                || "Notifications".equals(spName)
+                || "exteraless_notifications".equals(spName)
+                || "shizuku_config".equals(spName)
+                || "moltengram_ota".equals(spName)
+                || "tor_config".equals(spName)
+                || "device_spoof_prefs".equals(spName)
+                || "plugin_store_config".equals(spName)
+                || app.exteraless.plugins.PluginsConstants.PREFS_NAME.equals(spName)
+                || "exteraless_plugins_metadata".equals(spName)
+                || "exteraless_plugins_ui".equals(spName)
+                || "media_saved_pos".equals(spName)
+                || "video_subtitles".equals(spName)
+                || "aiConfig".equals(spName)) {
+            return true;
+        }
+        if (spName.startsWith(app.exteraless.plugins.PluginsConstants.SETTINGS_PREFS_PREFIX)) {
+            String suffix = spName.substring(app.exteraless.plugins.PluginsConstants.SETTINGS_PREFS_PREFIX.length());
+            return !suffix.isEmpty() && suffix.matches("[a-zA-Z0-9._-]+");
+        }
+        return false;
+    }
+
     public static void importSettings(Context context, File settingsFile) {
         if (context == null || settingsFile == null) return;
         try {
@@ -265,6 +348,10 @@ public final class SettingsBackupHelper {
     }
 
     public static void showImportSectionsDialog(Context context, JsonObject configJson) {
+        showImportSectionsDialog(context, configJson, null);
+    }
+
+    public static void showImportSectionsDialog(Context context, JsonObject configJson, Theme.ResourcesProvider resourceProvider) {
         if (context == null || configJson == null) return;
 
         Set<String> presentSections = new LinkedHashSet<>();
@@ -277,7 +364,7 @@ public final class SettingsBackupHelper {
             return;
         }
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(context);
+        AlertDialog.Builder builder = new AlertDialog.Builder(context, resourceProvider);
         builder.setTitle(getString(R.string.OEBackupImportSectionsTitle));
         builder.setMessage(getString(R.string.OEBackupImportSectionsDesc));
 
@@ -292,7 +379,7 @@ public final class SettingsBackupHelper {
             if (!presentSections.contains(section)) {
                 continue;
             }
-            CheckBoxCell cell = new CheckBoxCell(context, CheckBoxCell.TYPE_CHECK_BOX_DEFAULT, null);
+            CheckBoxCell cell = new CheckBoxCell(context, CheckBoxCell.TYPE_CHECK_BOX_DEFAULT, resourceProvider);
             cell.setBackground(Theme.getSelectorDrawable(false));
             cell.setText(getString(getSectionTitleResId(section)), "", true, false);
             cell.setPadding(LocaleController.isRTL ? dp(16) : dp(8), 0, LocaleController.isRTL ? dp(8) : dp(16), 0);
@@ -375,11 +462,23 @@ public final class SettingsBackupHelper {
 
         for (Map.Entry<String, JsonElement> element : configJson.entrySet()) {
             String spName = element.getKey();
+            if (!isAllowedBackupSp(spName) || element.getValue() == null || !element.getValue().isJsonObject()) {
+                continue;
+            }
             SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences(spName, Activity.MODE_PRIVATE);
             SharedPreferences.Editor editor = preferences.edit();
-            for (Map.Entry<String, JsonElement> config : ((JsonObject) element.getValue()).entrySet()) {
+            for (Map.Entry<String, JsonElement> config : element.getValue().getAsJsonObject().entrySet()) {
                 String key = config.getKey();
+                if (key == null || key.isEmpty()) {
+                    continue;
+                }
+                if ("mainconfig".equals(spName) && !SAFE_MAINCONFIG_KEYS.contains(key)) {
+                    continue;
+                }
                 if ("nkmrcfg".equals(spName) && isDeviceSpecificPushKey(key)) {
+                    continue;
+                }
+                if (app.exteraless.plugins.PluginsConstants.PREFS_NAME.equals(spName) && isPluginSecurityKey(key)) {
                     continue;
                 }
                 if (!config.getValue().isJsonPrimitive()) {
@@ -514,7 +613,7 @@ public final class SettingsBackupHelper {
     public static void backupSettings(Context context, Theme.ResourcesProvider resourceProvider) {
         if (context == null) return;
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(context);
+        AlertDialog.Builder builder = new AlertDialog.Builder(context, resourceProvider);
         builder.setTitle(getString(R.string.OEBackupSectionsTitle));
 
         ScrollView scrollView = new ScrollView(context);

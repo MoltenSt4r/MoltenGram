@@ -1762,10 +1762,29 @@ public class MoltenGramOtaManager {
         showDownloadProgressNotification(progress, update, false, null);
     }
 
+    private long lastDownloadNotifMs = 0L;
+    private int lastDownloadNotifPercent = -1;
+    private boolean lastDownloadNotifPaused = false;
+    private String lastDownloadNotifSubtitle = null;
+
     public void showDownloadProgressNotification(float progress, OtaUpdate update, boolean paused, String customSubtitle) {
         if (update == null || ApplicationLoader.applicationContext == null || !isOtaEnabled()) {
             return;
         }
+        int checkPercent = Math.max(0, Math.min(100, Math.round(progress * 100f)));
+        long now = System.currentTimeMillis();
+        boolean stateChanged = (lastDownloadNotifPercent < 0)
+                || (paused != lastDownloadNotifPaused)
+                || !TextUtils.equals(customSubtitle, lastDownloadNotifSubtitle)
+                || checkPercent == 100;
+        if (!stateChanged && (checkPercent == lastDownloadNotifPercent || (now - lastDownloadNotifMs) < 1500L)) {
+            return;
+        }
+        lastDownloadNotifMs = now;
+        lastDownloadNotifPercent = checkPercent;
+        lastDownloadNotifPaused = paused;
+        lastDownloadNotifSubtitle = customSubtitle;
+
         Context context = ApplicationLoader.applicationContext;
         NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) {
@@ -1836,10 +1855,6 @@ public class MoltenGramOtaManager {
                         .setShortCriticalText(paused ? "Пауза" : (percent + "%"))
                         .addAction(new Notification.Action.Builder(null, toggleLabel, togglePendingIntent).build())
                         .addAction(new Notification.Action.Builder(null, cancelLabel, cancelPendingIntent).build());
-
-                if (appLargeIcon != null) {
-                    builder.setLargeIcon(appLargeIcon);
-                }
 
                 nm.notify(NOTIFICATION_ID_UPDATE, builder.build());
                 return;
@@ -1961,11 +1976,17 @@ public class MoltenGramOtaManager {
                     "MoltenGram Updates",
                     NotificationManager.IMPORTANCE_DEFAULT);
             channel.setDescription("Notifications about new MoltenGram versions");
+            channel.setSound(null, null);
+            channel.enableVibration(false);
+            channel.enableLights(false);
             nm.createNotificationChannel(channel);
         }
     }
 
     public void dismissUpdateNotification() {
+        lastDownloadNotifPercent = -1;
+        lastDownloadNotifMs = 0L;
+        lastDownloadNotifSubtitle = null;
         if (ApplicationLoader.applicationContext == null) {
             return;
         }

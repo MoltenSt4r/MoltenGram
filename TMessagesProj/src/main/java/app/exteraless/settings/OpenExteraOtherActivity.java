@@ -270,24 +270,7 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
     }
 
     private void exportEtgSettings() {
-        Activity activity = getParentActivity();
-        if (activity == null) {
-            return;
-        }
-        AlertDialog.Builder builder = new AlertDialog.Builder(activity, getResourceProvider());
-        builder.setTitle(getString(R.string.OEGeneralExportEtgSettings));
-        builder.setItems(new CharSequence[]{
-                getString(R.string.OEGeneralExportFormatFull),
-                getString(R.string.OEGeneralExportFormatExtera)
-        }, (dialog, which) -> {
-            if (which == 0) {
-                SettingsBackupHelper.backupSettings(activity, getResourceProvider());
-            } else {
-                EtgBackupUi.export(this);
-            }
-        });
-        builder.setNegativeButton(getString(R.string.Cancel), null);
-        showDialog(builder.create());
+        app.exteraless.backup.MoltenBackupUi.showExportChooser(this);
     }
 
     private void openEtgFilePicker() {
@@ -316,30 +299,41 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
         }
         Uri uri = data.getData();
         String name = MediaController.getFileName(uri);
-        boolean json = name != null && name.toLowerCase(Locale.ROOT).endsWith(".json");
+        String lower = name != null ? name.toLowerCase(Locale.ROOT) : "";
+        String ext = app.exteraless.backup.MoltenBackup.EXTENSION;
+        if (lower.endsWith(EtgBackup.EXTENSION)) {
+            ext = EtgBackup.EXTENSION;
+        } else if (lower.endsWith(".plugins.zip")) {
+            ext = ".plugins.zip";
+        } else if (lower.endsWith(".json")) {
+            ext = ".json";
+        }
         File file = new File(AndroidUtilities.getCacheDir(),
-                UUID.randomUUID().toString().replace("-", "") + (json ? ".nekox-settings.json" : EtgBackup.EXTENSION));
+                UUID.randomUUID().toString().replace("-", "") + ext);
         try (InputStream input = ApplicationLoader.applicationContext.getContentResolver().openInputStream(uri)) {
             if (input == null) {
                 return;
             }
             try (OutputStream output = new FileOutputStream(file)) {
-                byte[] buffer = new byte[4096];
+                byte[] buffer = new byte[8192];
+                long total = 0L;
                 int read;
                 while ((read = input.read(buffer)) != -1) {
+                    total += read;
+                    if (total > 64L * 1024 * 1024) {
+                        file.delete();
+                        return;
+                    }
                     output.write(buffer, 0, read);
                 }
                 output.flush();
             }
         } catch (Exception e) {
+            file.delete();
             AlertUtil.showSimpleAlert(getParentActivity(), e);
             return;
         }
-        if (json) {
-            SettingsBackupHelper.importSettings(getParentActivity(), file);
-        } else {
-            EtgBackupUi.confirmImport(this, file);
-        }
+        app.exteraless.backup.MoltenBackupUi.importFile(getParentActivity(), this, file, name);
     }
 
     private void showResetSettingsDialog() {

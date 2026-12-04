@@ -107,7 +107,7 @@ public final class EtgBackup {
 
     public enum Category {
         GENERAL("general", R.string.OEGeneralTitle, "General"),
-        CHATS("chats", R.string.Chats, "Chats"),
+        CHATS("chats", R.string.OpenExteraChats, "Chats"),
         APPEARANCE("appearance", R.string.OEAppearanceTitle, "Appearance"),
         PLAYER("player", R.string.OEPlayerStyleTitle, "Player"),
         GLYPH("glyph", R.string.OEGlyphTitle, "Nothing Glyph"),

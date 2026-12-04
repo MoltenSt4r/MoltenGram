@@ -2234,6 +2234,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     if (app.exteraless.plugins.PluginInstallHelper.handleViewIntent(this, data)) {
                         return true;
                     }
+                    if (app.exteraless.backup.MoltenBackupUi.handleViewIntent(this, data)) {
+                        return true;
+                    }
 
                     final LinkManager linkManager = new LinkManager(this, intentAccount[0], progress, openedTelegram);
                     if (linkManager.handle(data)) {

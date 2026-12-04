@@ -188,8 +188,11 @@ public final class PluginInstallHelper {
                     LocaleController.getString(R.string.PluginsInstallReadError)));
             return true;
         }
+        final File finalFile = PluginsController.getInstance().isBetaImportPyEnabled() && ".py".equals(ext)
+                ? PluginAutoConverter.autoConvertIfNeeded(cached)
+                : cached;
         AndroidUtilities.runOnUIThread(() -> PluginsController.getInstance()
-                .showInstallDialog(null, cached.getAbsolutePath(), false));
+                .showInstallDialog(null, finalFile.getAbsolutePath(), false));
         return true;
     }
 
