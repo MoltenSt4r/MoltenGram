@@ -8,6 +8,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.RectF;
@@ -151,6 +152,9 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     private float expressiveIconX;
     private int expressiveContainerBg;
     private int expressiveActivePillBg;
+    private float expressiveLabelWidth;
+    private final Paint expressivePillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path expressiveClipPath = new Path();
 
     private final SpringAnimation expressiveExpandSpring = new SpringAnimation(this, new FloatPropertyCompat<GlassTabView>("expressiveExpandFactor") {
         @Override
@@ -179,8 +183,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         textView.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
         textView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.CENTER_VERTICAL));
         expressiveExpandSpring.setSpring(new SpringForce()
-                .setStiffness(380f)
-                .setDampingRatio(0.82f));
+                .setStiffness(500f)
+                .setDampingRatio(0.85f));
         expressiveExpandSpring.setMinimumVisibleChange(0.002f);
         expressiveExpandSpring.cancel();
         expressiveExpandFactor = isTabSelected() ? 1f : 0f;
@@ -213,8 +217,11 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         }
         final float clampedExpand = MathUtils.clamp(expandFactor, 0f, 1f);
         final float iconSize = dp(22);
+        final float iconTextGap = dp(8);
+        final float labelW = expressiveLabelWidth > 0f ? expressiveLabelWidth : measureTextWidth(13.5f);
         final float collapsedX = (slotWidth - iconSize) / 2f;
-        final float expandedX = dp(16);
+        final float contentW = iconSize + (labelW > 0f ? iconTextGap + labelW : 0f);
+        final float expandedX = Math.max(dp(16), (slotWidth - contentW) / 2f);
         final float iconX = lerp(collapsedX, expandedX, clampedExpand);
         this.expressiveIconX = iconX;
         if (backupImageView != null) {
@@ -222,9 +229,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         } else {
             imageView.setTranslationX(iconX);
         }
-        final float textSlide = (1f - clampedExpand) * dp(6);
-        textView.setTranslationX(iconX + iconSize + dp(8) - textSlide);
-        final float textAlpha = MathUtils.clamp((clampedExpand - 0.25f) / 0.55f, 0f, 1f);
+        textView.setTranslationX(iconX + iconSize + iconTextGap);
+        final float textAlpha = MathUtils.clamp((clampedExpand - 0.20f) / 0.60f, 0f, 1f);
         textView.setAlpha(textAlpha);
         invalidate();
     }
@@ -232,6 +238,10 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     public void setExpressiveTextMaxWidth(int maxWidthPx) {
         if (mainTabExpressive) {
             textView.setMaxWidth(maxWidthPx <= 0 ? Integer.MAX_VALUE : maxWidthPx);
+            expressiveLabelWidth = measureTextWidth(13.5f);
+            if (maxWidthPx > 0) {
+                expressiveLabelWidth = Math.min(expressiveLabelWidth, maxWidthPx);
+            }
         }
     }
 
@@ -296,8 +306,18 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         }
 
         if (mainTabExpressive && expressiveSlotWidth > 0) {
+            final float pillAlpha = MathUtils.clamp(expressiveExpandFactor, 0f, 1f);
+            final float pillH = getHeight();
+            final float pillR = pillH / 2f;
+            tmpRectF.set(0f, 0f, Math.max(0f, expressiveSlotWidth), pillH);
+            if (pillAlpha > 0.004f) {
+                expressivePillPaint.setColor(Theme.multAlpha(expressiveActivePillBg, pillAlpha));
+                canvas.drawRoundRect(tmpRectF, pillR, pillR, expressivePillPaint);
+            }
             canvas.save();
-            canvas.clipRect(0, 0, Math.max(0f, expressiveSlotWidth), getHeight());
+            expressiveClipPath.rewind();
+            expressiveClipPath.addRoundRect(tmpRectF, pillR, pillR, Path.Direction.CW);
+            canvas.clipPath(expressiveClipPath);
             super.dispatchDraw(canvas);
             canvas.restore();
         } else {
