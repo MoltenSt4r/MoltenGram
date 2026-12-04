@@ -95,6 +95,10 @@ extern "C" __attribute__((used)) int __wrap___android_log_print(int prio, const 
     va_end(ap);
     return ret;
 }
+
+extern "C" __attribute__((used)) bool __wrap__ZN10exterahook6policy16IsRuntimeAllowedEP7_JNIEnvP7_jclass(JNIEnv *, jclass) {
+    return true;
+}
 #endif
 
 extern "C" JNIEXPORT jstring Java_org_telegram_messenger_Utilities_getHookInitLog(JNIEnv *env, jclass clazz) {

@@ -58,37 +58,6 @@ object IconPacksConfig {
     @JvmField
     val useSystemIconShape = addConfig("OEIconPacksSystemShape", ConfigItem.configTypeBool, false)
 
-    /** Локальный вариативный набор Material Symbols: 0=Outlined, 1=Rounded, 2=Sharp. */
-    @JvmField
-    val materialSymbolsStyle = addConfig("OEMaterialSymbolsStyle", ConfigItem.configTypeInt, 1)
-
-    @JvmField
-    val materialSymbolsFill = addConfig("OEMaterialSymbolsFill", ConfigItem.configTypeBool, false)
-
-    @JvmField
-    val materialSymbolsWeight = addConfig("OEMaterialSymbolsWeight", ConfigItem.configTypeInt, 400)
-
-    @JvmField
-    val materialSymbolsGrade = addConfig("OEMaterialSymbolsGrade", ConfigItem.configTypeInt, 0)
-
-    @JvmField
-    val materialSymbolsOpticalSize = addConfig("OEMaterialSymbolsOpticalSize", ConfigItem.configTypeInt, 24)
-
-    @JvmStatic
-    fun materialSymbolsStyle(): Int = materialSymbolsStyle.Int()
-
-    @JvmStatic
-    fun materialSymbolsFill(): Boolean = materialSymbolsFill.Bool()
-
-    @JvmStatic
-    fun materialSymbolsWeight(): Int = materialSymbolsWeight.Int()
-
-    @JvmStatic
-    fun materialSymbolsGrade(): Int = materialSymbolsGrade.Int()
-
-    @JvmStatic
-    fun materialSymbolsOpticalSize(): Int = materialSymbolsOpticalSize.Int()
-
     @JvmStatic
     fun useSystemIconShape(): Boolean = useSystemIconShape.Bool()
 

@@ -39,8 +39,6 @@ public final class BaseIconPacks {
     public static final int BASE_REMIX = 2;
     /** Halloween Icon Set. */
     public static final int BASE_HALLOWEEN = 3;
-    /** Local Material Symbols Variable Icon Font. */
-    public static final int BASE_MATERIAL_SYMBOLS = 4;
 
     /**
      * Сколько put-ов exteraGram пропущено: их базовых drawable нет в нашем дереве, и
@@ -69,14 +67,14 @@ public final class BaseIconPacks {
             if (value == BASE_HALLOWEEN && !app.exteraless.appearance.AppearanceConfig.halloweenTheme()) {
                 return BASE_DEFAULT;
             }
-            return value == BASE_SOLAR || value == BASE_REMIX || value == BASE_HALLOWEEN || value == BASE_MATERIAL_SYMBOLS ? value : BASE_DEFAULT;
+            return value == BASE_SOLAR || value == BASE_REMIX || value == BASE_HALLOWEEN ? value : BASE_DEFAULT;
         } catch (Throwable t) {
             return BASE_DEFAULT;
         }
     }
 
     public static void setSelected(int type) {
-        if (type != BASE_DEFAULT && type != BASE_SOLAR && type != BASE_REMIX && type != BASE_HALLOWEEN && type != BASE_MATERIAL_SYMBOLS) {
+        if (type != BASE_DEFAULT && type != BASE_SOLAR && type != BASE_REMIX && type != BASE_HALLOWEEN) {
             type = BASE_DEFAULT;
         }
         NaConfig.INSTANCE.getIconReplacements().setConfigInt(type);
@@ -93,9 +91,6 @@ public final class BaseIconPacks {
         if (type == BASE_HALLOWEEN) {
             return "Halloween";
         }
-        if (type == BASE_MATERIAL_SYMBOLS) {
-            return "Material Symbols";
-        }
         return org.telegram.messenger.LocaleController.getString(R.string.Default);
     }
 
@@ -109,9 +104,6 @@ public final class BaseIconPacks {
         }
         if (type == BASE_HALLOWEEN) {
             return "Telegram";
-        }
-        if (type == BASE_MATERIAL_SYMBOLS) {
-            return "Google (Local Variable)";
         }
         return "Telegram";
     }
@@ -139,7 +131,7 @@ public final class BaseIconPacks {
      */
     public static int getIcon(int resId) {
         int selected = getSelected();
-        if (selected == BASE_DEFAULT || selected == BASE_MATERIAL_SYMBOLS) {
+        if (selected == BASE_DEFAULT) {
             SparseIntArray defMap = getDef();
             return defMap == null ? resId : defMap.get(resId, resId);
         }

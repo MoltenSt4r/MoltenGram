@@ -186,12 +186,10 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
             getString(R.string.Default),
             getString(R.string.IconReplacementSolar),
             getString(R.string.IconReplacementRemix),
-            "Material Symbols",
     }, new int[]{
             app.exteraless.icons.BaseIconPacks.BASE_DEFAULT,
             app.exteraless.icons.BaseIconPacks.BASE_SOLAR,
             app.exteraless.icons.BaseIconPacks.BASE_REMIX,
-            app.exteraless.icons.BaseIconPacks.BASE_MATERIAL_SYMBOLS,
     }, null));
     private final AbstractConfigCell switchStyleRow = cellGroup.appendCell(new ConfigCellSelectBox("SwitchStyle", NaConfig.INSTANCE.getSwitchStyle(), new String[]{
             getString(R.string.Default),

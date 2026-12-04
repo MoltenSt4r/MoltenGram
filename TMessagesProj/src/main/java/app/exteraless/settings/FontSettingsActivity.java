@@ -327,7 +327,7 @@ public class FontSettingsActivity extends BaseNekoSettingsActivity {
                     return new RecyclerListView.Holder(makeSlider(0, 100, getString(R.string.CustomFontsAxisRoundness), "0", "100",
                             v -> { CustomFontManager.setGsfHeaderRoundness(v); onFontChanged(false); }));
                 case TYPE_SLIDER_H_GRAD:
-                    return new RecyclerListView.Holder(makeSlider(0, 100, getString(R.string.MaterialSymbolsGrade), "0", "100",
+                    return new RecyclerListView.Holder(makeSlider(0, 100, getString(R.string.CustomFontsAxisGrade), "0", "100",
                             v -> { CustomFontManager.setGsfHeaderGrade(v); onFontChanged(false); }));
                 case TYPE_SLIDER_H_WDTH:
                     return new RecyclerListView.Holder(makeSlider(50, 150, getString(R.string.CustomFontsAxisWidth), "50%", "150%",
@@ -345,7 +345,7 @@ public class FontSettingsActivity extends BaseNekoSettingsActivity {
                     return new RecyclerListView.Holder(makeSlider(0, 100, getString(R.string.CustomFontsAxisRoundness), "0", "100",
                             v -> { CustomFontManager.setGsfBodyRoundness(v); onFontChanged(false); }));
                 case TYPE_SLIDER_B_GRAD:
-                    return new RecyclerListView.Holder(makeSlider(0, 100, getString(R.string.MaterialSymbolsGrade), "0", "100",
+                    return new RecyclerListView.Holder(makeSlider(0, 100, getString(R.string.CustomFontsAxisGrade), "0", "100",
                             v -> { CustomFontManager.setGsfBodyGrade(v); onFontChanged(false); }));
                 case TYPE_SLIDER_B_WDTH:
                     return new RecyclerListView.Holder(makeSlider(50, 150, getString(R.string.CustomFontsAxisWidth), "50%", "150%",

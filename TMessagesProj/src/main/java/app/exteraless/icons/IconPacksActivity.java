@@ -44,8 +44,6 @@ public class IconPacksActivity extends BaseNekoSettingsActivity {
     private int baseDefaultRow;
     private int baseSolarRow;
     private int baseRemixRow;
-    private int baseMaterialSymbolsRow;
-    private int materialSymbolsSettingsRow;
     private int baseHalloweenRow;
     private int basePacksDividerRow;
 
@@ -90,8 +88,6 @@ public class IconPacksActivity extends BaseNekoSettingsActivity {
         baseDefaultRow = addRow("iconPackBaseDefault");
         baseSolarRow = addRow("iconPackBaseSolar");
         baseRemixRow = addRow("iconPackBaseRemix");
-        baseMaterialSymbolsRow = addRow("iconPackBaseMaterialSymbols");
-        materialSymbolsSettingsRow = addRow("iconPackMaterialSymbolsSettings");
         baseHalloweenRow = app.exteraless.appearance.AppearanceConfig.halloweenTheme() ? addRow("iconPackBaseHalloween") : -1;
         basePacksDividerRow = addRow();
 
@@ -165,13 +161,9 @@ public class IconPacksActivity extends BaseNekoSettingsActivity {
     @SuppressWarnings("deprecation")
     @Override
     protected void onItemClick(View view, int position, float x, float y) {
-        if (position == materialSymbolsSettingsRow) {
-            presentFragment(new MaterialSymbolsSettingsActivity());
-            return;
-        } else if (position == baseDefaultRow || position == baseSolarRow || position == baseRemixRow || position == baseMaterialSymbolsRow || position == baseHalloweenRow) {
+        if (position == baseDefaultRow || position == baseSolarRow || position == baseRemixRow || position == baseHalloweenRow) {
             int type = position == baseSolarRow ? BaseIconPacks.BASE_SOLAR
                     : position == baseRemixRow ? BaseIconPacks.BASE_REMIX
-                    : position == baseMaterialSymbolsRow ? BaseIconPacks.BASE_MATERIAL_SYMBOLS
                     : position == baseHalloweenRow ? BaseIconPacks.BASE_HALLOWEEN
                     : BaseIconPacks.BASE_DEFAULT;
             if (type == BaseIconPacks.getSelected()) {
@@ -179,7 +171,7 @@ public class IconPacksActivity extends BaseNekoSettingsActivity {
             }
             BaseIconPacks.setSelected(type);
             if (listAdapter != null) {
-                int count = (baseHalloweenRow != -1 ? baseHalloweenRow : materialSymbolsSettingsRow) - baseDefaultRow + 1;
+                int count = (baseHalloweenRow != -1 ? baseHalloweenRow : baseRemixRow) - baseDefaultRow + 1;
                 listAdapter.notifyItemRangeChanged(baseDefaultRow, count);
             }
             applyIconPackReload();
@@ -540,23 +532,16 @@ public class IconPacksActivity extends BaseNekoSettingsActivity {
                     org.telegram.ui.Cells.TextRadioCell cell = (org.telegram.ui.Cells.TextRadioCell) holder.itemView;
                     int type = position == baseSolarRow ? BaseIconPacks.BASE_SOLAR
                             : position == baseRemixRow ? BaseIconPacks.BASE_REMIX
-                            : position == baseMaterialSymbolsRow ? BaseIconPacks.BASE_MATERIAL_SYMBOLS
                             : position == baseHalloweenRow ? BaseIconPacks.BASE_HALLOWEEN
                             : BaseIconPacks.BASE_DEFAULT;
-                    boolean isLast = baseHalloweenRow != -1 && position == baseHalloweenRow;
+                    boolean isLast = baseHalloweenRow != -1 ? position == baseHalloweenRow : position == baseRemixRow;
                     cell.setTextAndValueAndCheck(BaseIconPacks.getName(type), BaseIconPacks.getAuthor(type),
                             BaseIconPacks.getSelected() == type, false, !isLast);
                     break;
                 }
                 case TYPE_TEXT: {
                     TextCell cell = (TextCell) holder.itemView;
-                    if (position == materialSymbolsSettingsRow) {
-                        String summary = MaterialSymbolsRenderer.getStyleName(IconPacksConfig.materialSymbolsStyle())
-                                + " · w" + IconPacksConfig.materialSymbolsWeight()
-                                + (IconPacksConfig.materialSymbolsFill() ? " · Fill" : "");
-                        cell.setTextAndValueAndIcon(getString(R.string.MaterialSymbolsCustomize), summary, R.drawable.msg_customize, baseHalloweenRow != -1);
-                        cell.setColors(Theme.key_windowBackgroundWhiteBlueIcon, Theme.key_windowBackgroundWhiteBlueButton);
-                    } else if (position == installRow) {
+                    if (position == installRow) {
                         cell.setTextAndIcon(getString(R.string.IconPackInstall), R.drawable.msg_add, true);
                         cell.setColors(Theme.key_windowBackgroundWhiteBlueIcon, Theme.key_windowBackgroundWhiteBlueButton);
                     } else if (position == createRow) {
@@ -588,13 +573,13 @@ public class IconPacksActivity extends BaseNekoSettingsActivity {
         public int getItemViewType(int position) {
             if (position == basePacksHeaderRow || position == enableHeaderRow || position == packsHeaderRow) {
                 return TYPE_HEADER;
-            } else if (position == baseDefaultRow || position == baseSolarRow || position == baseRemixRow || position == baseMaterialSymbolsRow || position == baseHalloweenRow) {
+            } else if (position == baseDefaultRow || position == baseSolarRow || position == baseRemixRow || position == baseHalloweenRow) {
                 return TYPE_RADIO;
             } else if (position == basePacksDividerRow) {
                 return TYPE_SHADOW;
             } else if (position == enableDividerRow || position == packsDividerRow) {
                 return TYPE_INFO_PRIVACY;
-            } else if (position == materialSymbolsSettingsRow || position == installRow || position == createRow
+            } else if (position == installRow || position == createRow
                     || (editingRow != -1 && position == editingRow)) {
                 return TYPE_TEXT;
             } else if (editingDividerRow != -1 && position == editingDividerRow) {

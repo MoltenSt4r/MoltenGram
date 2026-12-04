@@ -389,7 +389,9 @@ if (EXTERA_HOOK_EMBEDDED AND (ANDROID_ABI STREQUAL "arm64-v8a" OR ANDROID_ABI ST
             lsplant::lsplant
             lsplant::dex_builder_static
             shadowhook::shadowhook)
-    target_link_options(${NATIVE_LIB} PRIVATE -Wl,--wrap=__android_log_print)
+    target_link_options(${NATIVE_LIB} PRIVATE
+            -Wl,--wrap=__android_log_print
+            -Wl,--wrap=_ZN10exterahook6policy16IsRuntimeAllowedEP7_JNIEnvP7_jclass)
 endif()
 
 #if (${ANDROID_ABI} STREQUAL "x86" OR ${ANDROID_ABI} STREQUAL "x86_64")

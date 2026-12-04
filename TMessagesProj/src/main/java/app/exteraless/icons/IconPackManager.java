@@ -95,7 +95,6 @@ public class IconPackManager {
             resolvedCache.evictAll();
             missing.clear();
         }
-        MaterialSymbolsRenderer.getInstance().clearCache();
     }
 
     /** Перечитывает список активных паков (в фоне) и сбрасывает кэши. */
@@ -188,12 +187,6 @@ public class IconPackManager {
                                          int density, @Nullable Resources.Theme theme) {
         if (resources == null || resId == 0) {
             return null;
-        }
-        if (BaseIconPacks.getSelected() == BaseIconPacks.BASE_MATERIAL_SYMBOLS) {
-            Drawable ms = MaterialSymbolsRenderer.getInstance().getDrawable(resources, resId, density, theme);
-            if (ms != null) {
-                return ms;
-            }
         }
         int mapped = BaseIconPacks.getIcon(resId);
         if (mapped == resId || mapped == 0) {

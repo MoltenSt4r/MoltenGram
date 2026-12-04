@@ -11952,15 +11952,7 @@
     <string name="SpeechToTextLiveCaptions">Live Captions</string>
     <string name="SpeechToTextLiveCaptionsOn">Enabled</string>
     <string name="SpeechToTextLiveCaptionsOff">Disabled</string>
-    <string name="MaterialSymbolsTitle">Material Symbols</string>
-    <string name="MaterialSymbolsCustomize">Customize Material Symbols</string>
-    <string name="MaterialSymbolsPreview">Live Preview</string>
-    <string name="MaterialSymbolsStyle">Style</string>
-    <string name="MaterialSymbolsAxes">Variable Axes</string>
-    <string name="MaterialSymbolsFill">Filled (FILL)</string>
-    <string name="MaterialSymbolsWeight">Weight (wght)</string>
-    <string name="MaterialSymbolsGrade">Grade (GRAD)</string>
-    <string name="MaterialSymbolsOpticalSize">Optical Size (opsz)</string>
+    <string name="CustomFontsAxisGrade">Grade (GRAD)</string>
     <string name="CustomFontsTitle">Fonts &amp; Google Sans Flex</string>
     <string name="CustomFontsInfo">Custom .ttf/.otf fonts and Google Sans Flex variable axes</string>
     <string name="CustomFontsHeadersSection">Headers &amp; Titles</string>
