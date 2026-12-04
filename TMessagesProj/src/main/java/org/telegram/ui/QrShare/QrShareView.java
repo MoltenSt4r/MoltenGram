@@ -2,8 +2,6 @@ package org.telegram.ui.QrShare;
 
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.helpers.remote.EmojiHelper;
-import app.exteraless.appearance.AppearanceConfig;
-import app.exteraless.appearance.Md3AvatarShapes;
 import android.graphics.PixelFormat;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
@@ -40,7 +38,6 @@ import android.view.animation.AnimationUtils;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -53,7 +50,6 @@ import org.telegram.tgnet.tl.TL_stars;
 import org.telegram.ui.Components.StaticLayoutEx;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BackDrawable;
-import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.SettingsSearchCell;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.RLottieDrawable;
@@ -477,7 +473,7 @@ public class QrShareView extends View {
         chipText.setCallback(this);
         chipText.setGravity(Gravity.LEFT);
 
-        scene = colorScene(AppearanceConfig.md3QrCode() ? MONET_COLOR : DEFAULT_COLOR);
+        scene = colorScene(DEFAULT_COLOR);
         rimLightColor = rimLightFor(scene.edge);
         if (baseLink != null) {
             rebuildCodes();
@@ -643,12 +639,7 @@ public class QrShareView extends View {
         return ColorUtils.LABToColor(lab[0], lab[1], lab[2]);
     }
 
-    static final int MONET_COLOR = 0;
     private static int[] DEEP_CENTER, DEEP_EDGE, DEEP_QR;
-
-    private static boolean isMonetBackdrop(int i) {
-        return i == MONET_COLOR && Backdrops.NAMES != null && Backdrops.NAMES.length > 0 && "Monet".equals(Backdrops.NAMES[0]);
-    }
 
     private static void buildDeep() {
         if (DEEP_CENTER != null) return;
@@ -657,34 +648,19 @@ public class QrShareView extends View {
         DEEP_EDGE = new int[n];
         DEEP_QR = new int[n];
         for (int i = 0; i < n; i++) {
-            if (isMonetBackdrop(i)) {
-                int c1 = AppearanceConfig.resolveThemeToken("a1_800", 0xFF1C1B1F);
-                int c2 = AppearanceConfig.resolveThemeToken("a1_900", 0xFF141218);
-                DEEP_CENTER[i] = c1;
-                DEEP_EDGE[i] = c2;
-                int qrC = AppearanceConfig.resolveThemeToken("a1_600", Theme.getColor(Theme.key_featuredStickers_addButton));
-                DEEP_QR[i] = qrC;
-            } else {
-                DEEP_CENTER[i] = deepen(Backdrops.CENTER[i], false);
-                DEEP_EDGE[i] = deepen(Backdrops.EDGE[i], true);
-                DEEP_QR[i] = contrastMatchedQr(DEEP_CENTER[i], DEEP_EDGE[i]);
-            }
+            DEEP_CENTER[i] = deepen(Backdrops.CENTER[i], false);
+            DEEP_EDGE[i] = deepen(Backdrops.EDGE[i], true);
+            DEEP_QR[i] = contrastMatchedQr(DEEP_CENTER[i], DEEP_EDGE[i]);
         }
     }
 
     private static int deepCenter(int i) {
-        if (isMonetBackdrop(i)) {
-            return AppearanceConfig.resolveThemeToken("a1_800", 0xFF1C1B1F);
-        }
         if (i == TUNED_COLOR) return DEFAULT_TOP;
         buildDeep();
         return DEEP_CENTER[i];
     }
 
     private static int deepEdge(int i) {
-        if (isMonetBackdrop(i)) {
-            return AppearanceConfig.resolveThemeToken("a1_900", 0xFF141218);
-        }
         if (i == TUNED_COLOR) return DEFAULT_BOTTOM;
         buildDeep();
         return DEEP_EDGE[i];
@@ -709,23 +685,9 @@ public class QrShareView extends View {
     static final int DEFAULT_TOP = 0xFF3FB1FF, DEFAULT_BOTTOM = 0xFF166ACE, DEFAULT_QR = 0xFF0075F1; // as tuned by the user 2026-10-15
 
     private Scene colorScene(int i) {
-        if (isMonetBackdrop(i) && !AppearanceConfig.md3QrCode() && !AppearanceConfig.md3QrShare() && DEFAULT_COLOR >= 0 && DEFAULT_COLOR != i) {
-            i = DEFAULT_COLOR;
-        }
         final Scene s = new Scene();
         s.type = SCENE_COLOR;
         s.index = i;
-        if (isMonetBackdrop(i)) {
-            int c1 = AppearanceConfig.resolveThemeToken("a1_800", 0xFF1C1B1F);
-            int c2 = AppearanceConfig.resolveThemeToken("a1_900", 0xFF141218);
-            s.center = c1;
-            s.edge = c2;
-            s.qr = AppearanceConfig.resolveThemeToken("a1_600", Theme.getColor(Theme.key_featuredStickers_addButton));
-            s.pattern = 0;
-            s.vertical = true;
-            buildShaders(s);
-            return s;
-        }
         if (i == TUNED_COLOR) {
             // Neon Blue: sky blue on top, a deeper saturated blue at the bottom
             s.center = DEFAULT_TOP;
@@ -1986,12 +1948,7 @@ public class QrShareView extends View {
 
     private float cardW() {return getWidth() * 0.745f;}
 
-    private float cardH() {
-        if (AppearanceConfig.md3QrCode()) {
-            return cardW();
-        }
-        return cardW() * lerp(1.07f, 1f, tempK);
-    } // temporary link: no username line, a square card
+    private float cardH() {return cardW() * lerp(1.07f, 1f, tempK);} // temporary link: no username line, a square card
 
     // ---- temporary link (no public username and the phone hidden): the code leads to a contact token, valid for
     // minutes and replaced by the server when it expires (see QrShareServer); a square card without the caption
@@ -3679,10 +3636,6 @@ public class QrShareView extends View {
     // --- card
 
     private int qrColor() {
-        if (app.exteraless.appearance.AppearanceConfig.md3QrCode()) {
-            int customColor = app.exteraless.appearance.AppearanceConfig.getMd3QrColor();
-            if (customColor != 0) return customColor;
-        }
         if (scene == null) return Color.BLACK;
         if (wave < 1f && oldScene != null) {
             // the code takes the new colour as the wave front passes the card centre
@@ -3911,111 +3864,59 @@ public class QrShareView extends View {
         }
     }
 
-    private Drawable moltenCenterLogo;
-
-    private void drawCenterMoltenLogo(Canvas c, float lcx, float lcy, float lr, int centerBg) {
-        fill.setColor(centerBg);
-        c.drawCircle(lcx, lcy, lr, fill);
-        try {
-            if (moltenCenterLogo == null) {
-                Drawable dLogo = d(R.drawable.exteraless_notification);
-                if (dLogo == null) {
-                    dLogo = d(R.drawable.notification);
-                }
-                moltenCenterLogo = dLogo;
-            }
-            if (moltenCenterLogo != null) {
-                moltenCenterLogo.setColorFilter(new PorterDuffColorFilter(AppearanceConfig.contrastOnAccent(centerBg), PorterDuff.Mode.SRC_IN));
-                int lpad = Math.round(lr * 0.24f);
-                moltenCenterLogo.setBounds(Math.round(lcx - lr + lpad), Math.round(lcy - lr + lpad), Math.round(lcx + lr - lpad), Math.round(lcy + lr - lpad));
-                moltenCenterLogo.draw(c);
-            }
-        } catch (Exception ignore) {}
-    }
-
     private void drawCardInner(Canvas c, int w) {
         final float cw = cardW(), ch = cardH(), left = (w - cw) / 2f, top = cardTop();
         rect.set(left, top, left + cw, top + ch);
-        final boolean md3 = AppearanceConfig.md3QrShare();
-        final boolean md3Code = AppearanceConfig.md3QrCode();
-        final int cardBg;
-        if (md3Code) {
-            cardBg = Color.WHITE;
-        } else if (md3) {
-            cardBg = Theme.getColor(Theme.key_windowBackgroundWhite) | 0xFF000000;
-        } else {
-            cardBg = Color.WHITE;
-        }
-        cardPaint.setColor(cardBg);
+        cardPaint.setColor(Color.WHITE);
         // a soft lift tinted with the scene (darkened QR colour), not grey: 6% alpha, 24dp blur, 4dp drop (was black 13%, 18dp, 6dp)
         drawCardShadow(c, rect, cardShadowColorFor(qrColor()));
-        final float cardRadius = md3 ? dp(28) : dp(30);
-        Path shapePath = null;
-        if (md3Code) {
-            shapePath = Md3AvatarShapes.INSTANCE.getShapePath(Md3AvatarShapes.SHAPE_COOKIE_4, left, top, cw, ch);
-        }
-        if (shapePath != null) {
-            c.drawPath(shapePath, cardPaint);
-            c.save();
-            c.clipPath(shapePath);
-        } else {
-            c.drawRoundRect(rect, cardRadius, cardRadius, cardPaint);
-            c.save();
-            path.rewind();
-            path.addRoundRect(rect, cardRadius, cardRadius, Path.Direction.CW);
-            c.clipPath(path);
-        }
+        c.drawRoundRect(rect, dp(30), dp(30), cardPaint);
         qr.setCardBounds(left, top, left + cw, top + ch);
-        final int color = org.telegram.messenger.TelegramQRCodeWriter.ensureQrContrast(qrColor(), cardBg);
-        final float qs = cw * 0.70f, ql = left + (cw - qs) / 2f, qt = md3Code ? (top + (ch - qs) / 2f) : (top + lerp(cw * 0.12f, (cw - qs) / 2f, tempK)); // centred in the square
+        final int color = qrColor();
+        final float qs = cw * 0.70f, ql = left + (cw - qs) / 2f, qt = top + lerp(cw * 0.12f, (cw - qs) / 2f, tempK); // centred in the square
         qr.setColor(color);
         qr.draw(c, ql, qt, qs);
-        // logo: MoltenGram logo in all QR themes with high contrast against the center circle
+        // logo: a qr-coloured circle with the white flying plane on top, as on the stock QR screen
         final float lr = qr.logoSize(qs) / 2f, lcx = ql + qs / 2f, lcy = qt + qs / 2f;
-        if (md3Code) {
-            int centerBg = org.telegram.messenger.TelegramQRCodeWriter.ensureQrContrast(
-                    AppearanceConfig.resolveThemeToken("a1_600", Theme.getColor(Theme.key_featuredStickers_addButton)),
-                    cardBg);
-            drawCenterMoltenLogo(c, lcx, lcy, lr, centerBg);
-        } else {
-            final float lp = 1f; // logo: part of the card (scales with it)
-            final float ls = elemScale(lp);
-            if (lp > 0.004f) {
+        final float bp = qr.buildProgress();
+        final float lp = 1f; // logo: part of the card (scales with it)
+        final float ls = elemScale(lp);
+        if (lp > 0.004f) {
+            c.save();
+            c.scale(ls, ls, lcx, lcy);
+            if (lp < 1f) c.saveLayerAlpha(lcx - lr - 2, lcy - lr - 2, lcx + lr + 2, lcy + lr + 2, (int) (255 * lp));
+            fill.setColor(color);
+            c.drawCircle(lcx, lcy, lr, fill);
+            // the plane flies in from the circle's bottom-left (0.55 r), 0.5 → 1, clipped to the circle; lands by ~400 ms
+            final long be = qr.buildElapsedMs();
+            final float pu = sharing || be == Long.MAX_VALUE ? 1f : be < 0 ? 0f : Utilities.clamp01(be / 500f);
+            final float pe = pu >= 1f ? 1f : 1f - (float) Math.pow(1f - pu, 3) + 0.015f * (float) Math.sin(Math.PI * pu) * pu; // ≤ 2% settle
+            if (pe > 0.004f) {
                 c.save();
-                c.scale(ls, ls, lcx, lcy);
-                if (lp < 1f) c.saveLayerAlpha(lcx - lr - 2, lcy - lr - 2, lcx + lr + 2, lcy + lr + 2, (int) (255 * lp));
-                fill.setColor(color);
-                c.drawCircle(lcx, lcy, lr, fill);
-                // Stock Telegram flying plane animation when custom MD3 QR is disabled
-                final long be = qr.buildElapsedMs();
-                final float pu = sharing || be == Long.MAX_VALUE ? 1f : be < 0 ? 0f : Utilities.clamp01(be / 500f);
-                final float pe = pu >= 1f ? 1f : 1f - (float) Math.pow(1f - pu, 3) + 0.015f * (float) Math.sin(Math.PI * pu) * pu;
-                if (pe > 0.004f) {
-                    c.save();
-                    logoClip.rewind();
-                    logoClip.addCircle(lcx, lcy, lr, Path.Direction.CW);
-                    c.clipPath(logoClip);
-                    final float off = (1f - Math.min(1f, pe)) * lr * 0.55f, psc = 0.5f + 0.5f * pe;
-                    c.translate(-off, off);
-                    c.scale(psc, psc, lcx, lcy);
-                    if (sharing && logoOptimal != null) {
-                        rect3.set(lcx - lr, lcy - lr, lcx + lr, lcy + lr);
-                        c.drawBitmap(logoOptimal, null, rect3, logoOptimalPaint);
-                    } else {
-                        logo.setAlpha((int) (255 * Utilities.clamp01(pu * 2f)));
-                        logo.setBounds((int) (lcx - lr), (int) (lcy - lr), (int) (lcx + lr), (int) (lcy + lr));
-                        logo.draw(c);
-                        logo.setAlpha(255);
-                    }
-                    c.restore();
+                logoClip.rewind();
+                logoClip.addCircle(lcx, lcy, lr, Path.Direction.CW);
+                c.clipPath(logoClip);
+                final float off = (1f - Math.min(1f, pe)) * lr * 0.55f, psc = 0.5f + 0.5f * pe;
+                c.translate(-off, off);
+                c.scale(psc, psc, lcx, lcy);
+                if (sharing && logoOptimal != null) {
+                    // a shared image takes the plane's best frame, not the one the animation is at
+                    rect3.set(lcx - lr, lcy - lr, lcx + lr, lcy + lr);
+                    c.drawBitmap(logoOptimal, null, rect3, logoOptimalPaint);
+                } else {
+                    logo.setAlpha((int) (255 * Utilities.clamp01(pu * 2f)));
+                    logo.setBounds((int) (lcx - lr), (int) (lcy - lr), (int) (lcx + lr), (int) (lcy + lr));
+                    logo.draw(c);
+                    logo.setAlpha(255);
                 }
-                if (lp < 1f) c.restore();
                 c.restore();
             }
+            if (lp < 1f) c.restore();
+            c.restore();
         }
         // username: stock layout (condensed bold, "@" glyph drawable, 30/25/19dp until it fits)
         final StaticLayout name = nameLayout((int) cw);
-        if (name != null && !md3Code) {
+        if (name != null) {
             nameTextPaint.setColor(color);
             nameAt.setColorFilter(tint(color));
             final float textH = (nameTextPaint.descent() - nameTextPaint.ascent()) * name.getLineCount();
@@ -4049,20 +3950,6 @@ public class QrShareView extends View {
                 c.restore();
             }
             if (burst) emitNameBurst(nx, ny);
-        }
-        c.restore();
-        if (md3Code && name != null) {
-            final int extNameColor = !Theme.isCurrentThemeDark() ? 0xE6000000 : Color.WHITE;
-            nameTextPaint.setColor(extNameColor);
-            if (nameAt != null) {
-                nameAt.setColorFilter(new PorterDuffColorFilter(extNameColor, PorterDuff.Mode.SRC_IN));
-            }
-            final float nx = left + (cw - name.getWidth()) / 2f;
-            final float ny = top + ch + dp(14);
-            c.save();
-            c.translate(nx, ny);
-            name.draw(c);
-            c.restore();
         }
         // drawn over the card in its own transform like the code's particles (no clip: they rise over the QR and off it)
         if (!sharing && nbN > 0) drawNameBurst(c, color);
@@ -4348,7 +4235,7 @@ public class QrShareView extends View {
                 fill.setAlpha((int) (0xF7 * fa));
                 c.drawRect(shatterRect, fill);
             }
-            drawFreeContent(c, rect, Theme_multAlpha(scene != null ? org.telegram.messenger.TelegramQRCodeWriter.ensureQrContrast(qrColor(), Color.WHITE) : Color.BLACK, 1f - shU));
+            drawFreeContent(c, rect, Theme_multAlpha(scene != null ? qrColor() : Color.BLACK, 1f - shU));
             c.restore();
             invalidate();
         }
@@ -4407,7 +4294,7 @@ public class QrShareView extends View {
             }
         }
         final int onGlass = light ? 0xE6000000 : 0xF2FFFFFF;
-        final int onFill = scene != null ? org.telegram.messenger.TelegramQRCodeWriter.ensureQrContrast(qrColor(), Color.WHITE) : Color.BLACK;
+        final int onFill = scene != null ? qrColor() : Color.BLACK;
         // glass side: the old (fee) text until the free text has fully swept in; then the free text (burnt part)
         c.save();
         path.rewind();
@@ -5366,61 +5253,34 @@ public class QrShareView extends View {
         final float cy = insetTop + ActionBar.getCurrentActionBarHeight() / 2f;
         closeRect.set(dp(29) - dp(20), cy - dp(20), dp(29) + dp(20), cy + dp(20));
         final float es = elemScale(uiK);
-        final boolean md3 = AppearanceConfig.md3QrShare();
-        final boolean light = scene != null && scene.light;
         c.save();
         c.scale(es, es, closeRect.centerX(), closeRect.centerY());
-        if (md3) {
-            int btnBg = Theme.getColor(Theme.key_windowBackgroundWhite);
-            fill.setColor(btnBg);
-            fill.setAlpha(255);
-            c.drawRoundRect(closeRect, dp(20), dp(20), fill);
-            drawRipple(c, RP_CLOSE, closeRect, light);
-            icClose.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-            c.save();
-            c.translate(closeRect.centerX() - icClose.getIntrinsicWidth() / 2f, cy - icClose.getIntrinsicHeight() / 2f);
-            icClose.draw(c);
-            c.restore();
-        } else {
-            glassButton = true;
-            drawGlass(c, closeRect, dp(20), light, 1f);
-            glassButton = false;
-            drawRipple(c, RP_CLOSE, closeRect, light);
-            icClose.setColor(glassIconColor());
-            c.save();
-            c.translate(closeRect.centerX() - icClose.getIntrinsicWidth() / 2f, cy - icClose.getIntrinsicHeight() / 2f);
-            icClose.draw(c);
-            c.restore();
-        }
+        glassButton = true;
+        drawGlass(c, closeRect, dp(20), scene != null && scene.light, 1f);
+        glassButton = false;
+        drawRipple(c, RP_CLOSE, closeRect, scene != null && scene.light);
+        icClose.setColor(glassIconColor());
+        c.save();
+        c.translate(closeRect.centerX() - icClose.getIntrinsicWidth() / 2f, cy - icClose.getIntrinsicHeight() / 2f);
+        icClose.draw(c);
+        c.restore();
         c.restore();
         // "Scan QR" pill on the right (mirrors the close button's inset), same glass; the scanner grows out of it
         if (!scanHidden) {
+            final boolean light = scene != null && scene.light;
             scanText.setTextSize(dp(14)); // Roboto Medium 14
             final float pw = dp(12) + dp(20) + dp(6) + scanText.measureText(scanLabel) + dp(14);
             scanRect.set(getWidth() - dp(9) - pw, cy - dp(20), getWidth() - dp(9), cy + dp(20));
             c.save();
             c.scale(es, es, scanRect.centerX(), scanRect.centerY());
-            if (md3) {
-                int btnBg = Theme.getColor(Theme.key_featuredStickers_addButton);
-                int fgColor = AppearanceConfig.contrastOnAccent(btnBg);
-                fill.setColor(btnBg);
-                fill.setAlpha(255);
-                c.drawRoundRect(scanRect, dp(20), dp(20), fill);
-                drawRipple(c, RP_SCAN, scanRect, light);
-                icon(c, icScan, scanRect.left + dp(12) + dp(10), cy, dp(20), fgColor, 1f);
-                scanText.setColor(fgColor);
-                final Paint.FontMetrics fm = scanText.getFontMetrics();
-                c.drawText(scanLabel, scanRect.left + dp(12) + dp(20) + dp(6), cy - (fm.ascent + fm.descent) / 2f, scanText);
-            } else {
-                glassButton = true;
-                drawGlass(c, scanRect, dp(20), light, 1f);
-                glassButton = false;
-                drawRipple(c, RP_SCAN, scanRect, light);
-                icon(c, icScan, scanRect.left + dp(12) + dp(10), cy, dp(20), glassIconColor(), 1f);
-                scanText.setColor(glassIconColor());
-                final Paint.FontMetrics fm = scanText.getFontMetrics();
-                c.drawText(scanLabel, scanRect.left + dp(12) + dp(20) + dp(6), cy - (fm.ascent + fm.descent) / 2f, scanText);
-            }
+            glassButton = true;
+            drawGlass(c, scanRect, dp(20), light, 1f);
+            glassButton = false;
+            drawRipple(c, RP_SCAN, scanRect, light);
+            icon(c, icScan, scanRect.left + dp(12) + dp(10), cy, dp(20), glassIconColor(), 1f);
+            scanText.setColor(glassIconColor());
+            final Paint.FontMetrics fm = scanText.getFontMetrics();
+            c.drawText(scanLabel, scanRect.left + dp(12) + dp(20) + dp(6), cy - (fm.ascent + fm.descent) / 2f, scanText);
             c.restore();
         }
     }
@@ -5477,60 +5337,32 @@ public class QrShareView extends View {
         saveRect.set(w - dp(42) - br, cy - br, w - dp(42) + br, cy + br);
         tabsRect.set(w / 2f - dp(72), cy - dp(20), w / 2f + dp(72), cy + dp(20));
         final float bs = lerp(0.6f, 1f, sa) * elemScale(uiK); // side buttons scale out as the island expands (and in with the open)
-        final boolean md3Share = app.exteraless.appearance.AppearanceConfig.md3QrShare();
         if (a > 0) {
             c.save();
             c.scale(bs * shareScale, bs * shareScale, shareRect.centerX(), cy);
-            if (md3Share) {
-                int btnColor = Theme.getColor(Theme.key_featuredStickers_addButton);
-                int fgColor = AppearanceConfig.contrastOnAccent(btnColor);
-                fill.setColor(btnColor);
-                fill.setAlpha((int) (255 * a));
-                c.drawRoundRect(shareRect, dp(20), dp(20), fill);
-                drawRipple(c, RP_SHARE, shareRect, light);
-                icon(c, icShare, shareRect.centerX(), cy, dp(22), fgColor, a);
-            } else {
-                glassButton = true;
-                drawGlass(c, shareRect, dp(20), light, a);
-                glassButton = false;
-                drawRipple(c, RP_SHARE, shareRect, light);
-                icon(c, icShare, shareRect.centerX(), cy, dp(22), glassIconColor(), a);
-            }
+            glassButton = true;
+            drawGlass(c, shareRect, dp(20), light, a);
+            glassButton = false;
+            drawRipple(c, RP_SHARE, shareRect, light);
+            icon(c, icShare, shareRect.centerX(), cy, dp(22), glassIconColor(), a);
             c.restore();
             // download: the QR to the gallery (same glass, size and ripple as share; collapses with the bar)
             c.save();
             c.scale(bs * mscale, bs * mscale, saveRect.centerX(), cy);
-            if (md3Share) {
-                int btnColor = Theme.getColor(Theme.key_featuredStickers_addButton);
-                int fgColor = AppearanceConfig.contrastOnAccent(btnColor);
-                fill.setColor(btnColor);
-                fill.setAlpha((int) (255 * a));
-                c.drawRoundRect(saveRect, dp(20), dp(20), fill);
-                drawRipple(c, RP_SAVE, saveRect, light);
-                icon(c, icDownload, saveRect.centerX(), cy, dp(24), fgColor, a);
-            } else {
-                glassButton = true;
-                drawGlass(c, saveRect, dp(20), light, a);
-                glassButton = false;
-                drawRipple(c, RP_SAVE, saveRect, light);
-                icon(c, icDownload, saveRect.centerX(), cy, dp(24), glassIconColor(), a);
-            }
+            glassButton = true;
+            drawGlass(c, saveRect, dp(20), light, a);
+            glassButton = false;
+            drawRipple(c, RP_SAVE, saveRect, light);
+            icon(c, icDownload, saveRect.centerX(), cy, dp(24), glassIconColor(), a);
             c.restore();
         }
         if (!island || ma <= 0 || !themeEditable) return;
         final float ts = elemScale(uiK) * mscale;
         c.save();
         c.scale(ts, ts, tabsRect.centerX(), tabsRect.centerY());
-        if (md3Share) {
-            int tabBgColor = Theme.getColor(Theme.key_windowBackgroundWhite);
-            fill.setColor(tabBgColor);
-            fill.setAlpha((int) (255 * ma));
-            c.drawRoundRect(tabsRect, dp(20), dp(20), fill);
-        } else {
-            glassButton = true;
-            drawGlass(c, tabsRect, dp(20), light, ma);
-            glassButton = false;
-        }
+        glassButton = true;
+        drawGlass(c, tabsRect, dp(20), light, ma);
+        glassButton = false;
         final float seg = tabsRect.width() / 3f;
         c.save();
         path.rewind();
@@ -5543,7 +5375,7 @@ public class QrShareView extends View {
         c.restore();
         final Drawable[] icons = tabIcons;
         for (int i = 0; i < 3; i++) {
-            icon(c, icons[i], tabsRect.left + seg * (i + 0.5f), cy, dp(i == 1 ? 24.5f : 22), md3Share ? Theme.getColor(Theme.key_windowBackgroundWhiteBlackText) : glassIconColor(), ma); // the smile glyph is optically smaller
+            icon(c, icons[i], tabsRect.left + seg * (i + 0.5f), cy, dp(i == 1 ? 24.5f : 22), glassIconColor(), ma); // the smile glyph is optically smaller
         }
         c.restore();
     }
@@ -5633,41 +5465,23 @@ public class QrShareView extends View {
             cascadeAt = AnimationUtils.currentAnimationTimeMillis();
         }
         if (mc < 0.05f) cascadeFired = false;
-        final boolean md3Share = AppearanceConfig.md3QrShare();
         sheetLift = mc;
         liftThis = true;
-        if (md3Share) {
-            fill.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
-            fill.setAlpha((int) (255 * mc));
-            c.drawRoundRect(islandRect, rad, rad, fill);
-            if (mc > 0.4f) {
-                float handleW = dp(32);
-                float handleH = dp(4);
-                float handleY = islandRect.top + dp(10);
-                float handleX = islandRect.centerX() - handleW / 2f;
-                fill.setColor(Theme.getColor(Theme.key_sheet_scrollUp));
-                fill.setAlpha((int) (180 * mc));
-                c.drawRoundRect(handleX, handleY, handleX + handleW, handleY + handleH, dp(2), dp(2), fill);
-            }
-            liftThis = false;
-            glassSheet = false;
+        drawGlass(c, islandRect, rad, light && mc < 0.5f, 1f);
+        liftThis = false;
+        glassSheet = false;
+        // a distinct, lighter layer: a light tint of the backdrop's own hue (+ the glass white) ~ +12%
+        final int shade = scene != null ? scene.shade : 0x40000000;
+        fill.setColor(shade);
+        fill.setAlpha((int) (Color.alpha(shade) * mc));
+        if (mc > 0.5f) {
+            // over the same grown body as the glass (see drawGlass)
+            final float gin = Math.min(0f, dpf2(RimTune.g[RimTune.SHEET][RimTune.INSET]));
+            rect2.set(islandRect);
+            rect2.inset(gin, gin);
+            c.drawRoundRect(rect2, rad - gin, rad - gin, fill);
         } else {
-            drawGlass(c, islandRect, rad, light && mc < 0.5f, 1f);
-            liftThis = false;
-            glassSheet = false;
-            // a distinct, lighter layer: a light tint of the backdrop's own hue (+ the glass white) ~ +12%
-            final int shade = scene != null ? scene.shade : 0x40000000;
-            fill.setColor(shade);
-            fill.setAlpha((int) (Color.alpha(shade) * mc));
-            if (mc > 0.5f) {
-                // over the same grown body as the glass (see drawGlass)
-                final float gin = Math.min(0f, dpf2(RimTune.g[RimTune.SHEET][RimTune.INSET]));
-                rect2.set(islandRect);
-                rect2.inset(gin, gin);
-                c.drawRoundRect(rect2, rad - gin, rad - gin, fill);
-            } else {
-                c.drawRoundRect(islandRect, rad, rad, fill);
-            }
+            c.drawRoundRect(islandRect, rad, rad, fill);
         }
         // the island's icons stay put and fade as the island opens (no tabs inside the sheet)
         final float ia = 1f - Utilities.clamp01(mc / 0.35f);

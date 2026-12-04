@@ -160,11 +160,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
     private int md3DictationRow;
     private int mediaGroupCarouselRow;
     private int qrHeaderRow;
-    private int md3QrShareRow;
     private int freeQrPremiumRow;
-    private int md3QrCodeRow;
-    private int md3QrTopRightShapeRow;
-    private int md3QrBottomLeftShapeRow;
     private int qrDividerRow;
     private boolean md3Expanded;
     private int iosGroupRow;
@@ -363,11 +359,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
 
         // 8. QR Code
         qrHeaderRow = addRow("qrHeader");
-        md3QrShareRow = addRow("md3QrShare");
         freeQrPremiumRow = addRow("freeQrPremium");
-        md3QrCodeRow = addRow("md3QrCode");
-        md3QrTopRightShapeRow = AppearanceConfig.md3QrCode() ? addRow("md3QrTopRightShape") : -1;
-        md3QrBottomLeftShapeRow = AppearanceConfig.md3QrCode() ? addRow("md3QrBottomLeftShape") : -1;
         qrDividerRow = addRow();
     }
 
@@ -1035,6 +1027,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
             return;
         } else if (position == md3QrScannerRow) {
             AppearanceConfig.md3QrScanner.setConfigBool(!AppearanceConfig.md3QrScanner.Bool());
+            org.telegram.ui.QrShare.QrGlass.clearCache();
             rebuildAllAndSelf(view, AppearanceConfig.md3QrScanner.Bool());
             return;
         } else if (position == md3DictationRow) {
@@ -1047,41 +1040,12 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
             return;
         } else if (position == qrHeaderRow) {
             return;
-        } else if (position == md3QrShareRow) {
-            boolean enabled = AppearanceConfig.md3QrShare.toggleConfigBool();
-            org.telegram.ui.QrShare.QrGlass.clearCache();
-            if (view instanceof TextCheckCell) {
-                ((TextCheckCell) view).setChecked(enabled);
-            }
-            rebuildAll();
-            return;
         } else if (position == freeQrPremiumRow) {
             boolean enabled = AppearanceConfig.freeQrPremium.toggleConfigBool();
             if (view instanceof TextCheckCell) {
                 ((TextCheckCell) view).setChecked(enabled);
             }
             rebuildAll();
-            return;
-        } else if (position == md3QrCodeRow) {
-            boolean enabled = AppearanceConfig.md3QrCode.toggleConfigBool();
-            org.telegram.ui.QrShare.QrGlass.clearCache();
-            if (view instanceof TextCheckCell) {
-                ((TextCheckCell) view).setChecked(enabled);
-            }
-            rebuildRowsAndNotify();
-            rebuildAll();
-            return;
-        } else if (position == md3QrTopRightShapeRow) {
-            LocaleController.LocaleInfo locale = LocaleController.getInstance().getCurrentLocaleInfo();
-            boolean isRu = locale != null && locale.shortName != null && locale.shortName.toLowerCase().startsWith("ru");
-            CharSequence[] shapeNames = isRu ? Md3AvatarShapesActivity.SHAPE_NAMES_RU : Md3AvatarShapes.SHAPE_NAMES;
-            showSelector(position, getString(R.string.OEAppearanceMd3QrTopRightShape), shapeNames, AppearanceConfig.md3QrTopRightShape, null);
-            return;
-        } else if (position == md3QrBottomLeftShapeRow) {
-            LocaleController.LocaleInfo locale = LocaleController.getInstance().getCurrentLocaleInfo();
-            boolean isRu = locale != null && locale.shortName != null && locale.shortName.toLowerCase().startsWith("ru");
-            CharSequence[] shapeNames = isRu ? Md3AvatarShapesActivity.SHAPE_NAMES_RU : Md3AvatarShapes.SHAPE_NAMES;
-            showSelector(position, getString(R.string.OEAppearanceMd3QrBottomLeftShape), shapeNames, AppearanceConfig.md3QrBottomLeftShape, null);
             return;
         } else if (position == iosGroupRow) {
             iosExpanded = !iosExpanded;
@@ -1710,12 +1674,8 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                         cell.setTextAndCheck(getString(R.string.OEAppearanceIosChatHeader), AppearanceConfig.iosChatHeader.Bool(), true);
                     } else if (position == customThemesRow) {
                         cell.setTextAndCheck(getString(R.string.OEAppearanceCustomThemes), AppearanceConfig.customThemes.Bool(), false);
-                    } else if (position == md3QrShareRow) {
-                        cell.setTextAndCheck(getString(R.string.OEAppearanceMd3QrShare), AppearanceConfig.md3QrShare.Bool(), true);
                     } else if (position == freeQrPremiumRow) {
-                        cell.setTextAndCheck(getString(R.string.OEAppearanceFreeQrPremium), AppearanceConfig.freeQrPremium.Bool(), true);
-                    } else if (position == md3QrCodeRow) {
-                        cell.setTextAndCheck(getString(R.string.OEAppearanceMd3QrCode), AppearanceConfig.md3QrCode.Bool(), md3QrTopRightShapeRow != -1);
+                        cell.setTextAndCheck(getString(R.string.OEAppearanceFreeQrPremium), AppearanceConfig.freeQrPremium.Bool(), false);
                     } else if (position == md3SwitchExpressiveColorsRow) {
                         cell.setTextAndCheck(getString(R.string.OEAppearanceSwitchExpressiveColors), AppearanceConfig.switchExpressiveColors(), true);
                     } else if (position == separateHeadersRow) {
@@ -1904,18 +1864,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                                 ? "Material 3"
                                 : (AppearanceConfig.iosNavigationBarStyle.Bool() ? "iOS" : getString(R.string.Default)));
                         cell.setTextAndValue(getString(R.string.OEAppearanceNavBarStyle), name, true);
-                    } else if (position == md3QrTopRightShapeRow) {
-                        LocaleController.LocaleInfo locale = LocaleController.getInstance().getCurrentLocaleInfo();
-                        boolean isRu = locale != null && locale.shortName != null && locale.shortName.toLowerCase().startsWith("ru");
-                        CharSequence[] shapeNames = isRu ? Md3AvatarShapesActivity.SHAPE_NAMES_RU : Md3AvatarShapes.SHAPE_NAMES;
-                        int shapeIndex = clamp(AppearanceConfig.md3QrTopRightShape(), shapeNames.length);
-                        cell.setTextAndValue(getString(R.string.OEAppearanceMd3QrTopRightShape), shapeNames[shapeIndex], true);
-                    } else if (position == md3QrBottomLeftShapeRow) {
-                        LocaleController.LocaleInfo locale = LocaleController.getInstance().getCurrentLocaleInfo();
-                        boolean isRu = locale != null && locale.shortName != null && locale.shortName.toLowerCase().startsWith("ru");
-                        CharSequence[] shapeNames = isRu ? Md3AvatarShapesActivity.SHAPE_NAMES_RU : Md3AvatarShapes.SHAPE_NAMES;
-                        int shapeIndex = clamp(AppearanceConfig.md3QrBottomLeftShape(), shapeNames.length);
-                        cell.setTextAndValue(getString(R.string.OEAppearanceMd3QrBottomLeftShape), shapeNames[shapeIndex], false);
+
                     } else if (position == titleTextRow) {
                         CharSequence[] v = titleTextOptions();
                         int titleText = clamp(AppearanceConfig.titleText.Int(), v.length);
@@ -2101,9 +2050,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                     || position == tabTitleStyleRow || position == startupFolderRow || position == hideStoriesRow
                     || position == tabCounterRow || position == titleTextRow
                     || position == chipFoldersRow || position == md3AvatarShapesRow
-                    || position == md3SwitchRow || position == navBarStyleRow || position == monetContrastRow
-                    || position == md3QrTopRightShapeRow
-                    || position == md3QrBottomLeftShapeRow) {
+                    || position == md3SwitchRow || position == navBarStyleRow || position == monetContrastRow) {
                 return TYPE_SETTINGS;
             }
             return TYPE_CHECK;
@@ -2338,6 +2285,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         AppearanceConfig.md3Player.setConfigBool(enable);
         AppearanceConfig.md3MiniPlayer.setConfigBool(enable);
         AppearanceConfig.md3QrScanner.setConfigBool(enable);
+        org.telegram.ui.QrShare.QrGlass.clearCache();
         AppearanceConfig.md3Dictation.setConfigBool(enable);
         AppearanceConfig.mediaGroupCarousel.setConfigBool(enable);
         onM3ListItemsChanged();

@@ -149,6 +149,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     private float expressiveSlotWidth;
     private float expressiveExpandFactor;
     private float expressiveIconX;
+    private int expressiveContainerBg;
+    private int expressiveActivePillBg;
 
     private final SpringAnimation expressiveExpandSpring = new SpringAnimation(this, new FloatPropertyCompat<GlassTabView>("expressiveExpandFactor") {
         @Override
@@ -170,13 +172,15 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     private void applyMainTabsExpressiveToolbar() {
         mainTabExpressive = true;
         textView.setVisibility(VISIBLE);
-        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f);
+        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
+        textView.setTypeface(AndroidUtilities.bold());
         textView.setIncludeFontPadding(false);
+        textView.setSingleLine(true);
         textView.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
         textView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.CENTER_VERTICAL));
         expressiveExpandSpring.setSpring(new SpringForce()
-                .setStiffness(340f)
-                .setDampingRatio(0.85f));
+                .setStiffness(380f)
+                .setDampingRatio(0.82f));
         expressiveExpandSpring.setMinimumVisibleChange(0.002f);
         expressiveExpandSpring.cancel();
         expressiveExpandFactor = isTabSelected() ? 1f : 0f;
@@ -187,7 +191,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         } else {
             imageView.setLayoutParams(LayoutHelper.createFrame(22, 22, Gravity.LEFT | Gravity.CENTER_VERTICAL));
         }
-        setExpressiveLayoutState(dp(44), expressiveExpandFactor);
+        setExpressiveLayoutState(dp(48), expressiveExpandFactor);
     }
 
     public boolean isMainTabExpressive() {
@@ -218,8 +222,9 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         } else {
             imageView.setTranslationX(iconX);
         }
-        textView.setTranslationX(iconX + iconSize + dp(8));
-        final float textAlpha = MathUtils.clamp((clampedExpand - 0.35f) / 0.55f, 0f, 1f);
+        final float textSlide = (1f - clampedExpand) * dp(6);
+        textView.setTranslationX(iconX + iconSize + dp(8) - textSlide);
+        final float textAlpha = MathUtils.clamp((clampedExpand - 0.25f) / 0.55f, 0f, 1f);
         textView.setAlpha(textAlpha);
         invalidate();
     }
@@ -285,7 +290,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         }
 
         final float hasCounter = (usePremiumCounter ? 1f : isHasCounterAnimator.getFloatValue()) * attachScale;
-        final boolean saveLayer = hasCounter > 0;
+        final boolean saveLayer = hasCounter > 0 && !mainTabExpressive;
         if (saveLayer) {
             canvas.saveLayer(0, 0, viewWidth, getHeight(), null);
         }
@@ -317,7 +322,13 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             );
 
             canvas.scale(hasCounter, hasCounter, cx, cy);
-            canvas.drawRoundRect(tmpRectF, rOuter, rOuter, Theme.PAINT_CLEAR);
+            if (mainTabExpressive) {
+                final float sel = MathUtils.clamp(expressiveExpandFactor, 0f, 1f);
+                paintCounterBackground.setColor(ColorUtils.blendARGB(expressiveContainerBg, expressiveActivePillBg, sel));
+                canvas.drawRoundRect(tmpRectF, rOuter, rOuter, paintCounterBackground);
+            } else {
+                canvas.drawRoundRect(tmpRectF, rOuter, rOuter, Theme.PAINT_CLEAR);
+            }
             tmpRectF.inset(gap, gap);
 
             if (usePremiumCounter) {
@@ -426,6 +437,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         if (mainTabExpressive) {
             int[] ex = new int[4];
             MainTabsUiHelper.resolveExpressiveColors(resourcesProvider, ex);
+            expressiveContainerBg = ex[0];
+            expressiveActivePillBg = ex[1];
             colorDefault = ex[3];
             colorSelected = ex[2];
             colorSelectedText = ex[2];
@@ -441,6 +454,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         if (mainTabExpressive) {
             int[] ex = new int[4];
             MainTabsUiHelper.resolveExpressiveColors(resourcesProvider, ex);
+            expressiveContainerBg = ex[0];
+            expressiveActivePillBg = ex[1];
             if (colorDefault != ex[3] || colorSelected != ex[2] || colorSelectedText != ex[2]) {
                 updateColorsLottie();
             }
@@ -743,6 +758,9 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
     @Override
     public float measureTextWidth(float textSizeDp) {
+        if (mainTabExpressive) {
+            return textView.getPaint().measureText(textView.getText().toString());
+        }
         if (scaledTextPaint == null) {
             scaledTextPaint = new TextPaint(defaultTextPaint);
         }

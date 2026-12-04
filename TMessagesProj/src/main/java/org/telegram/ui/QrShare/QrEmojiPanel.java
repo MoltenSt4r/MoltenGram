@@ -353,7 +353,7 @@ public class QrEmojiPanel extends FrameLayout implements NotificationCenter.Noti
     public void setHeaderColor(int color) {
         if (headerColor == color) return;
         headerColor = color;
-        if (AppearanceConfig.md3QrShare()) return;
+        if (AppearanceConfig.md3QrScanner()) return;
         for (int i = 0; i < grid.getChildCount(); i++) {
             final View v = grid.getChildAt(i);
             if (v instanceof Header) ((Header) v).title.setTextColor(color);
@@ -747,7 +747,7 @@ public class QrEmojiPanel extends FrameLayout implements NotificationCenter.Noti
         Header(Context context) {
             super(context);
             title = new TextView(context);
-            if (AppearanceConfig.md3QrShare()) {
+            if (AppearanceConfig.md3QrScanner()) {
                 title.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader));
             } else {
                 title.setTextColor(headerColor);
@@ -775,7 +775,7 @@ public class QrEmojiPanel extends FrameLayout implements NotificationCenter.Noti
 
         void set(@Nullable String text, boolean locked) {
             title.setText(text != null ? text.replace('\n', ' ') : null);
-            if (AppearanceConfig.md3QrShare()) {
+            if (AppearanceConfig.md3QrScanner()) {
                 title.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader));
             } else {
                 title.setTextColor(headerColor);
@@ -877,7 +877,7 @@ public class QrEmojiPanel extends FrameLayout implements NotificationCenter.Noti
             content.setGravity(Gravity.CENTER_VERTICAL);
             content.setPadding(dp(TABS_PAD_DP), 0, dp(TABS_PAD_DP), 0);
             addView(content, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            if (AppearanceConfig.md3QrShare()) {
+            if (AppearanceConfig.md3QrScanner()) {
                 circle.setColor(Theme.getColor(Theme.key_featuredStickers_addButton));
             } else {
                 circle.setColor(TAB_ACTIVE_COLOR);
@@ -903,7 +903,7 @@ public class QrEmojiPanel extends FrameLayout implements NotificationCenter.Noti
                 return;
             }
             selected = index;
-            if (AppearanceConfig.md3QrShare()) {
+            if (AppearanceConfig.md3QrScanner()) {
                 circle.setColor(Theme.getColor(Theme.key_featuredStickers_addButton));
             } else {
                 circle.setColor(TAB_ACTIVE_COLOR);
@@ -951,7 +951,7 @@ public class QrEmojiPanel extends FrameLayout implements NotificationCenter.Noti
 
         @Override
         public void draw(@NonNull Canvas canvas) {
-            if (AppearanceConfig.md3QrShare()) {
+            if (AppearanceConfig.md3QrScanner()) {
                 bgPaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
                 bgPaint.setAlpha(230);
                 canvas.drawRect(getScrollX(), 0, getScrollX() + getWidth(), getHeight(), bgPaint);
@@ -959,7 +959,7 @@ public class QrEmojiPanel extends FrameLayout implements NotificationCenter.Noti
                 if (underDraw != null) underDraw.draw(canvas, getScrollX(), 0, getScrollX() + getWidth(), getHeight());
             }
             super.draw(canvas);
-            if (!AppearanceConfig.md3QrShare()) {
+            if (!AppearanceConfig.md3QrScanner()) {
                 if (overDraw != null) overDraw.draw(canvas, getScrollX(), 0, getScrollX() + getWidth(), getHeight());
             }
         }
@@ -1034,7 +1034,7 @@ public class QrEmojiPanel extends FrameLayout implements NotificationCenter.Noti
             final int l = (int) (getWidth() / 2f - s / 2f), t = (int) (getHeight() / 2f - s / 2f);
             final Drawable d = emoji != null ? emoji : icon;
             if (d != null) {
-                if (icon != null && AppearanceConfig.md3QrShare()) {
+                if (icon != null && AppearanceConfig.md3QrScanner()) {
                     boolean isSel = tabs != null && tabs.selected == tabIndex;
                     int accentBg = Theme.getColor(Theme.key_featuredStickers_addButton);
                     int onAccent = AppearanceConfig.contrastOnAccent(accentBg);

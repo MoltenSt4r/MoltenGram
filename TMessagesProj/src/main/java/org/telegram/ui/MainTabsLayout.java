@@ -1311,8 +1311,8 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
     private int expressiveIconSlotPx;
     private int expressiveGapPx;
-    private int expressiveMaxExtraPx;
     private float[] expressiveLabelWidths;
+    private float[] expressiveTabExtras;
 
     private final Paint expressiveContainerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint expressiveStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -1354,14 +1354,15 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
     {
         expressivePillLeftSpring.setSpring(new SpringForce()
-                .setStiffness(340f)
-                .setDampingRatio(0.85f));
+                .setStiffness(380f)
+                .setDampingRatio(0.82f));
         expressivePillLeftSpring.setMinimumVisibleChange(0.5f);
         expressivePillRightSpring.setSpring(new SpringForce()
-                .setStiffness(340f)
-                .setDampingRatio(0.85f));
+                .setStiffness(380f)
+                .setDampingRatio(0.82f));
         expressivePillRightSpring.setMinimumVisibleChange(0.5f);
         expressiveStrokePaint.setStyle(Paint.Style.STROKE);
+        expressiveStrokePaint.setStrokeWidth(AndroidUtilities.dpf2(0.75f));
     }
 
     public void updateExpressiveColors() {
@@ -1370,6 +1371,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         expressiveContainerPaint.setColor(colors[0]);
         expressiveContainerPaint.clearShadowLayer();
         expressivePillPaint.setColor(colors[1]);
+        expressiveStrokePaint.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(colors[3], 24));
         expressiveColorsInitialized = true;
         for (int i = 0; i < getChildCount(); i++) {
             final View child = getChildAt(i);
@@ -1405,8 +1407,6 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
     private void measureExpressiveToolbar(int widthMeasureSpec, int heightMeasureSpec) {
         final int fullW = MeasureSpec.getSize(widthMeasureSpec);
-        final int fabReserve = dp(20 + AppearanceConfig.fabSize() + 8) - dp(12);
-        final int availW = Math.max(dp(180), fullW - Math.max(0, fabReserve));
         final int height = MeasureSpec.getSize(heightMeasureSpec);
         final int tabHeight = Math.max(0, height - getPaddingTop() - getPaddingBottom());
         final int childCount = getChildCount();
@@ -1414,21 +1414,25 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         if (expressiveLabelWidths == null || expressiveLabelWidths.length < childCount) {
             expressiveLabelWidths = new float[childCount];
         }
+        if (expressiveTabExtras == null || expressiveTabExtras.length < childCount) {
+            expressiveTabExtras = new float[childCount];
+        }
 
         int visibleCount = 0;
-        int maxTextPx = 0;
+        float maxLabelPx = 0f;
         for (int a = 0; a < childCount; a++) {
             final View child = getChildAt(a);
             if (!isViewVisible(child)) {
                 expressiveLabelWidths[a] = 0f;
+                expressiveTabExtras[a] = 0f;
                 continue;
             }
             float w = 0f;
             if (child instanceof GlassTabView) {
-                w = ((GlassTabView) child).measureTextWidth(13f);
+                w = ((GlassTabView) child).measureTextWidth(13.5f);
             }
             expressiveLabelWidths[a] = w;
-            maxTextPx = Math.max(maxTextPx, (int) Math.ceil(w));
+            maxLabelPx = Math.max(maxLabelPx, (float) Math.ceil(w));
             visibleCount++;
         }
         visibleChildCount = visibleCount;
@@ -1439,68 +1443,64 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             return;
         }
 
+        // Exact Skipii / Material 3 Expressive pill geometry:
+        // Active pill = 16dp start + 22dp icon + 8dp gap + labelW + 16dp end = 62dp + labelW
+        final int pillChrome = dp(62);
         final int padH = getPaddingLeft() + getPaddingRight();
-        int iconSlot = visibleCount <= 3 ? dp(62) : (visibleCount == 4 ? dp(54) : dp(44));
-        int gap = visibleCount <= 3 ? dp(8) : (visibleCount == 4 ? dp(6) : dp(3));
-        int minSum = padH + visibleCount * iconSlot + Math.max(0, visibleCount - 1) * gap;
-        final int pillPadDiff = Math.max(0, dp(66) - iconSlot);
-        final int desiredMaxExtra = maxTextPx > 0 ? pillPadDiff + maxTextPx + dp(6) : 0;
+        int iconSlot = visibleCount <= 3 ? dp(52) : (visibleCount == 4 ? dp(48) : dp(44));
+        int gap = visibleCount <= 4 ? dp(4) : dp(2);
 
-        if (minSum + desiredMaxExtra > availW) {
-            // Если не помещается целиком, аккуратно ужимаем слоты иконки перед тем как резать текст
-            final int neededSlots = availW - padH - Math.max(0, visibleCount - 1) * gap - desiredMaxExtra;
-            if (neededSlots > 0 && visibleCount > 0) {
-                iconSlot = Math.max(dp(38), neededSlots / visibleCount);
+        final int fabReserve = Math.max(0, dp(20 + AppearanceConfig.fabSize() + 8) - dp(12));
+        final int safeAvailW = Math.max(dp(180), fullW - fabReserve);
+
+        final float maxNeededPillW = maxLabelPx > 0 ? pillChrome + maxLabelPx + dp(2) : iconSlot;
+        float maxExtra = Math.max(0f, maxNeededPillW - iconSlot);
+        float totalNeeded = padH + visibleCount * iconSlot + Math.max(0, visibleCount - 1) * gap + maxExtra;
+
+        if (totalNeeded > safeAvailW) {
+            // Gently tighten inactive icon slots & gaps first so labels never truncate
+            gap = dp(2);
+            final float fixedForActive = padH + Math.max(0, visibleCount - 1) * gap + maxNeededPillW;
+            if (visibleCount > 1) {
+                final int tightenedSlot = (int) Math.floor((safeAvailW - fixedForActive) / (visibleCount - 1));
+                iconSlot = Math.max(dp(38), Math.min(iconSlot, tightenedSlot));
             }
-            gap = Math.min(gap, dp(3));
-            minSum = padH + visibleCount * iconSlot + Math.max(0, visibleCount - 1) * gap;
-        } else if (minSum + desiredMaxExtra < availW && visibleCount > 0) {
-            // Expand icon slots (and gap if needed) so the toolbar fills availW and sits tightly next to the FAB
-            final int textExtra = maxTextPx > 0 ? maxTextPx + dp(6) : 0;
-            final int gapTotal = Math.max(0, visibleCount - 1) * gap;
-            final int targetSlotsTotal = availW - padH - gapTotal - textExtra;
-            int expandedSlot = targetSlotsTotal / visibleCount;
-            if (expandedSlot < dp(66) && visibleCount > 1) {
-                expandedSlot = (targetSlotsTotal - dp(66)) / (visibleCount - 1);
-            }
-            if (expandedSlot > iconSlot) {
-                final int maxSlot = visibleCount > 1 ? dp(88) : expandedSlot;
-                iconSlot = Math.min(expandedSlot, maxSlot);
-                final int newPillPad = Math.max(0, dp(66) - iconSlot);
-                final int used = padH + visibleCount * iconSlot + gapTotal + newPillPad + textExtra;
-                if (used < availW && visibleCount > 1) {
-                    gap += (availW - used) / (visibleCount - 1);
-                }
-                minSum = padH + visibleCount * iconSlot + Math.max(0, visibleCount - 1) * gap;
-            }
+            maxExtra = Math.max(0f, maxNeededPillW - iconSlot);
+            totalNeeded = padH + visibleCount * iconSlot + Math.max(0, visibleCount - 1) * gap + maxExtra;
         }
+
         expressiveIconSlotPx = iconSlot;
         expressiveGapPx = gap;
 
-        final int newPillPadDiff = Math.max(0, dp(66) - iconSlot);
-        final int newDesiredExtra = maxTextPx > 0 ? newPillPadDiff + maxTextPx + dp(6) : 0;
-        final int allowedMaxExtra = Math.max(0, Math.min(newDesiredExtra, availW - minSum));
-        expressiveMaxExtraPx = allowedMaxExtra;
+        final int maxTextAllowed;
+        if (totalNeeded <= safeAvailW) {
+            maxTextAllowed = 0; // Unconstrained: full label always visible
+        } else {
+            final int budgetForActive = safeAvailW - padH - Math.max(0, visibleCount - 1) * (iconSlot + gap);
+            maxTextAllowed = Math.max(dp(36), budgetForActive - pillChrome);
+        }
 
         setMeasuredDimension(fullW, height);
 
-        final int maxChildSlot = visibleCount > 0 ? Math.max(iconSlot, (fullW - padH) / visibleCount) : iconSlot;
-        final boolean unconstrainedText = (minSum + newDesiredExtra) <= availW;
-        final int maxTextWidthAllowed = unconstrainedText ? 0 : Math.max(dp(24), allowedMaxExtra - newPillPadDiff);
         for (int a = 0; a < childCount; a++) {
             final View child = getChildAt(a);
             if (!isViewVisible(child)) {
+                expressiveTabExtras[a] = 0f;
                 child.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(tabHeight, MeasureSpec.EXACTLY));
                 continue;
             }
-            final int extra = expressiveLabelWidths[a] > 0
-                    ? Math.min(allowedMaxExtra, newPillPadDiff + (int) Math.ceil(expressiveLabelWidths[a]) + dp(6))
-                    : 0;
+            final float effectiveLabelW = maxTextAllowed > 0
+                    ? Math.min((float) Math.ceil(expressiveLabelWidths[a]), maxTextAllowed)
+                    : (float) Math.ceil(expressiveLabelWidths[a]);
+            final float expandedW = effectiveLabelW > 0 ? Math.max(iconSlot, pillChrome + effectiveLabelW + dp(2)) : iconSlot;
+            final float extra = Math.max(0f, expandedW - iconSlot);
+            expressiveTabExtras[a] = extra;
+
             if (child instanceof GlassTabView) {
-                ((GlassTabView) child).setExpressiveTextMaxWidth(maxTextWidthAllowed);
+                ((GlassTabView) child).setExpressiveTextMaxWidth(maxTextAllowed);
             }
             child.measure(
-                    MeasureSpec.makeMeasureSpec(maxChildSlot + extra, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec((int) Math.ceil(iconSlot + extra), MeasureSpec.EXACTLY),
                     MeasureSpec.makeMeasureSpec(tabHeight, MeasureSpec.EXACTLY));
         }
 
@@ -1513,8 +1513,8 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             return;
         }
         final int childCount = getChildCount();
-        final int iconSlot = expressiveIconSlotPx > 0 ? expressiveIconSlotPx : dp(54);
-        final int pillPadDiff = Math.max(0, dp(66) - iconSlot);
+        final float baseSlot = expressiveIconSlotPx > 0 ? expressiveIconSlotPx : dp(48);
+        final float gap = expressiveGapPx > 0 ? expressiveGapPx : dp(4);
         final int padLeft = getPaddingLeft();
         final int padRight = getPaddingRight();
 
@@ -1530,10 +1530,9 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             final boolean isSelected = child instanceof GlassTabView && ((GlassTabView) child).isTabSelected();
             final float rawExpand = child instanceof GlassTabView ? ((GlassTabView) child).getExpressiveExpandFactor() : (isSelected ? 1f : 0f);
             final float expand = Math.max(0f, rawExpand);
-            final float labelW = (expressiveLabelWidths != null && a < expressiveLabelWidths.length) ? expressiveLabelWidths[a] : 0f;
-            final float maxExtra = labelW > 0 ? Math.min(expressiveMaxExtraPx, pillPadDiff + (float) Math.ceil(labelW) + dp(6)) : 0f;
-            curExpandSum += expand * maxExtra;
-            targetExpandSum += isSelected ? maxExtra : 0f;
+            final float extra = (expressiveTabExtras != null && a < expressiveTabExtras.length) ? expressiveTabExtras[a] : 0f;
+            curExpandSum += expand * extra;
+            targetExpandSum += isSelected ? extra : 0f;
             if (isSelected) {
                 selectedIndex = a;
             }
@@ -1545,34 +1544,43 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             return;
         }
 
-        final float gap = visibleSeen > 1 ? dp(4) : 0f;
         final float gapsTotal = Math.max(0, visibleSeen - 1) * gap;
-        final float compactSlot = visibleSeen <= 3 ? dp(62) : (visibleSeen == 4 ? dp(54) : dp(44));
-        final float compactCurW = Math.min(w, padLeft + padRight + visibleSeen * compactSlot + gapsTotal + curExpandSum);
-        final float compactTargetW = Math.min(w, padLeft + padRight + visibleSeen * compactSlot + gapsTotal + targetExpandSum);
-        final float compactCurLeft = (w - compactCurW) / 2f;
-        final float compactCurRight = compactCurLeft + compactCurW;
-        final float compactTargetLeft = (w - compactTargetW) / 2f;
-        final float compactTargetRight = compactTargetLeft + compactTargetW;
+        final float availLeft = expressiveFabLeftInsetPx * expressiveFabFactor;
+        final float availRight = w - expressiveFabRightInsetPx * expressiveFabFactor;
+        final float availSpan = Math.max(dp(160), availRight - availLeft);
 
-        final float withFabLeft = Math.max(0f, expressiveFabLeftInsetPx);
-        final float withFabRight = Math.max(withFabLeft + dp(120), w - Math.max(0f, expressiveFabRightInsetPx));
+        final float naturalCurW = padLeft + padRight + visibleSeen * baseSlot + gapsTotal + curExpandSum;
+        final float naturalTargetW = padLeft + padRight + visibleSeen * baseSlot + gapsTotal + targetExpandSum;
 
-        final float cLeft = AndroidUtilities.lerp(compactCurLeft, withFabLeft, expressiveFabFactor);
-        final float cRight = AndroidUtilities.lerp(compactCurRight, withFabRight, expressiveFabFactor);
-        final float tLeft = AndroidUtilities.lerp(compactTargetLeft, withFabLeft, expressiveFabFactor);
-        final float tRight = AndroidUtilities.lerp(compactTargetRight, withFabRight, expressiveFabFactor);
+        float curSlotW = baseSlot;
+        float curCapsuleW = naturalCurW;
+        if (naturalCurW > availSpan) {
+            curCapsuleW = availSpan;
+            final float overflow = naturalCurW - availSpan;
+            curSlotW = Math.max(dp(36), baseSlot - overflow / visibleSeen);
+            curCapsuleW = Math.min(availSpan, padLeft + padRight + visibleSeen * curSlotW + gapsTotal + curExpandSum);
+        }
+
+        float targetSlotW = baseSlot;
+        float targetCapsuleW = naturalTargetW;
+        if (naturalTargetW > availSpan) {
+            targetCapsuleW = availSpan;
+            final float overflow = naturalTargetW - availSpan;
+            targetSlotW = Math.max(dp(36), baseSlot - overflow / visibleSeen);
+            targetCapsuleW = Math.min(availSpan, padLeft + padRight + visibleSeen * targetSlotW + gapsTotal + targetExpandSum);
+        }
+
+        final float cLeft = availLeft + (availSpan - curCapsuleW) / 2f;
+        final float cRight = cLeft + curCapsuleW;
+        final float tLeft = availLeft + (availSpan - targetCapsuleW) / 2f;
         expressiveCapsuleRect.set(cLeft, 0f, cRight, getHeight());
-
-        final float innerCurW = Math.max(0f, (cRight - cLeft) - padLeft - padRight);
-        final float innerTargetW = Math.max(0f, (tRight - tLeft) - padLeft - padRight);
-        final float curSlotW = Math.max(dp(34), (innerCurW - gapsTotal - curExpandSum) / visibleSeen);
-        final float targetSlotW = Math.max(dp(34), (innerTargetW - gapsTotal - targetExpandSum) / visibleSeen);
 
         float x = cLeft + padLeft;
         float xTarget = tLeft + padLeft;
         float newTargetPillLeft = -1f;
         float newTargetPillRight = -1f;
+        float currentSelectedLeft = -1f;
+        float currentSelectedRight = -1f;
 
         for (int a = 0; a < childCount; a++) {
             final View child = getChildAt(a);
@@ -1582,10 +1590,9 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             final boolean isSelected = a == selectedIndex;
             final float rawExpand = child instanceof GlassTabView ? ((GlassTabView) child).getExpressiveExpandFactor() : (isSelected ? 1f : 0f);
             final float expand = Math.max(0f, rawExpand);
-            final float labelW = (expressiveLabelWidths != null && a < expressiveLabelWidths.length) ? expressiveLabelWidths[a] : 0f;
-            final float maxExtra = labelW > 0 ? Math.min(expressiveMaxExtraPx, pillPadDiff + (float) Math.ceil(labelW) + dp(6)) : 0f;
-            final float curW = curSlotW + expand * maxExtra;
-            final float targetW = targetSlotW + (isSelected ? maxExtra : 0f);
+            final float extra = (expressiveTabExtras != null && a < expressiveTabExtras.length) ? expressiveTabExtras[a] : 0f;
+            final float curW = curSlotW + expand * extra;
+            final float targetW = targetSlotW + (isSelected ? extra : 0f);
 
             child.setTranslationX(x - child.getLeft());
             if (child instanceof GlassTabView) {
@@ -1595,6 +1602,8 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             if (isSelected) {
                 newTargetPillLeft = xTarget;
                 newTargetPillRight = xTarget + targetW;
+                currentSelectedLeft = x;
+                currentSelectedRight = x + curW;
             }
 
             x += curW + gap;
@@ -1605,8 +1614,8 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             if (!expressiveHasInitialPill || (!animated && !expressivePillLeftSpring.isRunning() && !expressivePillRightSpring.isRunning())) {
                 expressivePillLeftSpring.cancel();
                 expressivePillRightSpring.cancel();
-                expressivePillLeft = newTargetPillLeft;
-                expressivePillRight = newTargetPillRight;
+                expressivePillLeft = currentSelectedLeft >= 0f ? currentSelectedLeft : newTargetPillLeft;
+                expressivePillRight = currentSelectedRight > currentSelectedLeft ? currentSelectedRight : newTargetPillRight;
                 expressivePillTargetLeft = newTargetPillLeft;
                 expressivePillTargetRight = newTargetPillRight;
                 expressiveHasInitialPill = true;
@@ -1616,6 +1625,11 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                 expressivePillTargetRight = newTargetPillRight;
                 expressivePillLeftSpring.animateToFinalPosition(newTargetPillLeft);
                 expressivePillRightSpring.animateToFinalPosition(newTargetPillRight);
+            } else if (!expressivePillLeftSpring.isRunning() && !expressivePillRightSpring.isRunning()
+                    && currentSelectedLeft >= 0f && currentSelectedRight > currentSelectedLeft) {
+                // Keep pill locked pixel-exact to the selected tab at rest (e.g. while FAB smoothly shifts the bar)
+                expressivePillLeft = currentSelectedLeft;
+                expressivePillRight = currentSelectedRight;
             }
         }
     }
@@ -1629,12 +1643,19 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         if (!expressiveCapsuleRect.isEmpty()) {
             final float r = expressiveCapsuleRect.height() / 2f;
             canvas.drawRoundRect(expressiveCapsuleRect, r, r, expressiveContainerPaint);
+            final float strokeInset = expressiveStrokePaint.getStrokeWidth() / 2f;
+            expressivePillRect.set(
+                    expressiveCapsuleRect.left + strokeInset,
+                    expressiveCapsuleRect.top + strokeInset,
+                    expressiveCapsuleRect.right - strokeInset,
+                    expressiveCapsuleRect.bottom - strokeInset
+            );
+            canvas.drawRoundRect(expressivePillRect, r - strokeInset, r - strokeInset, expressiveStrokePaint);
         }
 
         if (expressiveHasInitialPill && expressivePillRight > expressivePillLeft) {
-            final float insetV = dp(4);
-            final float top = getPaddingTop() + insetV;
-            final float bottom = getHeight() - getPaddingBottom() - insetV;
+            final float top = getPaddingTop();
+            final float bottom = getHeight() - getPaddingBottom();
             final float left = Math.max(expressiveCapsuleRect.left + getPaddingLeft(), expressivePillLeft);
             final float right = Math.min(expressiveCapsuleRect.right - getPaddingRight(), expressivePillRight);
             if (right > left && bottom > top) {

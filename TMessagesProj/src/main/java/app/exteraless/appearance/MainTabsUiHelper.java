@@ -49,7 +49,7 @@ public final class MainTabsUiHelper {
     private MainTabsUiHelper() {
     }
 
-    public static final int EXPRESSIVE_TOOLBAR_HEIGHT_DP = 62;
+    public static final int EXPRESSIVE_TOOLBAR_HEIGHT_DP = 64;
     public static final int EXPRESSIVE_TOOLBAR_BOTTOM_MARGIN_DP = 12;
 
     public static boolean isExpressiveToolbar() {
@@ -106,7 +106,7 @@ public final class MainTabsUiHelper {
     /** В iOS-стиле капсула на 4dp выше, но таб внутри остаётся 48dp — лишнее уходит в паддинг. */
     public static int getTabsInnerPaddingVertical() {
         if (isExpressiveToolbar()) {
-            return AndroidUtilities.dp(7);
+            return AndroidUtilities.dp(6);
         }
         if (isMaterial3FloatingGlass()) {
             return AndroidUtilities.dp(MainTabsHelper.getMainTabsMargin());
@@ -119,7 +119,7 @@ public final class MainTabsUiHelper {
 
     public static int getTabsInnerPaddingHorizontal() {
         if (isExpressiveToolbar()) {
-            return AndroidUtilities.dp(10);
+            return AndroidUtilities.dp(6);
         }
         if (isMaterial3FloatingGlass()) {
             return AndroidUtilities.dp(MainTabsHelper.getMainTabsMargin());
@@ -160,9 +160,9 @@ public final class MainTabsUiHelper {
     /** Сдвиг кнопки «написать» над панелью: в M3 64 (или 64 + margin в плавающей капсуле). */
     public static int getTabsFabOffsetDp() {
         if (isExpressiveToolbar()) {
-            // Капсула стоит в 12dp над navBar и имеет высоту 62dp (центр на 43dp).
+            // Капсула стоит в 12dp над navBar и имеет высоту 64dp (центр на 44dp).
             // FAB имеет default marginBottom 14dp и размер fabSize (центр на 14 + fabSize/2).
-            return 29 - AppearanceConfig.fabSize() / 2;
+            return 30 - AppearanceConfig.fabSize() / 2;
         }
         if (isMaterial3FloatingGlass()) {
             return 64 + MainTabsHelper.getMainTabsMargin();

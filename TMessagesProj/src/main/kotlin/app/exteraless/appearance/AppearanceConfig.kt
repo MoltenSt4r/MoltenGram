@@ -1260,8 +1260,7 @@ object AppearanceConfig {
 
     @JvmStatic
     fun md3QrShare(): Boolean {
-        ensureLoaded()
-        return md3QrShare.Bool()
+        return md3QrScanner()
     }
 
     @JvmField
@@ -1280,8 +1279,7 @@ object AppearanceConfig {
 
     @JvmStatic
     fun md3QrCode(): Boolean {
-        ensureLoaded()
-        return md3QrCode.Bool()
+        return false
     }
 
     @JvmField
