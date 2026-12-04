@@ -49,7 +49,8 @@
 <string name="AppIconMoltenGramCoral">Coral</string>
 <string name="AppIconMoltenGramOnyx">Onyx</string>
 <string name="AppIconMoltenGramCandy">Candy</string>
-<string name="AppIconMoltenGramExteraGram">exteraGram</string>
+<string name="AppIconMoltenGramExteraGramDark">exteraGram Dark</string>
+    <string name="AppIconMoltenGramExteraGram">exteraGram Light</string>
 <string name="AppIconMoltenGramNothing">Nothing Dark</string>
 <string name="AppIconMoltenGramPizza">Pizza</string>
 <string name="AppIconMoltenGramYinYang">Yin-Yang</string>
@@ -261,7 +262,8 @@
 <string name="OESearchAlgoExact">Exact</string>
 <string name="OESearchAlgoFuzzy">Fuzzy</string>
     <string name="AppIconMoltenGramLight">MoltenGram Light</string>
-    <string name="AppIconMoltenGramAltSquad">AltSquad</string>
+    <string name="AppIconMoltenGramAltSquadDark">AltSquad Dark</string>
+    <string name="AppIconMoltenGramAltSquad">AltSquad Light</string>
     <string name="AppIconMoltenGramBlueprintDark">Blueprint Dark</string>
     <string name="AppIconMoltenGramBlueprintLight">Blueprint Light</string>
     <string name="AppIconMoltenGramMonoDark">Mono Dark</string>

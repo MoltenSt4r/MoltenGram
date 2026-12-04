@@ -54,6 +54,8 @@ public final class AppIcons {
         DESCRIPTIONS.put("NOX", R.string.AppIconInfoNox);
 
         registerThemePair(LauncherIcon.MOLTENGRAM_CLASSIC, LauncherIcon.MOLTENGRAM_LIGHT, "MoltenGram");
+        registerThemePair(LauncherIcon.MOLTENGRAM_ALTSQUAD_DARK, LauncherIcon.MOLTENGRAM_ALTSQUAD, "AltSquad");
+        registerThemePair(LauncherIcon.MOLTENGRAM_EXTERAGRAM_DARK, LauncherIcon.MOLTENGRAM_EXTERAGRAM, "exteraGram");
         registerThemePair(LauncherIcon.MOLTENGRAM_BLUEPRINT_DARK, LauncherIcon.MOLTENGRAM_BLUEPRINT_LIGHT, "Blueprint");
         registerThemePair(LauncherIcon.MOLTENGRAM_MONO_DARK, LauncherIcon.MOLTENGRAM_MONO_LIGHT, "Mono");
         registerThemePair(LauncherIcon.MOLTENGRAM_NOTHING, LauncherIcon.MOLTENGRAM_NOTHING_LIGHT, "Nothing");
@@ -222,7 +224,7 @@ public final class AppIcons {
             draw(new Canvas(bitmap),
                     icon.background != 0 ? ContextCompat.getDrawable(context, icon.background) : null,
                     icon.foreground != 0 ? ContextCompat.getDrawable(context, icon.foreground) : null,
-                    size);
+                    size, icon.hasBleed);
             int[] pixels = new int[size * size];
             bitmap.getPixels(pixels, 0, size, 0, 0, size, size);
             bitmap.recycle();

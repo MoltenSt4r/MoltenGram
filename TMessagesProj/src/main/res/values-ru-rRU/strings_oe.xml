@@ -47,7 +47,8 @@
 <string name="AppIconMoltenGramCoral">Coral</string>
 <string name="AppIconMoltenGramOnyx">Onyx</string>
 <string name="AppIconMoltenGramCandy">Candy</string>
-<string name="AppIconMoltenGramExteraGram">exteraGram</string>
+<string name="AppIconMoltenGramExteraGramDark">exteraGram Тёмная</string>
+    <string name="AppIconMoltenGramExteraGram">exteraGram Светлая</string>
 <string name="AppIconMoltenGramNothing">Nothing Dark</string>
 <string name="AppIconMoltenGramPizza">Пицца</string>
 <string name="AppIconMoltenGramYinYang">Инь-Ян</string>
@@ -234,7 +235,8 @@
 <string name="OESearchAlgoExact">Точный</string>
 <string name="OESearchAlgoFuzzy">Нечёткий</string>
     <string name="AppIconMoltenGramLight">MoltenGram Light</string>
-    <string name="AppIconMoltenGramAltSquad">AltSquad</string>
+    <string name="AppIconMoltenGramAltSquadDark">AltSquad Тёмная</string>
+    <string name="AppIconMoltenGramAltSquad">AltSquad Светлая</string>
     <string name="AppIconMoltenGramBlueprintDark">Blueprint Dark</string>
     <string name="AppIconMoltenGramBlueprintLight">Blueprint Light</string>
     <string name="AppIconMoltenGramMonoDark">Mono Dark</string>
