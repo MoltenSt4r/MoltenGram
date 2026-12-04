@@ -28,9 +28,8 @@ import org.telegram.ui.Components.LayoutHelper;
  * название 20sp bold, версия 15sp bold с кодом сборки в скобках.
  *
  * Форма логотипа — маска лаунчера, а не жёсткий круг: на прошивке со сквирклом
- * или каплей иконка в настройках выглядит так же, как на рабочем столе
- *. Переключается долгим
- * нажатием по самому логотипу, отдельной строки нет и у exteraGram.
+ * или каплей иконка в настройках выглядит так же, как на рабочем столе.
+ * Переключается долгим нажатием по самому логотипу, отдельной строки нет и у exteraGram.
  */
 public class AboutHeaderCell extends LinearLayout {
 
@@ -40,6 +39,8 @@ public class AboutHeaderCell extends LinearLayout {
     /** Путь формы логотипа. Считается один раз, сбрасывается при смене режима. */
     private Path shapePath;
     private final ImageView logo;
+    private final TextView title;
+    private final TextView version;
 
     private Path shapePath() {
         if (shapePath == null) {
@@ -63,7 +64,6 @@ public class AboutHeaderCell extends LinearLayout {
             }
         };
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        logo.setImageResource(R.drawable.logomenu);
         logo.setOnLongClickListener(v -> {
             IconPacksConfig.toggleSystemIconShape();
             IconShapeHelper.invalidate();
@@ -76,8 +76,7 @@ public class AboutHeaderCell extends LinearLayout {
         addView(logo, LayoutHelper.createLinear(72, 72,
                 Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 40, 0, 0));
 
-        TextView title = new TextView(context);
-        title.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        title = new TextView(context);
         title.setTypeface(AndroidUtilities.headerTypeface());
         title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
         title.setGravity(Gravity.CENTER);
@@ -86,8 +85,7 @@ public class AboutHeaderCell extends LinearLayout {
         addView(title, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT,
                 Gravity.TOP | Gravity.CENTER_HORIZONTAL, 50, 16, 50, 0));
 
-        TextView version = new TextView(context);
-        version.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        version = new TextView(context);
         version.setTypeface(AndroidUtilities.bold());
         version.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         version.setGravity(Gravity.CENTER);
@@ -95,6 +93,22 @@ public class AboutHeaderCell extends LinearLayout {
         version.setText(buildVersionString());
         addView(version, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT,
                 Gravity.TOP | Gravity.CENTER_HORIZONTAL, 60, 2, 60, 28));
+
+        updateThemeColors();
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        updateThemeColors();
+    }
+
+    public void updateThemeColors() {
+        logo.setImageResource(Theme.isCurrentThemeDark()
+                ? R.drawable.moltengram_light_icon_background
+                : R.drawable.moltengram_icon_background);
+        title.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        version.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
     }
 
     public void setOnLogoClickListener(OnClickListener listener) {
