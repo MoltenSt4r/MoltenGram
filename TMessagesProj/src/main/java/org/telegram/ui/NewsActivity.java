@@ -124,6 +124,14 @@ import java.util.List;
 
 public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFragmentDelegate, NotificationCenter.NotificationCenterDelegate, WindowAnimatedInsetsProvider.Listener {
 
+    public NewsActivity() {
+        super();
+    }
+
+    public NewsActivity(Bundle args) {
+        super(args);
+    }
+
     private GlassSourceColor saveInterestsBlurSource;
 
     @Override
@@ -314,11 +322,16 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         searching = searchResultsVisible = false;
         searchQuery = "";
         // A glass header as in Settings: the For you / Added switch in the middle, the "…" pill on the right.
+        final boolean isMainTab = arguments != null && arguments.getBoolean("hasMainTabs", false);
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override public void onItemClick(int id) {
                 if (id == MODE_TOGGLE) setExpandedMode(!expandedMode);
                 else if (id == SETTINGS_BUTTON) presentFragment(new FeedChannelsActivity());
-                else if (id == -1 && NewsAds.CONSTRUCTOR) showAdsMenu(); // [NEWS-ADS] the trial ads' constructor in the left corner
+                else if (id == -1) {
+                    if (NewsAds.CONSTRUCTOR) showAdsMenu();
+                    else if (isMainTab) onParentScrollToTop();
+                    else finishFragment();
+                }
             }
         });
         SimpleActionBarMenu menu = simpleActionBar.createMenu();
@@ -327,10 +340,16 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         modeToggle = menu.addItem(MODE_TOGGLE, expandedMode ? R.drawable.news_compact : R.drawable.news_expanded);
         menu.addItem(SETTINGS_BUTTON, R.drawable.msg_settings);
         updateModeToggle(false);
-        // [NEWS-ADS] The left corner island switches the trial ad designs.
+        // [NEWS-ADS] The left corner island switches the trial ad designs; otherwise show feed icon in tab mode or back button in standalone mode.
         if (NewsAds.CONSTRUCTOR) {
             simpleActionBar.setBackButtonImage(R.drawable.msg_palette);
             simpleActionBar.setBackButtonContentDescription("Ad designs");
+        } else if (isMainTab) {
+            simpleActionBar.setBackButtonImage(R.drawable.ic_feed);
+            simpleActionBar.setBackButtonContentDescription(getString(R.string.Feed));
+        } else {
+            simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
+            simpleActionBar.setBackButtonContentDescription(getString(R.string.AccDescrGoBack));
         }
         FrameLayout root = new FrameLayout(context) {
             @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
@@ -2925,6 +2944,10 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             if (simpleActionBar != null) {
                 simpleActionBar.setMenuPillAlpha(header);
             }
+        }
+        if (simpleActionBar != null && simpleActionBar.getBackButton() != null) {
+            simpleActionBar.getBackButton().setAlpha(header);
+            simpleActionBar.getBackButton().setVisibility(header > 0 ? View.VISIBLE : View.INVISIBLE);
         }
         updateNewPostsPillPosition(0);
         updateNewPostsPillPosition(1);

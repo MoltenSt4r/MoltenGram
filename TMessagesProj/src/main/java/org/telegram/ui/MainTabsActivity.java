@@ -1019,10 +1019,14 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     @Override
     protected BaseFragment createBaseFragmentAt(int position) {
         if (isFeedTabEnabled() && position == getPositionContacts()) {
-            return prepareTabFragment(new NewsActivity());
+            Bundle feedArgs = new Bundle();
+            feedArgs.putBoolean("hasMainTabs", true);
+            return prepareTabFragment(new NewsActivity(feedArgs));
         } else if (position == positionNewsOrContacts() && (newsTabShown || !MainTabsHelper.isContactsTabHidden())) {
             if (newsTabShown) {
-                return prepareTabFragment(new NewsActivity());
+                Bundle feedArgs = new Bundle();
+                feedArgs.putBoolean("hasMainTabs", true);
+                return prepareTabFragment(new NewsActivity(feedArgs));
             }
             Bundle args = new Bundle();
             args.putBoolean("needPhonebook", true);
