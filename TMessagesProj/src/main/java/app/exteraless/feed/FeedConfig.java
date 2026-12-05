@@ -26,6 +26,7 @@ public final class FeedConfig {
 
     private static final String PREFERENCES_PREFIX = "feedconfig";
     private static final String KEY_INCLUDE_ARCHIVED = "includeArchived";
+    private static final String KEY_ONLY_SUBSCRIPTIONS = "onlySubscriptions";
     private static final String KEY_EXCLUDED_CHANNELS = "excludedChannels";
     private static final String KEY_ADD_NEW_CHANNELS = "addNewChannels";
     private static final String KEY_KNOWN_CHANNELS = "knownChannels";
@@ -50,6 +51,7 @@ public final class FeedConfig {
     private volatile Set<Long> excludedChannels;
     private volatile Set<Long> knownChannels;
     private volatile boolean includeArchived;
+    private volatile boolean onlySubscriptions;
     private volatile boolean addNewChannels;
     private volatile List<Category> categories;
     private volatile Category selectedCategory;
@@ -120,7 +122,20 @@ public final class FeedConfig {
             this.generation = generation;
         }
 
-        public boolean getIncludeArchived() {
+        public boolean isOnlySubscriptions() {
+        return onlySubscriptions;
+    }
+
+    public void setOnlySubscriptions(boolean value) {
+        if (onlySubscriptions == value) {
+            return;
+        }
+        onlySubscriptions = value;
+        generation.incrementAndGet();
+        preferences.edit().putBoolean(KEY_ONLY_SUBSCRIPTIONS, value).apply();
+    }
+
+    public boolean getIncludeArchived() {
             return includeArchived;
         }
 
@@ -154,6 +169,7 @@ public final class FeedConfig {
     private FeedConfig(int account) {
         preferences = ApplicationLoader.applicationContext.getSharedPreferences(PREFERENCES_PREFIX + account, 0);
         includeArchived = preferences.getBoolean(KEY_INCLUDE_ARCHIVED, false);
+        onlySubscriptions = preferences.getBoolean(KEY_ONLY_SUBSCRIPTIONS, false);
         addNewChannels = preferences.getBoolean(KEY_ADD_NEW_CHANNELS, true);
         excludedChannels = readIds(KEY_EXCLUDED_CHANNELS);
         knownChannels = readIds(KEY_KNOWN_CHANNELS);

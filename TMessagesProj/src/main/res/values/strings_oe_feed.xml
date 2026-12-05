@@ -42,4 +42,6 @@
     <string name="FeedCategoryUnsavedChanges">You have edited this category. Save changes?</string>
     <string name="FeedHiddenFromAll">Hidden from All</string>
     <string name="FeedAllChannelsExcludedInfo">Hidden channels still appear in their categories.</string>
+    <string name="FeedOnlySubscriptions">Subscriptions Only</string>
+    <string name="FeedOnlySubscriptionsInfo">Hide the For You tab and show only channels you are subscribed to.</string>
 </resources>

@@ -42,4 +42,6 @@
     <string name="FeedCategoryUnsavedChanges">Вы изменили эту категорию. Сохранить изменения?</string>
     <string name="FeedHiddenFromAll">Скрыты из «Все»</string>
     <string name="FeedAllChannelsExcludedInfo">Скрытые каналы по-прежнему показываются в своих категориях.</string>
+    <string name="FeedOnlySubscriptions">Только подписки</string>
+    <string name="FeedOnlySubscriptionsInfo">Скрыть вкладку «Для вас» и показывать в ленте только ваши подписки.</string>
 </resources>

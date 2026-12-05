@@ -62,6 +62,7 @@ public class FeedChannelsActivity extends BaseFragment implements NotificationCe
     private static final int ID_ADD_NEW_CHANNELS = Integer.MAX_VALUE - 3;
     private static final int ID_HIDE_CHANNEL_AVATARS = Integer.MAX_VALUE - 5;
     private static final int ID_CREATE_CATEGORY = Integer.MAX_VALUE - 6;
+    private static final int ID_ONLY_SUBSCRIPTIONS = Integer.MAX_VALUE - 7;
     private static final int ID_CATEGORY_BASE = -1000;
 
     private static final Comparator<TLRPC.Chat> BY_TITLE =
@@ -262,6 +263,9 @@ public class FeedChannelsActivity extends BaseFragment implements NotificationCe
             items.add(UItem.asCheck(ID_BOTTOM_TAB, getString(R.string.FeedBottomTab),
                     getString(R.string.FeedBottomTabInfo), true)
                     .setChecked(AppearanceConfig.showFeedTab()));
+            items.add(UItem.asCheck(ID_ONLY_SUBSCRIPTIONS, getString(R.string.FeedOnlySubscriptions),
+                    getString(R.string.FeedOnlySubscriptionsInfo), true)
+                    .setChecked(config.isOnlySubscriptions()));
             items.add(UItem.asCheck(ID_FEED_IN_CHAT_MENU, getString(R.string.FeedInChatMenu),
                     getString(R.string.FeedInChatMenuInfo), true)
                     .setChecked(ChatsConfig.showFeedInChatMenu.Bool()));
@@ -335,6 +339,12 @@ public class FeedChannelsActivity extends BaseFragment implements NotificationCe
             presentFragment(new FeedCategoryEditActivity(((FeedConfig.Category) item.object).getId(), false));
         } else if (item.id == ID_CREATE_CATEGORY) {
             presentFragment(new FeedCategoryEditActivity(0, false));
+        } else if (item.id == ID_ONLY_SUBSCRIPTIONS) {
+            FeedConfig config = FeedConfig.getInstance(currentAccount);
+            config.setOnlySubscriptions(!config.isOnlySubscriptions());
+            update();
+            NotificationCenter.getInstance(currentAccount)
+                    .postNotificationName(NotificationCenter.feedNeedReload);
         } else if (item.id == ID_BOTTOM_TAB) {
             AppearanceConfig.showFeedTab.toggleConfigBool();
             update();

@@ -109,6 +109,10 @@ import org.telegram.ui.Components.UniversalRecyclerView;
 import org.telegram.ui.Components.inset.WindowAnimatedInsetsProvider;
 import org.telegram.ui.Components.ViewPagerFixed;
 
+import app.exteraless.feed.ClientNewsFeedLoader;
+import app.exteraless.feed.FeedConfig;
+import app.exteraless.feed.ui.FeedChannelsActivity;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -148,6 +152,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     private static final int RETRY_CATEGORIES = -2;
     private static final int ADDED = 1, SEARCH = 2;
     private static final int MODE_TOGGLE = 1;
+    private static final int SETTINGS_BUTTON = 2;
     private static final String EXPANDED_KEY = "news_expanded";
     private static final float MORPH_STIFFNESS = 460f;
     private final FeedState[] feeds = {new FeedState(), new FeedState(), new FeedState()};
@@ -228,6 +233,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         if (!super.onFragmentCreate()) return false;
         getNotificationCenter().addWeakObserver(this, NotificationCenter.channelNewsUpdated);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.didReceiveNewMessages);
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.feedNeedReload);
         for (int i = 0; i < reads.length; i++) reads[i] = new FeedReports.Reads(currentAccount, surface(i));
         AndroidUtilities.runOnUIThread(telemetryTick, 100);
         FeedReports.resume(currentAccount);
@@ -236,6 +242,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
 
     @Override public void didReceivedNotification(int id, int account, Object... args) {
         if (id == NotificationCenter.channelNewsUpdated) {
+            loadFeed(1, true);
+        } else if (id == NotificationCenter.feedNeedReload) {
+            applyOnlySubscriptionsMode(true);
             loadFeed(1, true);
         } else if (id == NotificationCenter.didReceiveNewMessages) {
             long dialogId = (Long) args[0];
@@ -295,13 +304,15 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override public void onItemClick(int id) {
                 if (id == MODE_TOGGLE) setExpandedMode(!expandedMode);
+                else if (id == SETTINGS_BUTTON) presentFragment(new FeedChannelsActivity());
                 else if (id == -1 && NewsAds.CONSTRUCTOR) showAdsMenu(); // [NEWS-ADS] the trial ads' constructor in the left corner
             }
         });
         SimpleActionBarMenu menu = simpleActionBar.createMenu();
         headerMenu = menu;
-        // One button in the corner island: it shows the mode a tap switches to.
+        // Mode toggle + Feed settings in the corner island.
         modeToggle = menu.addItem(MODE_TOGGLE, expandedMode ? R.drawable.news_compact : R.drawable.news_expanded);
+        menu.addItem(SETTINGS_BUTTON, R.drawable.msg_settings);
         updateModeToggle(false);
         // [NEWS-ADS] The left corner island switches the trial ad designs.
         if (NewsAds.CONSTRUCTOR) {
@@ -372,7 +383,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 return false;
             }
             @Override protected boolean canScrollBackward(MotionEvent e) {
-                return !isRowSwipeCandidate(false) && super.canScrollBackward(e);
+                return !isOnlySubscriptions() && !isRowSwipeCandidate(false) && super.canScrollBackward(e);
             }
             // The main tabs' pager gives up a swipe, both ways, over a child that can scroll back: on Added this pager
             // could, and swipes toward Chats went nowhere. Which way the feed pager scrolls is canParentTabsSlide()'s call.
@@ -463,6 +474,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         simpleActionBar.setBackground(null);
         tabs = createTabs(context);
         simpleActionBar.addView(tabs, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
+        applyOnlySubscriptionsMode(false);
         GlassSourceColor source = saveInterestsBlurSource = new GlassSourceColor();
         source.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
         BlurredBackgroundDrawableViewFactory factory = new BlurredBackgroundDrawableViewFactory(source);
@@ -908,19 +920,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         state.error = false;
         update(state);
         if (refresh) requestAds(page);
-        TLObject request;
-        if (page == 0 || page == SEARCH) {
-            TL_feed.TL_feed_getForYou req = new TL_feed.TL_feed_getForYou();
-            req.limit = PAGE_SIZE;
-            if (page == SEARCH) req.query = query;
-            request = req;
-        } else {
-            TL_feed.TL_feed_getFeed req = new TL_feed.TL_feed_getFeed();
-            req.limit = PAGE_SIZE;
-            req.offset_position = refresh ? null : state.offset;
-            request = req;
-        }
-        int requestId = getConnectionsManager().sendRequest(request, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+        org.telegram.messenger.Utilities.Callback<TLObject> onResponse = response -> {
             if (destroyed) return;
             state.loading = false;
             if (state.refreshPending) {
@@ -1023,8 +1023,14 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 prefetch(page);
                 placeAds(page);
             });
-        }));
-        getConnectionsManager().bindRequestToGuid(requestId, classGuid);
+        };
+        if (page == SEARCH) {
+            ClientNewsFeedLoader.loadSearchFeed(currentAccount, query, PAGE_SIZE, onResponse::run);
+        } else if (page == 0) {
+            ClientNewsFeedLoader.loadForYouFeed(currentAccount, refresh, PAGE_SIZE, onResponse::run);
+        } else {
+            ClientNewsFeedLoader.loadSubscriptionsFeed(currentAccount, refresh ? null : state.offset, PAGE_SIZE, onResponse::run);
+        }
     }
 
     private void cascade(UniversalRecyclerView list) {
@@ -1179,6 +1185,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     }
 
     private void loadCategories() {
+        // Client-side feed mode: skip server-gated feed.getInterestCategories.
+        if (true) return;
         if (categoriesLoading || destroyed) return;
         categoriesLoading = true;
         categoriesError = false;
@@ -1348,7 +1356,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         // Header gestures navigate the main tabs. On the feed, a swipe toward the next page goes to Chats from either
         // page; a swipe back from Added returns to For you (the feed pager's), from For you it is the main tabs'.
         if (event.getRawY() < location[1] + simpleActionBar.getHeight()) return true;
-        return forward || pager.getCurrentPosition() <= 0;
+        return forward || pager.getCurrentPosition() <= 0 || isOnlySubscriptions();
     }
 
     @Override public void onParentScrollToTop() {
@@ -3105,18 +3113,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         FeedState state = feeds[page];
         if (state.openRefreshInFlight || state.loading) return;
         state.openRefreshInFlight = true;
-        TLObject request;
-        if (page == 0) {
-            TL_feed.TL_feed_getForYou req = new TL_feed.TL_feed_getForYou();
-            req.limit = PAGE_SIZE;
-            request = req;
-        } else {
-            TL_feed.TL_feed_getFeed req = new TL_feed.TL_feed_getFeed();
-            req.limit = PAGE_SIZE;
-            req.offset_position = null;
-            request = req;
-        }
-        int requestId = getConnectionsManager().sendRequest(request, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+        org.telegram.messenger.Utilities.Callback<TLObject> onResponse = response -> {
             if (destroyed) return;
             state.openRefreshInFlight = false;
             if (state.loading && state.refreshing) return;
@@ -3237,8 +3234,12 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                     }
                 }
             }
-        }));
-        getConnectionsManager().bindRequestToGuid(requestId, classGuid);
+        };
+        if (page == 0) {
+            ClientNewsFeedLoader.loadForYouFeed(currentAccount, true, PAGE_SIZE, onResponse::run);
+        } else {
+            ClientNewsFeedLoader.loadSubscriptionsFeed(currentAccount, null, PAGE_SIZE, onResponse::run);
+        }
     }
 
     private void createNewPostsPill(Context context, int page) {
@@ -3456,6 +3457,27 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         state.unseenNewPosts.clear();
         updateNewPostsPill(page, true);
         scrollToTopOfPage(page);
+    }
+
+    private boolean isOnlySubscriptions() {
+        return FeedConfig.getInstance(currentAccount).isOnlySubscriptions();
+    }
+
+    private void applyOnlySubscriptionsMode(boolean animated) {
+        boolean onlySubs = isOnlySubscriptions();
+        if (tabs != null) {
+            tabs.setVisibility(onlySubs ? View.GONE : View.VISIBLE);
+        }
+        if (simpleActionBar != null) {
+            simpleActionBar.setTitle(onlySubs ? getString(R.string.Feed) : null);
+        }
+        if (onlySubs && pager != null && pager.getCurrentPosition() != ADDED) {
+            if (animated) {
+                pager.scrollToPosition(ADDED);
+            } else {
+                pager.setPosition(ADDED);
+            }
+        }
     }
 
     /** Moves the tabs' indicator with a swipe, and settles it where the pager lands; a tapped tab animates its own. */

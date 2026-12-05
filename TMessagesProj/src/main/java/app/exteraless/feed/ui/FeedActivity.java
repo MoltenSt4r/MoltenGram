@@ -89,12 +89,12 @@ public class FeedActivity extends BaseFragment implements NotificationCenter.Not
         final LaunchActivity launchActivity = LaunchActivity.instance;
         if (!AndroidUtilities.isTablet() || launchActivity == null || launchActivity.getRightActionBarLayout() == null) {
             if (fragment != null) {
-                fragment.presentFragment(new FeedActivity());
+                fragment.presentFragment(new org.telegram.ui.NewsActivity());
             }
             return;
         }
         final INavigationLayout rightLayout = launchActivity.getRightActionBarLayout();
-        if (rightLayout.getLastFragment() instanceof FeedActivity) {
+        if (rightLayout.getLastFragment() instanceof org.telegram.ui.NewsActivity) {
             return;
         }
         if (!rightLayout.getFragmentStack().isEmpty()) {
@@ -103,7 +103,7 @@ public class FeedActivity extends BaseFragment implements NotificationCenter.Not
             }
             rightLayout.closeLastFragment(false);
         }
-        rightLayout.presentFragment(new INavigationLayout.NavigationParams(new FeedActivity())
+        rightLayout.presentFragment(new INavigationLayout.NavigationParams(new org.telegram.ui.NewsActivity())
                 .setNoAnimation(true)
                 .forceRightLayout());
     }
