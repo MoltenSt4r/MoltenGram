@@ -12,11 +12,13 @@
 #include <unistd.h>
 #include <chrono>
 #include <algorithm>
+#include <array>
 #include <fcntl.h>
 #include <memory.h>
 #include <openssl/rand.h>
 #include <zlib.h>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <cinttypes>
 #include "ConnectionsManager.h"
@@ -138,24 +140,19 @@ ConnectionsManager::~ConnectionsManager() {
 }
 
 ConnectionsManager& ConnectionsManager::getInstance(int32_t instanceNum) {
-    switch (instanceNum) {
-        case 0:
-            static ConnectionsManager instance0(0);
-            return instance0;
-        case 1:
-            static ConnectionsManager instance1(1);
-            return instance1;
-        case 2:
-            static ConnectionsManager instance2(2);
-            return instance2;
-        case 3:
-            static ConnectionsManager instance3(3);
-            return instance3;
-        case 4:
-        default:
-            static ConnectionsManager instance4(4);
-            return instance4;
+    if (instanceNum < 0 || instanceNum >= MAX_ACCOUNT_COUNT) {
+        // JNI rejects invalid indices with a Java exception before reaching here.
+        // Native callers must never alias another account's credentials/state.
+        std::abort();
     }
+    static std::array<ConnectionsManager *, MAX_ACCOUNT_COUNT> instances{};
+    static std::array<std::once_flag, MAX_ACCOUNT_COUNT> instanceFlags;
+    std::call_once(instanceFlags[instanceNum], [instanceNum] {
+        // Network threads and their managers live until process exit. Allocate
+        // only requested slots and never destroy a manager beneath its thread.
+        instances[instanceNum] = new ConnectionsManager(instanceNum);
+    });
+    return *instances[instanceNum];
 }
 
 int ConnectionsManager::callEvents(int64_t now) {
