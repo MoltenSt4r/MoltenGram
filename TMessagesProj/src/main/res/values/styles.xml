@@ -5,6 +5,7 @@
 
     <style name="Theme.TMessages.Start" parent="Theme.AppCompat.Light">
         <item name="android:windowActionBar">false</item>
+        <item name="android:textColorLink">#2678b6</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:actionBarStyle">@style/ActionBar.Transparent.TMessages.Start</item>
         <item name="android:colorBackground">@android:color/white</item>
@@ -24,8 +25,10 @@
         <item name="android:listViewStyle">@style/Theme.TMessages.ListView</item>
         <item name="android:listChoiceBackgroundIndicator">@drawable/list_selector_ex</item>
         <item name="android:actionBarItemBackground">@drawable/bar_selector_style</item>
+        <item name="android:textColorLink">#2678b6</item>
         <item name="android:textViewStyle">@style/MyTextViewStyle</item>
         <item name="android:textEditSuggestionItemLayout">@layout/m3_text_edit_suggestion_item</item>
+        <item name="android:textEditSuggestionHighlightStyle">@style/Theme.TMessages.TextEditSuggestionHighlight</item>
     </style>
 
     <style name="Theme.TMessages.Dark" parent="Theme.AppCompat.DayNight">
@@ -39,8 +42,17 @@
         <item name="android:listViewStyle">@style/Theme.TMessages.ListView</item>
         <item name="android:listChoiceBackgroundIndicator">@drawable/list_selector_ex</item>
         <item name="android:actionBarItemBackground">@drawable/bar_selector_style</item>
+        <item name="android:textColorLink">#64b5f6</item>
         <item name="android:textViewStyle">@style/MyTextViewStyle</item>
         <item name="android:textEditSuggestionItemLayout">@layout/m3_text_edit_suggestion_item</item>
+        <item name="android:textEditSuggestionHighlightStyle">@style/Theme.TMessages.TextEditSuggestionHighlight</item>
+    </style>
+
+    <style name="Theme.TMessages.TextEditSuggestionHighlight" parent="@android:style/TextAppearance">
+        <item name="android:textColor">#2678b6</item>
+        <item name="android:textColorLink">#2678b6</item>
+        <item name="android:textColorHint">#808080</item>
+        <item name="android:textColorHighlight">#60808080</item>
     </style>
 
     <style name="Theme.TMessages.PopupNotification" parent="Theme.TMessages">

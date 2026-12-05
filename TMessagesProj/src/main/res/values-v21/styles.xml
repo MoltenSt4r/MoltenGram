@@ -20,6 +20,7 @@
         <item name="android:windowContentOverlay">@null</item>
         <item name="android:colorPrimaryDark">#426482</item>
         <item name="android:colorPrimary">#527da3</item>
+        <item name="android:textColorLink">#2678b6</item>
         <item name="android:navigationBarColor">#000000</item>
         <item name="android:textViewStyle">@style/MyTextViewStyle</item>
         <item name="android:forceDarkAllowed">false</item>
@@ -48,7 +49,9 @@
         <item name="android:calendarViewStyle">@style/Theme.TMessages.CalendarView</item>
         <item name="android:navigationBarColor">#000000</item>
         <item name="android:textViewStyle">@style/MyTextViewStyle</item>
+        <item name="android:textColorLink">#2678b6</item>
         <item name="android:textEditSuggestionItemLayout">@layout/m3_text_edit_suggestion_item</item>
+        <item name="android:textEditSuggestionHighlightStyle">@style/Theme.TMessages.TextEditSuggestionHighlight</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
         <item name="android:forceDarkAllowed">false</item>
     </style>
@@ -75,7 +78,9 @@
         <item name="android:calendarViewStyle">@style/Theme.TMessages.CalendarView</item>
         <item name="android:navigationBarColor">#000000</item>
         <item name="android:textViewStyle">@style/MyTextViewStyle</item>
+        <item name="android:textColorLink">#64b5f6</item>
         <item name="android:textEditSuggestionItemLayout">@layout/m3_text_edit_suggestion_item</item>
+        <item name="android:textEditSuggestionHighlightStyle">@style/Theme.TMessages.TextEditSuggestionHighlight</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
         <item name="android:forceDarkAllowed">true</item>
     </style>

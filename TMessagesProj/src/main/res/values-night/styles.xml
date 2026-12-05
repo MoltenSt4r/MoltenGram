@@ -17,6 +17,7 @@
         <item name="android:windowContentOverlay">@null</item>
         <item name="android:colorPrimaryDark">#1c242e</item>
         <item name="android:colorPrimary">#232d3a</item>
+        <item name="android:textColorLink">#64b5f6</item>
         <item name="android:navigationBarColor">#000000</item>
         <item name="android:forceDarkAllowed">false</item>
 <!--        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_nagram_round_blue_round</item>-->
