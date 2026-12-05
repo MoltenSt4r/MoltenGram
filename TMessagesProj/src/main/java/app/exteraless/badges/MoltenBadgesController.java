@@ -234,24 +234,31 @@ public final class MoltenBadgesController {
     public static String formatDescription(BadgeInfo info, String entityName, boolean isChat) {
         if (info == null) return "";
         String safeName = entityName == null ? "" : entityName.trim();
-        String base;
+        String subject = TextUtils.isEmpty(safeName) ? (isChat ? "Ресурс" : "Пользователь") : safeName;
         if (!TextUtils.isEmpty(info.text)) {
-            base = info.text.replace("{name}", TextUtils.isEmpty(safeName) ? (isChat ? "Канал" : "Пользователь") : safeName);
-        } else {
-            String roleTitle = !TextUtils.isEmpty(info.role) ? roleToTitle.get(info.role.toUpperCase(Locale.US)) : null;
-            if (!TextUtils.isEmpty(roleTitle)) {
-                base = TextUtils.isEmpty(safeName) ? roleTitle : (safeName + " — " + roleTitle);
-            } else {
-                base = TextUtils.isEmpty(safeName) ? "Подтверждённый аккаунт MoltenGram" : (safeName + " — подтверждённый аккаунт MoltenGram");
+            return info.text.replace("{name}", subject);
+        }
+        String role = info.role == null ? "" : info.role.toUpperCase(Locale.US);
+        switch (role) {
+            case "OFFICIAL":
+                return subject + " является официальным ресурсом MoltenGram.";
+            case "DEVELOPER":
+                return subject + " является разработчиком MoltenGram.";
+            case "SUPPORTER":
+                return subject + " поддерживает MoltenGram.";
+            case "DESIGNER":
+                return subject + " является дизайнером MoltenGram.";
+            case "PLUGIN_DEV":
+                return subject + " является разработчиком плагинов MoltenGram.";
+            case "VERIFIED":
+                return subject + " подтверждён в MoltenGram.";
+            default: {
+                String roleTitle = !TextUtils.isEmpty(role) ? roleToTitle.get(role) : null;
+                return !TextUtils.isEmpty(roleTitle)
+                        ? (subject + " — " + roleTitle + ".")
+                        : (subject + " подтверждён в MoltenGram.");
             }
         }
-        if (info.number > 0) {
-            String suffix = "#" + info.number;
-            if (!base.contains(suffix)) {
-                base = base + " (" + suffix + ")";
-            }
-        }
-        return base;
     }
 
     public static void showBadgeInfoDialog(BaseFragment fragment, long rawEntityId, String entityName, boolean isChat) {

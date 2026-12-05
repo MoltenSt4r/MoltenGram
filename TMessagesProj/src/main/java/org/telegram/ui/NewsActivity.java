@@ -142,7 +142,6 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 saveInterestsBlurSource.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
             }
             if (searchField != null) searchField.updateColors();
-            updateFeedIconBadgeColors();
             int pillColor = getThemedColor(Theme.key_windowBackgroundWhiteBlueText);
             for (int i = 0; i < 2; i++) {
                 FeedState state = feeds[i];
@@ -154,17 +153,6 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             FileLog.e(e);
         }
     }
-    private void updateFeedIconBadgeColors() {
-        if (feedIconBadge == null) return;
-        int bgColor = getThemedColor(Theme.key_featuredStickers_addButton);
-        int iconColor = app.exteraless.utils.UIUtil.getOnAccentColor(bgColor);
-        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        bg.setColor(bgColor);
-        feedIconBadge.setBackground(bg);
-        feedIconBadge.setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.SRC_IN));
-    }
-
     private static final int PAGE_SIZE = 30;
     private static final int FEED_CACHE_LIMIT = 300;
     private static final long FOR_YOU_OPEN_REFRESH_INTERVAL_MS = 10L * 60L * 1000L;
@@ -198,7 +186,6 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     private String searchQuery = "";
     private Runnable searchRunnable;
     private SimpleActionBarMenu headerMenu;
-    private ImageView feedIconBadge;
     private boolean expandedMode = MessagesController.getGlobalMainSettings().getBoolean(EXPANDED_KEY, false);
     // Compact (0) to Expanded (1), for every row the user hasn't switched on its own.
     private final MorphValue mode = new MorphValue(expandedMode ? 1f : 0f, expandedMode ? 1f : 0f);
@@ -353,26 +340,16 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         modeToggle = menu.addItem(MODE_TOGGLE, expandedMode ? R.drawable.news_compact : R.drawable.news_expanded);
         menu.addItem(SETTINGS_BUTTON, R.drawable.msg_settings);
         updateModeToggle(false);
-        // [NEWS-ADS] The left corner island switches the trial ad designs; otherwise show bright accent feed icon (+ back button in standalone mode).
+        // [NEWS-ADS] The left corner island switches the trial ad designs; otherwise show feed icon in tab mode or back button in standalone mode.
         if (NewsAds.CONSTRUCTOR) {
             simpleActionBar.setBackButtonImage(R.drawable.msg_palette);
             simpleActionBar.setBackButtonContentDescription("Ad designs");
+        } else if (isMainTab) {
+            simpleActionBar.setBackButtonImage(R.drawable.ic_feed);
+            simpleActionBar.setBackButtonContentDescription(getString(R.string.Feed));
         } else {
-            if (!isMainTab) {
-                simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
-                simpleActionBar.setBackButtonContentDescription(getString(R.string.AccDescrGoBack));
-            }
-            feedIconBadge = new ImageView(context);
-            feedIconBadge.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            int pad = dp(8);
-            feedIconBadge.setPadding(pad, pad, pad, pad);
-            feedIconBadge.setImageResource(R.drawable.ic_feed_filled);
-            feedIconBadge.setContentDescription(getString(R.string.Feed));
-            feedIconBadge.setOnClickListener(v -> onParentScrollToTop());
-            ScaleStateListAnimator.apply(feedIconBadge);
-            updateFeedIconBadgeColors();
-            int leftMargin = isMainTab ? 12 : 58;
-            simpleActionBar.addView(feedIconBadge, LayoutHelper.createFrame(38, 38f, Gravity.LEFT | Gravity.BOTTOM, (float) leftMargin, 0f, 0f, (ActionBar.getCurrentActionBarHeight() - dp(38)) / 2f / AndroidUtilities.density));
+            simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
+            simpleActionBar.setBackButtonContentDescription(getString(R.string.AccDescrGoBack));
         }
         FrameLayout root = new FrameLayout(context) {
             @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
@@ -2971,10 +2948,6 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         if (simpleActionBar != null && simpleActionBar.getBackButton() != null) {
             simpleActionBar.getBackButton().setAlpha(header);
             simpleActionBar.getBackButton().setVisibility(header > 0 ? View.VISIBLE : View.INVISIBLE);
-        }
-        if (feedIconBadge != null) {
-            feedIconBadge.setAlpha(header);
-            feedIconBadge.setVisibility(header > 0 ? View.VISIBLE : View.INVISIBLE);
         }
         updateNewPostsPillPosition(0);
         updateNewPostsPillPosition(1);
