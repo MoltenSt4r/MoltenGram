@@ -15,7 +15,6 @@ import android.util.Pair;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
@@ -53,7 +52,7 @@ import app.exteraless.plugins.PluginsConstants;
 import app.exteraless.utils.UIUtil;
 
 /**
- * Full-screen Google Play style plugin details page.
+ * Full-screen Aurora / Google Play style plugin details screen.
  */
 public class PluginDetailsActivity extends BaseFragment {
 
@@ -64,8 +63,6 @@ public class PluginDetailsActivity extends BaseFragment {
     private final PluginStoreActivity parentActivity;
     private final List<PluginStoreActivity.StorePlugin> allPlugins;
 
-    private TextView primaryActionBtn;
-    private TextView secondaryActionBtn;
     private LinearLayout actionsContainer;
 
     public PluginDetailsActivity(PluginStoreActivity.StorePlugin plugin,
@@ -80,7 +77,7 @@ public class PluginDetailsActivity extends BaseFragment {
     public View createView(Context context) {
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setAllowOverlayTitle(true);
-        actionBar.setTitle(plugin != null && !TextUtils.isEmpty(plugin.name) ? plugin.name : "");
+        actionBar.setTitle("");
         actionBar.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
         actionBar.setTitleColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
         actionBar.setItemsColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), false);
@@ -111,14 +108,13 @@ public class PluginDetailsActivity extends BaseFragment {
 
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(20), dp(12), dp(20), dp(36));
+        content.setPadding(dp(18), dp(8), dp(18), dp(36));
 
         if (plugin != null) {
-            buildPlayHeader(context, content);
-            buildPlayStatsBar(context, content);
-            buildPlayActionButtons(context, content);
-            buildDivider(context, content);
-            buildAboutSection(context, content);
+            buildHeroHeader(context, content);
+            buildActionButtons(context, content);
+            buildStatChips(context, content);
+            buildAboutCard(context, content);
             buildSourceSection(context, content);
             buildSimilarSection(context, content);
         }
@@ -137,13 +133,18 @@ public class PluginDetailsActivity extends BaseFragment {
         }
     }
 
-    private void buildPlayHeader(Context context, LinearLayout content) {
+    private int getAccentColor() {
+        int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
+        return accent != 0 ? accent : 0xff00d2b4;
+    }
+
+    private void buildHeroHeader(Context context, LinearLayout content) {
         LinearLayout headerRow = new LinearLayout(context);
         headerRow.setOrientation(LinearLayout.HORIZONTAL);
         headerRow.setGravity(Gravity.CENTER_VERTICAL);
         content.addView(headerRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 20));
 
-        // 76dp Play Store squircle icon
+        // 76dp squircle icon
         FrameLayout iconContainer = new FrameLayout(context);
         GradientDrawable iconBg = new GradientDrawable();
         iconBg.setCornerRadius(dp(20));
@@ -153,7 +154,7 @@ public class PluginDetailsActivity extends BaseFragment {
         ImageView defaultIconView = new ImageView(context);
         defaultIconView.setImageResource(R.drawable.baseline_extension_24);
         defaultIconView.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        defaultIconView.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_featuredStickers_addButton), PorterDuff.Mode.SRC_IN));
+        defaultIconView.setColorFilter(new PorterDuffColorFilter(getAccentColor(), PorterDuff.Mode.SRC_IN));
         iconContainer.addView(defaultIconView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         BackupImageView iconView = new BackupImageView(context);
@@ -166,7 +167,7 @@ public class PluginDetailsActivity extends BaseFragment {
 
         LinearLayout titleCol = new LinearLayout(context);
         titleCol.setOrientation(LinearLayout.VERTICAL);
-        headerRow.addView(titleCol, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 18, 0, 0, 0));
+        headerRow.addView(titleCol, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 16, 0, 0, 0));
 
         TextView nameView = new TextView(context);
         nameView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 22);
@@ -177,99 +178,35 @@ public class PluginDetailsActivity extends BaseFragment {
         nameView.setText(plugin.name != null ? plugin.name : plugin.id);
         titleCol.addView(nameView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
-        int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
-        if (accent == 0) accent = 0xff00d2b4;
-
         TextView authorView = new TextView(context);
         authorView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         authorView.setTypeface(AndroidUtilities.bold());
-        authorView.setTextColor(accent);
+        authorView.setTextColor(getAccentColor());
         String authorText = !TextUtils.isEmpty(plugin.author) ? plugin.author :
                 (!TextUtils.isEmpty(plugin.sourceChannel) ? plugin.sourceChannel : "Community");
         authorView.setText(authorText);
         authorView.setSingleLine(true);
         authorView.setEllipsize(TextUtils.TruncateAt.END);
         authorView.setOnClickListener(v -> openAuthorLink());
-        titleCol.addView(authorView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 0));
+        titleCol.addView(authorView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 3, 0, 0));
 
-        TextView metaSub = new TextView(context);
-        metaSub.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
-        metaSub.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
-        String codeLabel = plugin.isOpenSource
-                ? getString(R.string.PluginsStoreOpenSource)
-                : (plugin.format != null ? plugin.format : ".eaf");
-        metaSub.setText(codeLabel);
-        titleCol.addView(metaSub, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 3, 0, 0));
-    }
-
-    private void buildPlayStatsBar(Context context, LinearLayout content) {
-        HorizontalScrollView scroll = new HorizontalScrollView(context);
-        scroll.setHorizontalScrollBarEnabled(false);
-        scroll.setClipToPadding(false);
-
-        LinearLayout row = new LinearLayout(context);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        scroll.addView(row, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
-        content.addView(scroll, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 20));
-
-        List<Pair<String, String>> stats = new ArrayList<>();
-        String verStr = !TextUtils.isEmpty(plugin.version) ? "v" + plugin.version : "v1.0";
-        stats.add(new Pair<>(verStr, "Версия"));
-
+        StringBuilder verLine = new StringBuilder();
+        verLine.append(!TextUtils.isEmpty(plugin.version) ? "v" + plugin.version : "v1.0");
         if (!TextUtils.isEmpty(plugin.size)) {
-            stats.add(new Pair<>(plugin.size, "Размер"));
+            verLine.append(" (").append(plugin.size).append(")");
         }
-
-        stats.add(new Pair<>(plugin.format != null ? plugin.format : ".plugin",
-                plugin.isOpenSource ? "Открытый код" : "Закрытый код"));
-
-        String dateText = !TextUtils.isEmpty(plugin.updateDate) ? plugin.updateDate : null;
-        if (dateText == null && plugin.message != null && plugin.message.date > 0) {
-            dateText = LocaleController.formatDateChat(plugin.message.date);
-        }
-        if (!TextUtils.isEmpty(dateText)) {
-            stats.add(new Pair<>(dateText, "Обновлено"));
-        }
-
-        for (int i = 0; i < stats.size(); i++) {
-            Pair<String, String> item = stats.get(i);
-            LinearLayout col = new LinearLayout(context);
-            col.setOrientation(LinearLayout.VERTICAL);
-            col.setGravity(Gravity.CENTER);
-            col.setMinimumWidth(dp(84));
-            col.setPadding(dp(12), dp(2), dp(12), dp(2));
-
-            TextView val = new TextView(context);
-            val.setText(item.first);
-            val.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-            val.setTypeface(AndroidUtilities.bold());
-            val.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-            val.setSingleLine(true);
-            col.addView(val, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
-
-            TextView lbl = new TextView(context);
-            lbl.setText(item.second);
-            lbl.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
-            lbl.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
-            lbl.setSingleLine(true);
-            col.addView(lbl, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 3, 0, 0));
-
-            row.addView(col, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
-
-            if (i < stats.size() - 1) {
-                View sep = new View(context);
-                sep.setBackgroundColor(Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText), 0.22f));
-                row.addView(sep, LayoutHelper.createLinear(1, 24, Gravity.CENTER_VERTICAL, 4, 0, 4, 0));
-            }
-        }
+        TextView verView = new TextView(context);
+        verView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
+        verView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        verView.setText(verLine.toString());
+        titleCol.addView(verView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
     }
 
-    private void buildPlayActionButtons(Context context, LinearLayout content) {
+    private void buildActionButtons(Context context, LinearLayout content) {
         actionsContainer = new LinearLayout(context);
         actionsContainer.setOrientation(LinearLayout.HORIZONTAL);
         actionsContainer.setGravity(Gravity.CENTER_VERTICAL);
-        content.addView(actionsContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 20));
+        content.addView(actionsContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 16));
         refreshActionButtons(context);
     }
 
@@ -277,128 +214,185 @@ public class PluginDetailsActivity extends BaseFragment {
         if (context == null || actionsContainer == null || plugin == null) return;
         actionsContainer.removeAllViews();
 
-        int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
-        if (accent == 0) accent = 0xff00d2b4;
+        int accent = getAccentColor();
         int onAccent = UIUtil.getOnAccentColor(accent);
+        int tonalBg = Theme.multAlpha(accent, 0.22f);
+        int tonalRipple = Theme.multAlpha(accent, 0.34f);
 
         boolean installed = plugin.isInstalled();
         boolean hasUpdate = installed && plugin.hasUpdate();
 
+        // Left pill: "Ручная загрузка" (or "Удалить" when installed)
+        TextView leftBtn = new TextView(context);
+        leftBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+        leftBtn.setTypeface(AndroidUtilities.bold());
+        leftBtn.setGravity(Gravity.CENTER);
+        leftBtn.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        leftBtn.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(22), tonalBg, tonalRipple));
         if (installed) {
-            secondaryActionBtn = new TextView(context);
-            secondaryActionBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-            secondaryActionBtn.setTypeface(AndroidUtilities.bold());
-            secondaryActionBtn.setGravity(Gravity.CENTER);
-            secondaryActionBtn.setTextColor(accent);
-            secondaryActionBtn.setText(getString(R.string.Delete));
-            GradientDrawable secBg = new GradientDrawable();
-            secBg.setCornerRadius(dp(22));
-            secBg.setColor(Color.TRANSPARENT);
-            secBg.setStroke(dp(1), Theme.multAlpha(accent, 0.45f));
-            secondaryActionBtn.setBackground(secBg);
-            secondaryActionBtn.setOnClickListener(v -> {
+            leftBtn.setText(getString(R.string.Delete));
+            leftBtn.setOnClickListener(v -> {
                 if (parentActivity != null) {
                     parentActivity.showInstalledOptions(plugin);
                 }
             });
-            actionsContainer.addView(secondaryActionBtn, LayoutHelper.createLinear(0, 44, 1f, 0, 0, 8, 0));
         } else {
-            secondaryActionBtn = null;
+            leftBtn.setText("Ручная загрузка");
+            leftBtn.setOnClickListener(v -> openManualDownload());
         }
+        actionsContainer.addView(leftBtn, LayoutHelper.createLinear(0, 44, 1f, 0, 0, 6, 0));
 
-        primaryActionBtn = new TextView(context);
-        primaryActionBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-        primaryActionBtn.setTypeface(AndroidUtilities.bold());
-        primaryActionBtn.setGravity(Gravity.CENTER);
+        // Right pill: primary action ("Установить" / "Обновить" / "Установлено")
+        TextView rightBtn = new TextView(context);
+        rightBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+        rightBtn.setTypeface(AndroidUtilities.bold());
+        rightBtn.setGravity(Gravity.CENTER);
 
         if (plugin.downloading) {
-            primaryActionBtn.setText(getString(R.string.PluginsStoreDownloading));
-            primaryActionBtn.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
-            primaryActionBtn.setBackground(Theme.createSimpleSelectorRoundRectDrawable(
-                    dp(22),
-                    Theme.getColor(Theme.key_windowBackgroundGray),
-                    Theme.multAlpha(accent, 0.12f)
-            ));
-            primaryActionBtn.setEnabled(false);
+            rightBtn.setText(getString(R.string.PluginsStoreDownloading));
+            rightBtn.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+            rightBtn.setBackground(Theme.createSimpleSelectorRoundRectDrawable(
+                    dp(22), Theme.getColor(Theme.key_windowBackgroundGray), tonalRipple));
+            rightBtn.setEnabled(false);
         } else if (installed && !hasUpdate) {
-            primaryActionBtn.setText(getString(R.string.PluginsStoreInstalled));
-            primaryActionBtn.setTextColor(accent);
-            primaryActionBtn.setBackground(Theme.createSimpleSelectorRoundRectDrawable(
-                    dp(22),
-                    Theme.multAlpha(accent, 0.14f),
-                    Theme.multAlpha(accent, 0.24f)
-            ));
-            primaryActionBtn.setEnabled(true);
-            primaryActionBtn.setOnClickListener(v -> {
+            rightBtn.setText(getString(R.string.PluginsStoreInstalled));
+            rightBtn.setTextColor(accent);
+            rightBtn.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(22), tonalBg, tonalRipple));
+            rightBtn.setOnClickListener(v -> {
                 if (parentActivity != null) {
                     parentActivity.showInstalledOptions(plugin);
                 }
             });
         } else {
-            primaryActionBtn.setText(hasUpdate ? getString(R.string.PluginsStoreUpdate) : getString(R.string.PluginsStoreInstall));
-            primaryActionBtn.setTextColor(onAccent);
-            primaryActionBtn.setBackground(Theme.createSimpleSelectorRoundRectDrawable(
-                    dp(22),
-                    accent,
-                    Theme.multAlpha(onAccent, 0.18f)
-            ));
-            primaryActionBtn.setEnabled(true);
-            primaryActionBtn.setOnClickListener(v -> {
+            rightBtn.setText(hasUpdate ? getString(R.string.PluginsStoreUpdate) : getString(R.string.PluginsStoreInstall));
+            rightBtn.setTextColor(onAccent);
+            rightBtn.setBackground(Theme.createSimpleSelectorRoundRectDrawable(
+                    dp(22), accent, Theme.multAlpha(onAccent, 0.18f)));
+            rightBtn.setOnClickListener(v -> {
                 if (parentActivity != null) {
                     parentActivity.downloadAndInstall(plugin);
                     refreshActionButtons(context);
                 }
             });
         }
-
-        actionsContainer.addView(primaryActionBtn, LayoutHelper.createLinear(0, 44, 1f, installed ? 8 : 0, 0, 0, 0));
+        actionsContainer.addView(rightBtn, LayoutHelper.createLinear(0, 44, 1f, 6, 0, 0, 0));
     }
 
-    private void buildDivider(Context context, LinearLayout content) {
-        View divider = new View(context);
-        divider.setBackgroundColor(Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText), 0.14f));
-        content.addView(divider, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 1, 0, 0, 0, 20));
+    private void buildStatChips(Context context, LinearLayout content) {
+        HorizontalScrollView scroll = new HorizontalScrollView(context);
+        scroll.setHorizontalScrollBarEnabled(false);
+        scroll.setClipToPadding(false);
+
+        LinearLayout chipsRow = new LinearLayout(context);
+        chipsRow.setOrientation(LinearLayout.HORIZONTAL);
+        chipsRow.setGravity(Gravity.CENTER_VERTICAL);
+        scroll.addView(chipsRow, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+        content.addView(scroll, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 20));
+
+        // 1. Open Source / format
+        int licIcon = plugin.isOpenSource ? R.drawable.msg_check : R.drawable.baseline_extension_24;
+        String licText = plugin.isOpenSource
+                ? getString(R.string.PluginsStoreOpenSource)
+                : (plugin.format != null ? plugin.format : ".eaf");
+        chipsRow.addView(createTonalChip(context, licIcon, licText, null),
+                LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 8, 0));
+
+        // 2. Source channel
+        String srcText = !TextUtils.isEmpty(plugin.sourceChannel) ? plugin.sourceChannel :
+                (!TextUtils.isEmpty(plugin.author) ? plugin.author : "Community");
+        chipsRow.addView(createTonalChip(context, R.drawable.msg_channel, srcText, v -> {
+            if (parentActivity != null) {
+                parentActivity.openPluginMessage(plugin);
+            }
+        }), LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 8, 0));
+
+        // 3. Size
+        if (!TextUtils.isEmpty(plugin.size)) {
+            chipsRow.addView(createTonalChip(context, R.drawable.msg_media, plugin.size, null),
+                    LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 8, 0));
+        }
+
+        // 4. Date
+        String dateText = !TextUtils.isEmpty(plugin.updateDate) ? plugin.updateDate : null;
+        if (dateText == null && plugin.message != null && plugin.message.date > 0) {
+            dateText = LocaleController.formatDateChat(plugin.message.date);
+        }
+        if (!TextUtils.isEmpty(dateText)) {
+            chipsRow.addView(createTonalChip(context, R.drawable.contacts_sort_time, dateText, null),
+                    LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+        }
     }
 
-    private void buildAboutSection(Context context, LinearLayout content) {
-        TextView title = createSectionTitle(context, "О плагине");
+    private View createTonalChip(Context context, int iconResId, String text, View.OnClickListener onClick) {
+        int accent = getAccentColor();
+        LinearLayout chip = new LinearLayout(context);
+        chip.setOrientation(LinearLayout.HORIZONTAL);
+        chip.setGravity(Gravity.CENTER_VERTICAL);
+        chip.setPadding(dp(12), dp(8), dp(12), dp(8));
+        chip.setBackground(Theme.createSimpleSelectorRoundRectDrawable(
+                dp(10),
+                Theme.multAlpha(accent, 0.18f),
+                Theme.multAlpha(accent, 0.30f)
+        ));
+
+        if (iconResId != 0) {
+            ImageView icon = new ImageView(context);
+            icon.setImageResource(iconResId);
+            icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            icon.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), PorterDuff.Mode.SRC_IN));
+            chip.addView(icon, LayoutHelper.createLinear(16, 16, Gravity.CENTER_VERTICAL, 0, 0, 7, 0));
+        }
+
+        TextView tv = new TextView(context);
+        tv.setText(text);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
+        tv.setTypeface(AndroidUtilities.bold());
+        tv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        tv.setSingleLine(true);
+        chip.addView(tv, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+
+        if (onClick != null) {
+            chip.setOnClickListener(onClick);
+        }
+        return chip;
+    }
+
+    private void buildAboutCard(Context context, LinearLayout content) {
+        TextView title = createSectionTitle(context, "Описание");
         content.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 10));
+
+        LinearLayout card = new LinearLayout(context);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(16), dp(14), dp(16), dp(14));
+        GradientDrawable cardBg = new GradientDrawable();
+        cardBg.setCornerRadius(dp(14));
+        cardBg.setColor(Theme.multAlpha(getAccentColor(), 0.16f));
+        card.setBackground(cardBg);
 
         LinkSpanDrawable.LinksTextView descText = new LinkSpanDrawable.LinksTextView(context);
         descText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         descText.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-        descText.setLinkTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteLinkText));
-        descText.setLineSpacing(0, 1.32f);
+        descText.setLinkTextColor(getAccentColor());
+        descText.setLineSpacing(0, 1.3f);
         descText.setText(!TextUtils.isEmpty(plugin.description) ? plugin.description :
                 (plugin.name != null ? plugin.name : "Плагин") + " — расширение для клиента Telegram.");
-        content.addView(descText, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 14));
+        card.addView(descText, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         if (plugin.tags != null && !plugin.tags.isEmpty()) {
-            HorizontalScrollView tagsScroll = new HorizontalScrollView(context);
-            tagsScroll.setHorizontalScrollBarEnabled(false);
-            tagsScroll.setClipToPadding(false);
-
-            LinearLayout tagsRow = new LinearLayout(context);
-            tagsRow.setOrientation(LinearLayout.HORIZONTAL);
-            int textColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText);
-
-            for (int i = 0; i < plugin.tags.size(); i++) {
-                String tag = plugin.tags.get(i);
-                if (TextUtils.isEmpty(tag)) continue;
-                TextView chip = new TextView(context);
-                chip.setText("#" + tag);
-                chip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
-                chip.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
-                chip.setPadding(dp(12), dp(6), dp(12), dp(6));
-                GradientDrawable bg = new GradientDrawable();
-                bg.setCornerRadius(dp(16));
-                bg.setColor(Theme.multAlpha(textColor, 0.06f));
-                chip.setBackground(bg);
-                tagsRow.addView(chip, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 8, 0));
+            TextView tagsView = new TextView(context);
+            tagsView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
+            tagsView.setTextColor(getAccentColor());
+            StringBuilder tb = new StringBuilder();
+            for (String t : plugin.tags) {
+                if (TextUtils.isEmpty(t)) continue;
+                if (tb.length() > 0) tb.append("  ");
+                tb.append("#").append(t);
             }
-            tagsScroll.addView(tagsRow, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
-            content.addView(tagsScroll, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 22));
+            tagsView.setText(tb.toString());
+            card.addView(tagsView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 10, 0, 0));
         }
+
+        content.addView(card, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 22));
     }
 
     private void buildSourceSection(Context context, LinearLayout content) {
@@ -413,33 +407,26 @@ public class PluginDetailsActivity extends BaseFragment {
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(dp(14), dp(12), dp(14), dp(12));
-        int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
-        if (accent == 0) accent = 0xff00d2b4;
+        int accent = getAccentColor();
         card.setBackground(Theme.createSimpleSelectorRoundRectDrawable(
-                dp(16),
-                Theme.getColor(Theme.key_windowBackgroundGray),
-                Theme.multAlpha(accent, 0.14f)
+                dp(14),
+                Theme.multAlpha(accent, 0.14f),
+                Theme.multAlpha(accent, 0.24f)
         ));
 
         ImageView linkIcon = new ImageView(context);
-        linkIcon.setImageResource(R.drawable.msg_channel);
+        linkIcon.setImageResource(R.drawable.msg_link);
         linkIcon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         linkIcon.setColorFilter(new PorterDuffColorFilter(accent, PorterDuff.Mode.SRC_IN));
-        card.addView(linkIcon, LayoutHelper.createLinear(20, 20, Gravity.CENTER_VERTICAL, 0, 0, 10, 0));
+        card.addView(linkIcon, LayoutHelper.createLinear(18, 18, Gravity.CENTER_VERTICAL, 0, 0, 10, 0));
 
         TextView linkRow = new TextView(context);
         linkRow.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-        linkRow.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        linkRow.setTextColor(accent);
         linkRow.setText(target);
         linkRow.setSingleLine(true);
         linkRow.setEllipsize(TextUtils.TruncateAt.END);
         card.addView(linkRow, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
-
-        TextView arrow = new TextView(context);
-        arrow.setText("↗");
-        arrow.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
-        arrow.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
-        card.addView(arrow, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 8, 0, 0, 0));
 
         card.setOnClickListener(v -> openAuthorLink());
         content.addView(card, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 24));
@@ -462,13 +449,12 @@ public class PluginDetailsActivity extends BaseFragment {
         row.setOrientation(LinearLayout.HORIZONTAL);
         scroll.addView(row, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
 
-        int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
-        if (accent == 0) accent = 0xff00d2b4;
+        int accent = getAccentColor();
 
         for (PluginStoreActivity.StorePlugin other : similarList) {
             LinearLayout item = new LinearLayout(context);
             item.setOrientation(LinearLayout.VERTICAL);
-            item.setPadding(dp(6), dp(6), dp(6), dp(6));
+            item.setPadding(dp(4), dp(4), dp(4), dp(4));
             item.setBackground(Theme.createSimpleSelectorRoundRectDrawable(
                     dp(16),
                     Color.TRANSPARENT,
@@ -493,16 +479,16 @@ public class PluginDetailsActivity extends BaseFragment {
             ic.addView(oIconView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
             bindIcon(context, oIconView, dIc, other);
 
-            item.addView(ic, LayoutHelper.createLinear(68, 68, Gravity.CENTER_HORIZONTAL));
+            item.addView(ic, LayoutHelper.createLinear(68, 68, Gravity.LEFT));
 
             TextView nView = new TextView(context);
             nView.setText(other.name != null ? other.name : other.id);
             nView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
             nView.setMaxLines(2);
             nView.setEllipsize(TextUtils.TruncateAt.END);
-            nView.setGravity(Gravity.CENTER_HORIZONTAL);
+            nView.setGravity(Gravity.LEFT);
             nView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-            item.addView(nView, LayoutHelper.createLinear(76, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 6, 0, 0));
+            item.addView(nView, LayoutHelper.createLinear(72, LayoutHelper.WRAP_CONTENT, Gravity.LEFT, 0, 6, 0, 0));
 
             item.setOnClickListener(v -> presentFragment(new PluginDetailsActivity(other, parentActivity, allPlugins)));
 
@@ -601,7 +587,7 @@ public class PluginDetailsActivity extends BaseFragment {
     private TextView createSectionTitle(Context context, String title) {
         TextView tv = new TextView(context);
         tv.setText(title);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         tv.setTypeface(AndroidUtilities.bold());
         tv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
         return tv;
@@ -617,9 +603,7 @@ public class PluginDetailsActivity extends BaseFragment {
 
         boolean iconApplied = false;
         Context ctx = context != null ? context : ApplicationLoader.applicationContext;
-        int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
-        if (accent == 0) accent = 0xff00d2b4;
-        Drawable categoryFallback = PluginIcons.createCategoryFallbackDrawable(ctx, target.category, accent, 18);
+        Drawable categoryFallback = PluginIcons.createCategoryFallbackDrawable(ctx, target.category, getAccentColor(), 18);
         defaultIconView.setImageDrawable(categoryFallback);
 
         if (!TextUtils.isEmpty(target.icon)) {

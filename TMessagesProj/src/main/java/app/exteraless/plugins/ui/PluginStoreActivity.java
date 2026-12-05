@@ -508,11 +508,14 @@ public class PluginStoreActivity extends BaseFragment {
         // RecyclerView (App Store Grid Layout)
         listView = new UniversalRecyclerView(this, this::fillItems, null, null);
         listView.adapter.setApplyBackground(false);
-        final int spanCount = AndroidUtilities.isTablet() ? 4 : 3;
+        final int spanCount = AndroidUtilities.isTablet() ? 6 : 4;
         GridLayoutManager gridLayoutManager = new GridLayoutManager(context, spanCount);
         gridLayoutManager.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
             @Override
             public int getSpanSize(int position) {
+                if (!TextUtils.isEmpty(searchQuery)) {
+                    return spanCount;
+                }
                 if (listView.adapter != null) {
                     UItem item = listView.adapter.getItem(position);
                     if (item != null && item.instanceOf(StorePluginItemFactory.class)) {
@@ -642,8 +645,12 @@ public class PluginStoreActivity extends BaseFragment {
         int textColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText);
         int subTextColor = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText);
 
+        final boolean showClosed = config.isShowClosedSourceEnabled();
         for (int i = 0; i < filterIds.length; i++) {
             final int fId = filterIds[i];
+            if (fId == FILTER_OPEN_SOURCE && !showClosed) {
+                continue;
+            }
             boolean active = (currentFilter == fId);
 
             LinearLayout chip = new LinearLayout(context);
@@ -1959,7 +1966,7 @@ public class PluginStoreActivity extends BaseFragment {
 
         int countToShow = Math.min(displayedCount, list.size());
         for (int i = 0; i < countToShow; i++) {
-            items.add(StorePluginItemFactory.of(list.get(i), pluginDelegate));
+            items.add(StorePluginItemFactory.of(list.get(i), pluginDelegate, !TextUtils.isEmpty(searchQuery)));
         }
 
         if (list.size() > countToShow) {
@@ -3000,7 +3007,7 @@ public class PluginStoreActivity extends BaseFragment {
             if (view instanceof StorePluginCell && item.object instanceof StorePlugin) {
                 StorePluginCell cell = (StorePluginCell) view;
                 StorePlugin p = (StorePlugin) item.object;
-                cell.bind(p, (StorePluginDelegate) item.object2);
+                cell.bind(p, (StorePluginDelegate) item.object2, item.checked);
             }
         }
 
@@ -3014,7 +3021,8 @@ public class PluginStoreActivity extends BaseFragment {
             if (first.object instanceof StorePlugin && second.object instanceof StorePlugin) {
                 StorePlugin p1 = (StorePlugin) first.object;
                 StorePlugin p2 = (StorePlugin) second.object;
-                return p1.downloading == p2.downloading
+                return first.checked == second.checked
+                        && p1.downloading == p2.downloading
                         && TextUtils.equals(p1.version, p2.version)
                         && TextUtils.equals(p1.name, p2.name)
                         && TextUtils.equals(p1.description, p2.description);
@@ -3022,10 +3030,11 @@ public class PluginStoreActivity extends BaseFragment {
             return false;
         }
 
-        static UItem of(StorePlugin p, StorePluginDelegate delegate) {
+        static UItem of(StorePlugin p, StorePluginDelegate delegate, boolean listMode) {
             UItem item = UItem.ofFactory(StorePluginItemFactory.class);
             item.object = p;
             item.object2 = delegate;
+            item.checked = listMode;
             item.id = p.id != null ? p.id.hashCode() : 0;
             item.transparent = true;
             return item;
@@ -3126,9 +3135,12 @@ public class PluginStoreActivity extends BaseFragment {
 
     public static class StorePluginCell extends FrameLayout {
         private final LinearLayout card;
+        private final FrameLayout iconContainer;
+        private final LinearLayout textColumn;
         private final BackupImageView iconView;
         private final ImageView defaultIconView;
         private final TextView nameView;
+        private boolean listMode = false;
         private final TextView typeBadge;
         private final TextView subView;
         private final TextView descView;
@@ -3142,14 +3154,14 @@ public class PluginStoreActivity extends BaseFragment {
         public StorePluginCell(Context context) {
             super(context);
             setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            setPadding(dp(4), dp(6), dp(4), dp(6));
+            setPadding(dp(4), dp(4), dp(4), dp(4));
 
             card = new LinearLayout(context);
             card.setOrientation(LinearLayout.VERTICAL);
-            card.setGravity(Gravity.CENTER_HORIZONTAL);
+            card.setGravity(Gravity.LEFT);
             int cardRippleColor = Theme.multAlpha(Theme.getColor(Theme.key_featuredStickers_addButton), 0.10f);
-            card.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(18), Color.TRANSPARENT, cardRippleColor));
-            card.setPadding(dp(6), dp(8), dp(6), dp(8));
+            card.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(16), Color.TRANSPARENT, cardRippleColor));
+            card.setPadding(dp(6), dp(6), dp(6), dp(6));
             card.setOnClickListener(v -> {
                 if (delegate != null && plugin != null) {
                     delegate.onCardClick(plugin);
@@ -3157,42 +3169,53 @@ public class PluginStoreActivity extends BaseFragment {
             });
             addView(card, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
-            // Minimal Google Play squircle icon
-            FrameLayout iconContainer = new FrameLayout(context);
+            // Aurora / Play Store squircle icon
+            iconContainer = new FrameLayout(context);
             GradientDrawable iconBg = new GradientDrawable();
-            iconBg.setCornerRadius(dp(18));
+            iconBg.setCornerRadius(dp(16));
             iconBg.setColor(Theme.getColor(Theme.key_windowBackgroundGray));
             iconContainer.setBackground(iconBg);
 
             defaultIconView = new ImageView(context);
             int accentInit = Theme.getColor(Theme.key_featuredStickers_addButton);
             if (accentInit == 0) accentInit = 0xff00d2b4;
-            defaultIconView.setImageDrawable(PluginIcons.createCategoryFallbackDrawable(context, null, accentInit, 18));
+            defaultIconView.setImageDrawable(PluginIcons.createCategoryFallbackDrawable(context, null, accentInit, 16));
             defaultIconView.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
             iconContainer.addView(defaultIconView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
             iconView = new BackupImageView(context);
-            iconView.setRoundRadius(dp(18));
+            iconView.setRoundRadius(dp(16));
             iconView.setVisibility(GONE);
             iconContainer.addView(iconView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-            card.addView(iconContainer, LayoutHelper.createLinear(72, 72, Gravity.CENTER_HORIZONTAL));
+            card.addView(iconContainer, LayoutHelper.createLinear(68, 68, Gravity.LEFT));
 
-            // Plugin Title only (max 2 lines, Google Play style)
+            textColumn = new LinearLayout(context);
+            textColumn.setOrientation(LinearLayout.VERTICAL);
+            card.addView(textColumn, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 6, 0, 0));
+
+            // Plugin Title (left-aligned under icon, max 2 lines — Aurora Store 5280.png)
             nameView = new TextView(context);
-            nameView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+            nameView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
             nameView.setTypeface(AndroidUtilities.bold());
             nameView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-            nameView.setGravity(Gravity.CENTER_HORIZONTAL);
+            nameView.setGravity(Gravity.LEFT);
             nameView.setLines(2);
             nameView.setMaxLines(2);
             nameView.setEllipsize(TextUtils.TruncateAt.END);
-            card.addView(nameView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 8, 0, 0));
+            textColumn.addView(nameView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
-            // Unused legacy views kept detached/hidden for minimal tile
+            // Subtitle shown ONLY in search list mode (5282.png)
+            subView = new TextView(context);
+            subView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
+            subView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+            subView.setSingleLine(true);
+            subView.setEllipsize(TextUtils.TruncateAt.END);
+            subView.setVisibility(GONE);
+            textColumn.addView(subView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
+
+            // Unused legacy views kept detached/hidden
             typeBadge = new TextView(context);
             typeBadge.setVisibility(GONE);
-            subView = new TextView(context);
-            subView.setVisibility(GONE);
             descView = new TextView(context);
             descView.setVisibility(GONE);
             tagsView = new TextView(context);
@@ -3335,7 +3358,36 @@ public class PluginStoreActivity extends BaseFragment {
             }
         }
 
-        public void bind(StorePlugin p, StorePluginDelegate d) {
+        private void applyLayoutMode(boolean isList) {
+            if (this.listMode == isList) return;
+            this.listMode = isList;
+            if (isList) {
+                setPadding(dp(8), dp(2), dp(8), dp(2));
+                card.setOrientation(LinearLayout.HORIZONTAL);
+                card.setGravity(Gravity.CENTER_VERTICAL);
+                card.setPadding(dp(8), dp(8), dp(8), dp(8));
+                iconContainer.setLayoutParams(LayoutHelper.createLinear(52, 52, Gravity.CENTER_VERTICAL));
+                textColumn.setLayoutParams(LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 14, 0, 0, 0));
+                nameView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+                nameView.setLines(1);
+                nameView.setMaxLines(1);
+                subView.setVisibility(VISIBLE);
+            } else {
+                setPadding(dp(4), dp(4), dp(4), dp(4));
+                card.setOrientation(LinearLayout.VERTICAL);
+                card.setGravity(Gravity.LEFT);
+                card.setPadding(dp(6), dp(6), dp(6), dp(6));
+                iconContainer.setLayoutParams(LayoutHelper.createLinear(68, 68, Gravity.LEFT));
+                textColumn.setLayoutParams(LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 6, 0, 0));
+                nameView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
+                nameView.setLines(2);
+                nameView.setMaxLines(2);
+                subView.setVisibility(GONE);
+            }
+        }
+
+        public void bind(StorePlugin p, StorePluginDelegate d, boolean isListMode) {
+            applyLayoutMode(isListMode);
             boolean pluginChanged = (this.plugin != p);
             if (pluginChanged) {
                 unloadIcon();
