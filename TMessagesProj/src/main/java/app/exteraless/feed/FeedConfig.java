@@ -122,20 +122,7 @@ public final class FeedConfig {
             this.generation = generation;
         }
 
-        public boolean isOnlySubscriptions() {
-        return onlySubscriptions;
-    }
-
-    public void setOnlySubscriptions(boolean value) {
-        if (onlySubscriptions == value) {
-            return;
-        }
-        onlySubscriptions = value;
-        generation.incrementAndGet();
-        preferences.edit().putBoolean(KEY_ONLY_SUBSCRIPTIONS, value).apply();
-    }
-
-    public boolean getIncludeArchived() {
+        public boolean getIncludeArchived() {
             return includeArchived;
         }
 
@@ -198,6 +185,19 @@ public final class FeedConfig {
             }
         }
         return cached;
+    }
+
+    public boolean isOnlySubscriptions() {
+        return onlySubscriptions;
+    }
+
+    public void setOnlySubscriptions(boolean value) {
+        if (onlySubscriptions == value) {
+            return;
+        }
+        onlySubscriptions = value;
+        generation.incrementAndGet();
+        preferences.edit().putBoolean(KEY_ONLY_SUBSCRIPTIONS, value).apply();
     }
 
     private Set<Long> readIds(String key) {
