@@ -234,6 +234,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         getNotificationCenter().addWeakObserver(this, NotificationCenter.channelNewsUpdated);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.didReceiveNewMessages);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.feedNeedReload);
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.updateInterfaces);
         for (int i = 0; i < reads.length; i++) reads[i] = new FeedReports.Reads(currentAccount, surface(i));
         AndroidUtilities.runOnUIThread(telemetryTick, 100);
         FeedReports.resume(currentAccount);
@@ -246,6 +247,18 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         } else if (id == NotificationCenter.feedNeedReload) {
             applyOnlySubscriptionsMode(true);
             loadFeed(1, true);
+        } else if (id == NotificationCenter.updateInterfaces) {
+            int mask = args.length > 0 && args[0] instanceof Integer ? (Integer) args[0] : 0;
+            if ((mask & MessagesController.UPDATE_MASK_AVATAR) != 0) {
+                for (FeedState fs : feeds) {
+                    if (fs.list != null) {
+                        for (int i = 0; i < fs.list.getChildCount(); i++) {
+                            fs.list.getChildAt(i).requestLayout();
+                        }
+                        fs.list.adapter.notifyDataSetChanged();
+                    }
+                }
+            }
         } else if (id == NotificationCenter.didReceiveNewMessages) {
             long dialogId = (Long) args[0];
             if ((Boolean) args[2] || (Integer) args[3] != 0 || dialogId >= 0) return;
@@ -2977,6 +2990,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 return !searching;
             }
         });
+        view.setForceTextOnly(true);
         view.addTab(0, 0, getString(R.string.NewsForYou), null, false, false, false);
         view.addTab(1, 1, getString(R.string.Added), null, false, false, false);
         view.finishAddingTabs(false);

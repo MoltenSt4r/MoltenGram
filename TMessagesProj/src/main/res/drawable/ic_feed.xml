@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Remix Icon (Document/newspaper-line.svg), Remix-Design, Apache License 2.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -6,6 +7,5 @@
     android:viewportHeight="24">
     <path
         android:fillColor="#FFFFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M5,3h10a3,3 0,0 1,3 3v4h2a2,2 0,0 1,2 2v6a3,3 0,0 1,-3 3H5a3,3 0,0 1,-3 -3V6a3,3 0,0 1,3 -3zM5,5a1,1 0,0 0,-1 1v12a1,1 0,0 0,1 1h11V6a1,1 0,0 0,-1 -1H5zM18,12v6a1,1 0,0 0,2 0v-6h-2zM6.5,7.5a0.75,0.75 0,0 0,0 1.5h7a0.75,0.75 0,0 0,0 -1.5h-7zM6.5,11a0.75,0.75 0,0 0,-0.75 0.75v4.5c0,0.41 0.34,0.75 0.75,0.75h3.5a0.75,0.75 0,0 0,0.75 -0.75v-4.5a0.75,0.75 0,0 0,-0.75 -0.75H6.5zM12.25,11.75a0.75,0.75 0,0 0,0 1.5h1.75a0.75,0.75 0,0 0,0 -1.5h-1.75zM12.25,15a0.75,0.75 0,0 0,0 1.5h1.75a0.75,0.75 0,0 0,0 -1.5h-1.75z" />
+        android:pathData="M16 20V4H4V19C4 19.5523 4.44772 20 5 20H16ZM19 22H5C3.34315 22 2 20.6569 2 19V3C2 2.44772 2.44772 2 3 2H17C17.5523 2 18 2.44772 18 3V10H22V19C22 20.6569 20.6569 22 19 22ZM18 12V19C18 19.5523 18.4477 20 19 20C19.5523 20 20 19.5523 20 19V12H18ZM6 6H12V12H6V6ZM8 8V10H10V8H8ZM6 13H14V15H6V13ZM6 16H14V18H6V16Z" />
 </vector>

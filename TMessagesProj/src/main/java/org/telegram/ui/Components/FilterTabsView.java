@@ -132,6 +132,12 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
         default void onTabSelected(Tab tab, boolean forward, boolean animated) {}
     }
 
+    private boolean forceTextOnly;
+
+    public void setForceTextOnly(boolean forceTextOnly) {
+        this.forceTextOnly = forceTextOnly;
+    }
+
     public class Tab {
         public int id;
         public CharSequence title;
@@ -148,13 +154,14 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
 
         public Tab(int i, CharSequence title, String emoticon, boolean noanimate) {
             this.id = i;
-            this.title = NekoConfig.tabsTitleType.Int() == NekoXConfig.TITLE_TYPE_ICON ? "" : title;
+            this.title = (!forceTextOnly && NekoConfig.tabsTitleType.Int() == NekoXConfig.TITLE_TYPE_ICON) ? "" : title;
             this.realTitle = title;
             this.noanimate = noanimate;
             this.emoticon = (i != Integer.MAX_VALUE) ? (emoticon != null ? emoticon : "") : "\uD83D\uDCAC";
         }
 
         private int titleType() {
+            if (forceTextOnly) return NekoXConfig.TITLE_TYPE_TEXT;
             int type = NekoConfig.tabsTitleType.Int();
             return localIconId != 0 && type == NekoXConfig.TITLE_TYPE_TEXT ? NekoXConfig.TITLE_TYPE_MIX : type;
         }

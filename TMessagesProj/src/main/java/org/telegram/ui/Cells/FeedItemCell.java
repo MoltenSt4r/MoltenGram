@@ -524,8 +524,12 @@ public class FeedItemCell extends FrameLayout implements ItemOptions.ScrimView {
         return 20 + SharedConfig.fontSize;
     }
 
+    private static boolean hideAvatar() {
+        return app.exteraless.appearance.AppearanceConfig.hideFeedChannelAvatars();
+    }
+
     private static int expandedColumn() {
-        return dp(14 + expandedAvatarDp() + 10);
+        return hideAvatar() ? dp(14) : dp(14 + expandedAvatarDp() + 10);
     }
 
     private void applyFontSize() {
@@ -1093,12 +1097,13 @@ public class FeedItemCell extends FrameLayout implements ItemOptions.ScrimView {
         date.measure(unspecified, unspecified);
         int viewsWidth = views.getVisibility() == GONE ? 0 : views.getMeasuredWidth() + dp(10);
         float scale = titleScale();
-        int compactTitle = available - dp(compactAvatarDp() + 12) - dateWidth;
+        boolean hideAv = hideAvatar();
+        int compactTitle = available - (hideAv ? dp(6) : dp(compactAvatarDp() + 12)) - dateWidth;
         int expandedTitle = column - dateWidth - viewsWidth - dp(8);
         int titleMax = Math.max(0, (int) (lerp(compactTitle, expandedTitle, p) / scale));
         title.measure(MeasureSpec.makeMeasureSpec(titleMax, MeasureSpec.AT_MOST), unspecified);
 
-        int compactHeaderH = Math.max(dp(compactAvatarDp()), Math.max(date.getMeasuredHeight(), Math.round(title.getMeasuredHeight() * (13f / 15f))));
+        int compactHeaderH = Math.max(hideAv ? 0 : dp(compactAvatarDp()), Math.max(date.getMeasuredHeight(), Math.round(title.getMeasuredHeight() * (13f / 15f))));
         compactPreviewTop = dp(10) + compactHeaderH + dp(5);
         int expandedHeaderH = Math.max(dp(20), Math.max(title.getMeasuredHeight(), Math.max(date.getMeasuredHeight(), views.getMeasuredHeight())));
         expandedBodyTop = dp(12) + expandedHeaderH + dp(4);
@@ -1123,10 +1128,11 @@ public class FeedItemCell extends FrameLayout implements ItemOptions.ScrimView {
         gallery.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(galleryHeight, MeasureSpec.EXACTLY));
         int contentBottom = expandedBodyTop + (hasBody ? bodyVisible + moreHeight : 0);
         if (galleryHeight > 0) contentBottom = galleryTop(bodyVisible + moreHeight) + galleryHeight;
-        expandedHeight = Math.max(dp(12 + expandedAvatarDp() + 12), contentBottom + dp(12));
+        expandedHeight = Math.max(hideAv ? dp(24) : dp(12 + expandedAvatarDp() + 12), contentBottom + dp(12));
 
         // [NEWS-MORPH] The avatar keeps its expanded box and only scales (compact size at p=0): a size measured in whole
         // pixels stepped visibly as the spring slowed into the end.
+        avatar.setVisibility(hideAv ? GONE : VISIBLE);
         int avatarSize = dp(expandedAvatarDp());
         avatar.measure(MeasureSpec.makeMeasureSpec(avatarSize, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(avatarSize, MeasureSpec.EXACTLY));
         for (int i = 0; i < thumbnails.length; i++) {
@@ -1176,18 +1182,22 @@ public class FeedItemCell extends FrameLayout implements ItemOptions.ScrimView {
         float p = progress;
         boolean rtl = LocaleController.isRTL;
 
+        boolean hideAv = hideAvatar();
         int compactAvatar = compactAvatarDp(), expandedAvatar = expandedAvatarDp();
-        int compactHeaderH = Math.max(dp(compactAvatar), Math.max(date.getMeasuredHeight(), Math.round(title.getMeasuredHeight() * (13f / 15f))));
+        int compactHeaderH = Math.max(hideAv ? 0 : dp(compactAvatar), Math.max(date.getMeasuredHeight(), Math.round(title.getMeasuredHeight() * (13f / 15f))));
         float compactHeaderCY = dp(10) + compactHeaderH / 2f;
         float expandedHeaderCY = dp(12) + Math.max(dp(20), Math.max(title.getMeasuredHeight(), Math.max(date.getMeasuredHeight(), views.getMeasuredHeight()))) / 2f;
         float headerCY = lerp(compactHeaderCY, expandedHeaderCY, p);
 
-        avatar.setRoundRadius(dp(expandedAvatar) / 2);
-        place(avatar, dp(14), lerp(compactHeaderCY - dp(compactAvatar) / 2f, dp(12), p), lerp((float) compactAvatar, (float) expandedAvatar, p) / expandedAvatar);
+        avatar.setVisibility(hideAv ? GONE : VISIBLE);
+        if (!hideAv) {
+            avatar.setRoundRadius(dp(expandedAvatar) / 2);
+            place(avatar, dp(14), lerp(compactHeaderCY - dp(compactAvatar) / 2f, dp(12), p), lerp((float) compactAvatar, (float) expandedAvatar, p) / expandedAvatar);
+        }
 
         float scale = titleScale();
         float titleWidth = title.getMeasuredWidth() * scale;
-        int compactTitleX = dp(14 + compactAvatar + 6);
+        int compactTitleX = hideAv ? dp(14) : dp(14 + compactAvatar + 6);
         int expColumn = expandedColumn();
         title.setTextColor(ColorUtils.blendARGB(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider), nameColor, p));
         place(title, lerp(compactTitleX, expColumn, p), headerCY - title.getMeasuredHeight() * scale / 2f, scale);
