@@ -52,7 +52,7 @@ public final class GitHubUpdater {
     private static final String REPO = "AltSquad/MoltenGram";
     public static final String RELEASES_URL = "https://github.com/" + REPO + "/releases";
     private static final String API = "https://api.github.com/repos/" + REPO;
-    private static final int RELEASES_PER_PAGE = 30;
+    private static final int RELEASES_PER_PAGE = 50;
     private static final int MAX_RELEASE_PAGES = 3;
     private static final long AUTO_INTERVAL = TimeUnit.HOURS.toMillis(6);
     private static final String PREFS = "exteraless_updater";
@@ -222,7 +222,8 @@ public final class GitHubUpdater {
     private static JSONObject getJson(String url) throws Exception {
         Request request = new Request.Builder().url(url)
                 .header("Accept", "application/vnd.github+json")
-                .header("User-Agent", "exteraless")
+                .header("Cache-Control", "no-cache")
+                .header("User-Agent", "MoltenGram/" + BuildConfig.BUILD_VERSION_STRING + " (Android)")
                 .build();
         try (Response response = client().newCall(request).execute()) {
             ResponseBody body = response.body();

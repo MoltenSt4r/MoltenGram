@@ -71,7 +71,7 @@ public class MoltenGramOtaManager {
 
     private static final String PREFS_NAME = "moltengram_ota";
     private static final String GITHUB_RELEASES_API = "https://api.github.com/repos/AltSquad/MoltenGram/releases";
-    private static final int RELEASES_PER_PAGE = 30;
+    private static final int RELEASES_PER_PAGE = 50;
     private static final int MAX_RELEASE_PAGES = 3;
 
     public static final int CHANNEL_STABLE = 0;
@@ -357,16 +357,18 @@ public class MoltenGramOtaManager {
                             .url(pageUrl)
                             .header("User-Agent", "MoltenGram/" + BuildConfig.BUILD_VERSION_STRING + " (Android)")
                             .header("Accept", "application/vnd.github+json");
-                    String cachedEtag = (page == 1) ? prefs.getString("ota_page1_etag", null) : null;
+                    String cachedEtag = (page == 1 && !force) ? prefs.getString("ota_page1_etag", null) : null;
                     String cachedJson = (page == 1) ? prefs.getString("ota_page1_json", null) : null;
-                    if (page == 1 && !TextUtils.isEmpty(cachedEtag) && !TextUtils.isEmpty(cachedJson)) {
+                    if (force) {
+                        reqBuilder.header("Cache-Control", "no-cache");
+                    } else if (page == 1 && !TextUtils.isEmpty(cachedEtag) && !TextUtils.isEmpty(cachedJson)) {
                         reqBuilder.header("If-None-Match", cachedEtag);
                     }
 
                     String response = null;
                     try (Response resp = okClient.newCall(reqBuilder.build()).execute()) {
                         int code = resp.code();
-                        if (code == 304 && page == 1 && !TextUtils.isEmpty(cachedJson)) {
+                        if (code == 304 && page == 1 && !force && !TextUtils.isEmpty(cachedJson)) {
                             response = cachedJson;
                         } else if (code == 200) {
                             ResponseBody body = resp.body();
@@ -381,7 +383,7 @@ public class MoltenGramOtaManager {
                             }
                         } else if (page > 1 && !allReleases.isEmpty()) {
                             break;
-                        } else if (page == 1 && code == 403 && !TextUtils.isEmpty(cachedJson)) {
+                        } else if (!force && page == 1 && code == 403 && !TextUtils.isEmpty(cachedJson)) {
                             response = cachedJson;
                         } else {
                             throw new Exception("GitHub API HTTP " + code);
@@ -390,7 +392,7 @@ public class MoltenGramOtaManager {
                         if (page > 1 && !allReleases.isEmpty()) {
                             break;
                         }
-                        if (page == 1 && !TextUtils.isEmpty(cachedJson)) {
+                        if (!force && page == 1 && !TextUtils.isEmpty(cachedJson)) {
                             response = cachedJson;
                         } else {
                             throw pageErr;
@@ -804,12 +806,6 @@ public class MoltenGramOtaManager {
         }
         if (effectiveRemoteIsBeta && !includeBeta) {
             return false;
-        }
-
-        if (cmp == 0) {
-            if (currentIsCanary && !effectiveRemoteIsCanary) {
-                return false;
-            }
         }
 
         if (cmp > 0) {

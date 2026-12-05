@@ -121,8 +121,19 @@ jobs:
           name: MoltenGram v13.4.4 Beta «Caramel»
           prerelease: true
           make_latest: false
-          generate_release_notes: true
+          generate_release_notes: false
           body: |
-            ### ✨ MoltenGram v13.4.4 Beta «Caramel»
+            ## MoltenGram 13.4.4 Caramel · Beta
+            - **База Telegram 13.4.4:** актуальный слой 236, улучшения стабильности и исправленный OTA-апдейтер с разделением каналов Beta и Canary — [Основные](tg://moltengram/general) и [Инструменты](tg://moltengram/tools)
+
+            ## Магазин плагинов и MoltenHook
+            - **Новый интерфейс магазина:** сетка плагинов, фильтры по категориям, счётчик обновлений, быстрый поиск и движок MoltenHook — [Плагины](tg://moltengram/plugins)
+
+            ## Скриншоты и Значки
+            - **Перехват скриншотов:** при создании снимка экрана в чате появляется кнопка быстрого оформления и скрытия сообщений
+            - **Значки MoltenGram:** отображение с анимированными искрами в списке чатов, шапке, профилях и поиске, плюс аккуратное всплывающее окно статуса — [Оформление](tg://moltengram/appearance)
+
+            ## Интерфейс и Лента
+            - **Material 3 Expressive:** доработанный FAB speed-dial, исправленная шапка Ленты каналов и визуальные улучшения — [Чаты](tg://moltengram/chats)
           files: |
             TMessagesProj/build/outputs/apk/staging/*.apk

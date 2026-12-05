@@ -504,27 +504,27 @@ public class WhatsNewSheet extends BottomSheet {
         String channelSuffix = !TextUtils.isEmpty(BuildVars.BUILD_CHANNEL) ? (" · " + BuildVars.BUILD_CHANNEL) : "";
         String verLabel = BuildVars.BUILD_VERSION_STRING + (!TextUtils.isEmpty(BuildVars.BUILD_CODENAME) ? (" " + BuildVars.BUILD_CODENAME) : "");
         if (ru) {
-            String header = "## 🔥 MoltenGram " + verLabel + channelSuffix + "\n";
+            String header = "## MoltenGram " + verLabel + channelSuffix + "\n";
             return header
-                    + "- **База и AI:** Telegram **13.3.1** (слой 234), обновления MoltenGram (фазы 0–4), Gemini Nano и ИИ-диктовка, системное распознавание речи Android (STT), исправления для Android 17, устранение утечек памяти/OOM и настройка размера окна на десктопе — [Основные](tg://moltengram/general) и [Инструменты](tg://moltengram/tools)\n\n"
-                    + "## 🎨 Интерфейс и оформление\n"
-                    + "- **Material 3 и Monet:** настройка уровня контрастности Monet, доработанный UI/FAB/MD3, контурный шрифт для мемов, боковая панель для каждого форума, широкие посты в каналах, кастомные пиллы (PillStack) и стеклянные меню — [Оформление](tg://moltengram/appearance) и [Пиллы](tg://moltengram/appearance?r=pillStack)\n\n"
-                    + "## 💬 Чаты, Лента и Медиа (паритет Beta 16)\n"
-                    + "- **Лента и навигация:** категории в Ленте каналов с сохранением позиции прокрутки, быстрые вычисления `=`, пересылка между аккаунтами, локальные кастомные эмодзи для иконок папок и стартовая папка\n"
-                    + "- **Чаты и медиа:** отключение Markdown, улучшения Ghost Mode, полоса перемотки GIF, автовыбор качества видео и очистка незавершённых загрузок — [Чаты](tg://moltengram/chats)\n\n"
-                    + "## 🧩 Плагины и приватность\n"
-                    + "- **SDK 1.4.6.5:** полная совместимость с SDK 1.4.6.5, усиление песочницы плагинов, а также исправления приватности ботов и карт Geo/OSM — [Плагины](tg://moltengram/plugins)";
+                    + "- **База Telegram 13.4.4:** обновление до актуального слоя 236, улучшения стабильности и обновлённый OTA-апдейтер с разделением каналов Beta и Canary — [Основные](tg://moltengram/general) и [Инструменты](tg://moltengram/tools)\n\n"
+                    + "## Магазин плагинов и MoltenHook\n"
+                    + "- **Новый интерфейс магазина:** сетка плагинов, фильтры по категориям, счётчик обновлений и быстрый поиск, а также движок MoltenHook — [Плагины](tg://moltengram/plugins)\n\n"
+                    + "## Скриншоты и Значки\n"
+                    + "- **Перехват скриншотов:** при создании снимка экрана в чате появляется кнопка быстрого оформления и скрытия сообщений\n"
+                    + "- **Значки MoltenGram:** отображение с анимированными искрами в списке чатов, шапке, профилях и поиске, плюс аккуратное всплывающее окно статуса — [Оформление](tg://moltengram/appearance)\n\n"
+                    + "## Интерфейс и Лента\n"
+                    + "- **Material 3 Expressive:** доработанный FAB speed-dial, исправленная шапка Ленты каналов и мелкие визуальные улучшения — [Чаты](tg://moltengram/chats)";
         }
-        String header = "## 🔥 MoltenGram " + verLabel + channelSuffix + "\n";
+        String header = "## MoltenGram " + verLabel + channelSuffix + "\n";
         return header
-                + "- **Core & AI:** Telegram **13.3.1** (layer 234), MoltenGram Phases 0–4, Gemini Nano & Dictation AI, Android System STT, Android 17 fixes, memory/OOM leak fixes, and desktop window sizing — [General](tg://moltengram/general) and [Tools](tg://moltengram/tools)\n\n"
-                + "## 🎨 UI & Appearance\n"
-                + "- **Material 3 & Monet:** Monet Contrast Level, UI/FAB/M3 polish, outlined meme font, per-forum sidebar, wide channel posts, custom Pills (PillStack), and glass menus — [Appearance](tg://moltengram/appearance) and [Custom Pills](tg://moltengram/appearance?r=pillStack)\n\n"
-                + "## 💬 Chats, Feed & Media (Beta 16 Parity)\n"
-                + "- **Feed & Navigation:** Channel Feed categories & scroll persistence, Quick Results (`=`), cross-account forwarding, local custom emoji folder icons, and startup folder\n"
-                + "- **Chats & Media:** Disable Markdown, Ghost Mode improvements, GIF seekbar, auto video quality, and incomplete downloads cleanup — [Chats](tg://moltengram/chats)\n\n"
-                + "## 🧩 Plugins & Privacy\n"
-                + "- **SDK 1.4.6.5:** full SDK 1.4.6.5 parity, plugin sandbox hardening, plus Bot Privacy and Geo/OSM fixes — [Plugins](tg://moltengram/plugins)";
+                + "- **Telegram 13.4.4 Base:** updated to layer 236, stability improvements, and fixed OTA updater with proper Beta/Canary channel handling — [General](tg://moltengram/general) and [Tools](tg://moltengram/tools)\n\n"
+                + "## Plugin Store & MoltenHook\n"
+                + "- **Refreshed Plugin Store:** grid layout, category filters, updates badge, quick search FAB, and the MoltenHook engine — [Plugins](tg://moltengram/plugins)\n\n"
+                + "## Screenshots & Badges\n"
+                + "- **Screenshot Export:** taking a screenshot in chat now offers quick styling and message hiding\n"
+                + "- **MoltenGram Badges:** animated sparkles across chat list, headers, profiles, and search with a clean floating glass pill — [Appearance](tg://moltengram/appearance)\n\n"
+                + "## UI & Channel Feed\n"
+                + "- **Material 3 Expressive:** refined FAB speed-dial, aligned Channel Feed header, and visual polish — [Chats](tg://moltengram/chats)";
     }
 
     private static List<Section> parseSections(String markdown) {
