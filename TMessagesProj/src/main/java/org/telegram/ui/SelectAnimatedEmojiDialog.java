@@ -658,6 +658,12 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
                     dismiss.run();
                 }
             } : null, accentColor) {
+                @Override
+                protected boolean allowEmojisForNonPremium() {
+                    return app.exteraless.chats.CustomEmojiStatusHelper.isEnabled()
+                            && (type == TYPE_EMOJI_STATUS || type == TYPE_EMOJI_STATUS_TOP);
+                }
+
 
                 @Override
                 protected ColorFilter getEmojiColorFilter() {
@@ -3788,6 +3794,9 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
             MediaDataController.getInstance(account).loadRestrictedStatusEmojis();
             MediaDataController.getInstance(account).getStickerSet(new TLRPC.TL_inputStickerSetEmojiChannelDefaultStatuses(), false);
         } else if (type == TYPE_EMOJI_STATUS || type == TYPE_EMOJI_STATUS_TOP) {
+            if (!MediaDataController.getInstance(account).areStickersLoaded(MediaDataController.TYPE_EMOJIPACKS)) {
+                MediaDataController.getInstance(account).loadStickers(MediaDataController.TYPE_EMOJIPACKS, true, false);
+            }
             MediaDataController.getInstance(account).fetchEmojiStatuses(0, true);
             MediaDataController.getInstance(account).getStickerSet(new TLRPC.TL_inputStickerSetEmojiDefaultStatuses(), false);
         } else if (type == TYPE_TOPIC_ICON) {
@@ -4202,6 +4211,9 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
                     pack.expanded = true;
                     if (type == TYPE_AVATAR_CONSTRUCTOR) {
                         pack.free = false;
+                    } else if (app.exteraless.chats.CustomEmojiStatusHelper.isEnabled() && (type == TYPE_EMOJI_STATUS || type == TYPE_EMOJI_STATUS_TOP)) {
+                        pack.free = true;
+                        pack.enabledForNonPremium = true;
                     } else {
                         pack.free = !MessageObject.isPremiumEmojiPack(set);
                     }
@@ -4273,6 +4285,9 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
                 pack.featured = true;
                 if (type == TYPE_AVATAR_CONSTRUCTOR) {
                     pack.free = false;
+                } else if (app.exteraless.chats.CustomEmojiStatusHelper.isEnabled() && (type == TYPE_EMOJI_STATUS || type == TYPE_EMOJI_STATUS_TOP)) {
+                    pack.free = true;
+                    pack.enabledForNonPremium = true;
                 } else {
                     pack.free = !isPremiumPack;
                 }

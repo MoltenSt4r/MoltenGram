@@ -645,9 +645,11 @@ object ProfileInvisibleMetadata {
                         peerColor.background_emoji_id = meta.nameEmojiId
                     }
                     user.color = peerColor
+                    user.flags2 = user.flags2 or 256
                     appliedFakeNameColor[user.id] = Pair(meta.nameColorId, meta.nameEmojiId)
                 } else if (prevFake != null) {
                     user.color = null
+                    user.flags2 = user.flags2 and 256.inv()
                     appliedFakeNameColor.remove(user.id)
                 }
             }
@@ -667,9 +669,11 @@ object ProfileInvisibleMetadata {
                         peerColor.background_emoji_id = meta.profileEmojiId
                     }
                     user.profile_color = peerColor
+                    user.flags2 = user.flags2 or 512
                     appliedFakeProfileColor[user.id] = Pair(meta.profileColorId, meta.profileEmojiId)
                 } else if (prevFake != null) {
                     user.profile_color = null
+                    user.flags2 = user.flags2 and 512.inv()
                     appliedFakeProfileColor.remove(user.id)
                 }
             }
@@ -744,6 +748,31 @@ object ProfileInvisibleMetadata {
             emojiStatusDocId = docId,
             emojiStatusCollectible = docId != 0L && CustomEmojiStatusHelper.isCollectibleStatus(user.id)
         )
+    }
+
+    @JvmStatic
+    fun restoreSelfMetadataFromBot(account: Int, user: TLRPC.User, botMeta: Metadata) {
+        if (botMeta.isEmpty) return
+        persistSelfMetadata(user.id, botMeta)
+        if (botMeta.emojiStatusDocId != 0L) {
+            CustomEmojiStatusHelper.prefetchEmoji(account, botMeta.emojiStatusDocId)
+        }
+        if (botMeta.nameEmojiId != 0L) {
+            CustomEmojiStatusHelper.prefetchEmoji(account, botMeta.nameEmojiId)
+        }
+        if (botMeta.profileEmojiId != 0L) {
+            CustomEmojiStatusHelper.prefetchEmoji(account, botMeta.profileEmojiId)
+        }
+        applyMetaToUser(user, botMeta)
+        AndroidUtilities.runOnUIThread {
+            MessagesController.getInstance(account).putUser(user, true)
+            NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.mainUserInfoChanged)
+            NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.userEmojiStatusUpdated, user)
+            NotificationCenter.getInstance(account).postNotificationName(
+                NotificationCenter.updateInterfaces,
+                MessagesController.UPDATE_MASK_NAME or MessagesController.UPDATE_MASK_EMOJI_STATUS or MessagesController.UPDATE_MASK_STATUS
+            )
+        }
     }
 
     private fun persistSelfMetadata(userId: Long, meta: Metadata) {
@@ -871,9 +900,11 @@ object ProfileInvisibleMetadata {
                 c.color = meta.nameColorId
                 c.background_emoji_id = meta.nameEmojiId
                 user.color = c
+                user.flags2 = user.flags2 or 256
                 appliedFakeNameColor[user.id] = Pair(meta.nameColorId, meta.nameEmojiId)
             } else {
                 user.color = null
+                user.flags2 = user.flags2 and 256.inv()
                 appliedFakeNameColor.remove(user.id)
             }
             if (meta.profileColorId >= 0) {
@@ -882,9 +913,11 @@ object ProfileInvisibleMetadata {
                 c.color = meta.profileColorId
                 c.background_emoji_id = meta.profileEmojiId
                 user.profile_color = c
+                user.flags2 = user.flags2 or 512
                 appliedFakeProfileColor[user.id] = Pair(meta.profileColorId, meta.profileEmojiId)
             } else {
                 user.profile_color = null
+                user.flags2 = user.flags2 and 512.inv()
                 appliedFakeProfileColor.remove(user.id)
             }
         }

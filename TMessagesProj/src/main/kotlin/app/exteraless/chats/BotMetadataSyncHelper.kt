@@ -320,12 +320,17 @@ object BotMetadataSyncHelper {
                 val mc = MessagesController.getInstance(account)
                 val ownerUser = mc.getUser(ownerUserId)
                 if (ownerUser != null) {
-                    ProfileInvisibleMetadata.getMetadata(ownerUser)
+                    ProfileInvisibleMetadata.getMetadata(ownerUser, account)
+                    mc.putUser(ownerUser, true)
                     NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.userEmojiStatusUpdated, ownerUser)
+                    val ownerFull = mc.getUserFull(ownerUserId)
+                    if (ownerFull != null) {
+                        NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.userInfoDidLoad, ownerUserId, ownerFull)
+                    }
                 }
                 NotificationCenter.getInstance(account).postNotificationName(
                     NotificationCenter.updateInterfaces,
-                    MessagesController.UPDATE_MASK_EMOJI_STATUS or MessagesController.UPDATE_MASK_NAME
+                    MessagesController.UPDATE_MASK_EMOJI_STATUS or MessagesController.UPDATE_MASK_NAME or MessagesController.UPDATE_MASK_STATUS
                 )
             }
             finish()
@@ -349,16 +354,20 @@ object BotMetadataSyncHelper {
         val botId = getSavedSelfBotId(currentUser.id)
         val mc = MessagesController.getInstance(account)
         val cachedBot = if (botId != 0L) mc.getUser(botId) else null
-        if (cachedBot != null && cachedBot.access_hash != 0L) {
-            sendSetBotInfo(account, currentUser.id, cachedBot, meta, callback)
+        if (cachedBot != null && cachedBot.access_hash != 0L && parseSeedFromUsername(currentUser.id, cachedBot.username) != null) {
+            sendSetBotInfo(account, currentUser.id, cachedBot, meta) { ok, _ ->
+                callback?.invoke(ok)
+            }
             return
         }
-        // Recover bot user if app cache cleared.
-        findOwnedSyncBot(account, currentUser.id) { botUser, _ ->
+        // Recover owned MoltenGram sync bot if app cache was cleared (never touches other bots).
+        findOwnedSyncBot(account, currentUser) { botUser, _ ->
             if (botUser != null) {
                 val seed = parseSeedFromUsername(currentUser.id, botUser.username) ?: 0
                 saveSelfBot(currentUser.id, botUser, seed)
-                sendSetBotInfo(account, currentUser.id, botUser, meta, callback)
+                sendSetBotInfo(account, currentUser.id, botUser, meta) { ok, _ ->
+                    callback?.invoke(ok)
+                }
             } else {
                 callback?.invoke(false)
             }
@@ -370,8 +379,13 @@ object BotMetadataSyncHelper {
         ownerUserId: Long,
         botUser: TLRPC.User,
         meta: ProfileInvisibleMetadata.Metadata,
-        callback: ((Boolean) -> Unit)?
+        callback: ((Boolean, TLRPC.TL_error?) -> Unit)?
     ) {
+        // Safety guard: never mutate any bot that does not belong to MoltenGram's strict username namespace.
+        if (parseSeedFromUsername(ownerUserId, botUser.username) == null) {
+            callback?.invoke(false, null)
+            return
+        }
         val payload = buildBotBioPayload(meta)
         val req = TL_bots.setBotInfo()
         val inputBot = TLRPC.TL_inputUser()
@@ -380,12 +394,13 @@ object BotMetadataSyncHelper {
         req.bot = inputBot
         req.lang_code = ""
         req.about = payload
-        req.flags = 4 or 1
+        req.description = payload
+        req.flags = 4 or 1 or 2
 
         ConnectionsManager.getInstance(account).sendRequest(req) { response, error ->
             if (error != null) {
                 FileLog.d("BotMetadataSyncHelper setBotInfo failed: ${error.code} ${error.text}")
-                callback?.invoke(false)
+                callback?.invoke(false, error)
                 return@sendRequest
             }
             val ok = response is TLRPC.TL_boolTrue
@@ -394,15 +409,21 @@ object BotMetadataSyncHelper {
                     ?: getSavedSelfBotSeed(ownerUserId) ?: 0
                 peerMetaCache[ownerUserId] = CachedPeerBotMeta(seed, meta, System.currentTimeMillis(), isError = false)
             }
-            callback?.invoke(ok)
+            callback?.invoke(ok, null)
         }
     }
 
+    /**
+     * Finds ONLY this account's MoltenGram sync bot (mgs<uid36>_<seed36>_bot).
+     * Never touches or inspects any other user bots.
+     * If multiple sync bots exist, prefers saved bot ID -> last_name ref seed -> lowest seed.
+     */
     private fun findOwnedSyncBot(
         account: Int,
-        ownerUserId: Long,
+        ownerUser: TLRPC.User,
         callback: (TLRPC.User?, TLRPC.TL_error?) -> Unit
     ) {
+        val ownerUserId = ownerUser.id
         val req = TL_bots.getAdminedBots()
         ConnectionsManager.getInstance(account).sendRequest(req) { response, error ->
             if (error != null) {
@@ -410,25 +431,33 @@ object BotMetadataSyncHelper {
                 return@sendRequest
             }
             val mc = MessagesController.getInstance(account)
-            var matched: TLRPC.User? = null
+            val candidates = ArrayList<Pair<TLRPC.User, Int>>()
             if (response is Vector<*>) {
                 for (obj in response.objects) {
                     val u = obj as? TLRPC.User ?: continue
-                    if (u.bot && parseSeedFromUsername(ownerUserId, u.username) != null) {
-                        matched = u
-                        AndroidUtilities.runOnUIThread { mc.putUser(u, false) }
-                        break
-                    }
+                    if (!u.bot) continue
+                    val seed = parseSeedFromUsername(ownerUserId, u.username) ?: continue
+                    candidates.add(Pair(u, seed))
+                    AndroidUtilities.runOnUIThread { mc.putUser(u, false) }
                 }
             }
-            callback(matched, null)
+            if (candidates.isEmpty()) {
+                callback(null, null)
+                return@sendRequest
+            }
+            val savedId = getSavedSelfBotId(ownerUserId)
+            val refSeed = ProfileInvisibleMetadata.decodeBotRef(ownerUser.last_name)
+            val best = candidates.firstOrNull { it.first.id == savedId }
+                ?: (if (refSeed != null) candidates.firstOrNull { it.second == refSeed } else null)
+                ?: candidates.minByOrNull { it.second }
+            callback(best?.first, null)
         }
     }
 
     /**
-     * Проверяет, создан ли бот синхронизации (или создаёт через @BotFather).
-     * Если @BotFather отказывает (лимит 20 ботов, спам-блок, флуд и т.д.),
-     * возвращает BotSetupResult(success = false) и НЕ позволяет включить фичу.
+     * Проверяет, создан ли бот синхронизации (или переподключается к старому боту при отвязке),
+     * и только если бота точно нет — создаёт нового через @BotFather.
+     * Никогда не трогает чужие/другие боты пользователя и не плодит дубликаты при временных ошибках.
      */
     @JvmStatic
     fun ensureBotReady(
@@ -456,33 +485,160 @@ object BotMetadataSyncHelper {
             AndroidUtilities.runOnUIThread { callback(result) }
         }
 
-        // 1. Check existing admined bots first (avoids messaging @BotFather if bot already exists).
-        findOwnedSyncBot(account, ownerId) { existingBot, adminErr ->
+        // 1. Check existing admined bots first (avoids messaging @BotFather and reconnects to old sync bot).
+        findOwnedSyncBot(account, self) { existingBot, adminErr ->
             if (existingBot != null) {
-                val seed = parseSeedFromUsername(ownerId, existingBot.username) ?: 0
-                saveSelfBot(ownerId, existingBot, seed)
-                val initialMeta = ProfileInvisibleMetadata.getSelfMetadataSnapshot(account, self)
-                sendSetBotInfo(account, ownerId, existingBot, initialMeta) { ok ->
-                    if (ok) {
-                        finish(BotSetupResult(true, existingBot, existingBot.username ?: "", seed))
-                    } else if (!allowInteractiveBotFather) {
-                        clearSavedSelfBot(ownerId)
-                        finish(BotSetupResult(false, errorType = ErrorType.BOTFATHER_REJECTED, rawDetail = "SET_BOT_INFO_FAILED"))
-                    } else {
-                        clearSavedSelfBot(ownerId)
-                        startBotFatherWizard(account, ownerId, ::finish)
-                    }
-                }
+                reconnectExistingBot(account, self, existingBot, ::finish)
                 return@findOwnedSyncBot
             }
 
-            clearSavedSelfBot(ownerId)
-            if (!allowInteractiveBotFather) {
-                val errType = if (adminErr != null) ErrorType.NETWORK_ERROR else ErrorType.BOTFATHER_REJECTED
-                finish(BotSetupResult(false, errorType = errType, rawDetail = adminErr?.text ?: "NO_EXISTING_BOT"))
-                return@findOwnedSyncBot
+            // 2. Even if getAdminedBots returned empty or errored, probe known own mgs<uid>_<seed>_bot usernames
+            //    so re-linking after disconnect NEVER creates a duplicate bot.
+            val candidateUsernames = LinkedHashSet<String>()
+            getSavedSelfBotUsername(ownerId)?.let { saved ->
+                if (parseSeedFromUsername(ownerId, saved) != null) {
+                    candidateUsernames.add(saved)
+                }
             }
-            startBotFatherWizard(account, ownerId, ::finish)
+            ProfileInvisibleMetadata.decodeBotRef(self.last_name)?.let { refSeed ->
+                candidateUsernames.add(buildBotUsername(ownerId, refSeed))
+            }
+            candidateUsernames.add(buildBotUsername(ownerId, 0))
+
+            tryRecoverKnownBotByUsername(account, self, candidateUsernames.toList(), 0) { recovered ->
+                if (recovered != null) {
+                    finish(recovered)
+                    return@tryRecoverKnownBotByUsername
+                }
+                if (adminErr != null) {
+                    // Network / flood error on getAdminedBots: never create a duplicate bot!
+                    finish(mapRpcErrorToResult(adminErr))
+                    return@tryRecoverKnownBotByUsername
+                }
+                clearSavedSelfBot(ownerId)
+                if (!allowInteractiveBotFather) {
+                    finish(BotSetupResult(false, errorType = ErrorType.BOTFATHER_REJECTED, rawDetail = "NO_EXISTING_BOT"))
+                    return@tryRecoverKnownBotByUsername
+                }
+                startBotFatherWizard(account, ownerId, ::finish)
+            }
+        }
+    }
+
+    private fun reconnectExistingBot(
+        account: Int,
+        self: TLRPC.User,
+        existingBot: TLRPC.User,
+        finish: (BotSetupResult) -> Unit
+    ) {
+        val ownerId = self.id
+        val seed = parseSeedFromUsername(ownerId, existingBot.username) ?: 0
+        val username = existingBot.username ?: buildBotUsername(ownerId, seed)
+        saveSelfBot(ownerId, existingBot, seed)
+
+        val localMeta = ProfileInvisibleMetadata.getSelfMetadataSnapshot(account, self)
+        if (localMeta.isEmpty) {
+            // Read existing metadata from the old bot first so reconnecting restores status/colors instead of wiping them.
+            val fullReq = TLRPC.TL_users_getFullUser()
+            val inputUser = TLRPC.TL_inputUser()
+            inputUser.user_id = existingBot.id
+            inputUser.access_hash = existingBot.access_hash
+            fullReq.id = inputUser
+            ConnectionsManager.getInstance(account).sendRequest(fullReq) { response, _ ->
+                val fullRes = response as? TLRPC.TL_users_userFull
+                val botMeta = ProfileInvisibleMetadata.decode(fullRes?.full_user?.about)
+                    ?: ProfileInvisibleMetadata.decode(fullRes?.full_user?.bot_info?.description)
+                if (botMeta != null && !botMeta.isEmpty) {
+                    ProfileInvisibleMetadata.restoreSelfMetadataFromBot(account, self, botMeta)
+                    peerMetaCache[ownerId] = CachedPeerBotMeta(seed, botMeta, System.currentTimeMillis(), isError = false)
+                    finish(BotSetupResult(true, existingBot, username, seed))
+                } else {
+                    // Verify ownership/write access without wiping saved bot on transient errors.
+                    sendSetBotInfo(account, ownerId, existingBot, localMeta) { ok, err ->
+                        if (ok) {
+                            finish(BotSetupResult(true, existingBot, username, seed))
+                        } else if (err != null) {
+                            finish(mapRpcErrorToResult(err))
+                        } else {
+                            finish(BotSetupResult(false, errorType = ErrorType.BOTFATHER_REJECTED, rawDetail = "SET_BOT_INFO_FAILED"))
+                        }
+                    }
+                }
+            }
+            return
+        }
+
+        sendSetBotInfo(account, ownerId, existingBot, localMeta) { ok, err ->
+            if (ok) {
+                finish(BotSetupResult(true, existingBot, username, seed))
+            } else if (err != null) {
+                // Keep saved bot binding on transient RPC/network/flood errors; never spawn a duplicate bot.
+                finish(mapRpcErrorToResult(err))
+            } else {
+                finish(BotSetupResult(false, errorType = ErrorType.BOTFATHER_REJECTED, rawDetail = "SET_BOT_INFO_FAILED"))
+            }
+        }
+    }
+
+    private fun tryRecoverKnownBotByUsername(
+        account: Int,
+        self: TLRPC.User,
+        candidates: List<String>,
+        index: Int,
+        callback: (BotSetupResult?) -> Unit
+    ) {
+        if (index >= candidates.size) {
+            callback(null)
+            return
+        }
+        val targetUsername = candidates[index]
+        val seed = parseSeedFromUsername(self.id, targetUsername)
+        if (seed == null) {
+            tryRecoverKnownBotByUsername(account, self, candidates, index + 1, callback)
+            return
+        }
+        val resolveReq = TLRPC.TL_contacts_resolveUsername()
+        resolveReq.username = targetUsername
+        ConnectionsManager.getInstance(account).sendRequest(resolveReq) { response, error ->
+            if (error != null) {
+                tryRecoverKnownBotByUsername(account, self, candidates, index + 1, callback)
+                return@sendRequest
+            }
+            val resolved = response as? TLRPC.TL_contacts_resolvedPeer
+            val botUser = resolved?.users?.firstOrNull {
+                it.bot && it.username.equals(targetUsername, ignoreCase = true)
+            }
+            if (botUser == null || botUser.access_hash == 0L) {
+                tryRecoverKnownBotByUsername(account, self, candidates, index + 1, callback)
+                return@sendRequest
+            }
+            AndroidUtilities.runOnUIThread {
+                MessagesController.getInstance(account).putUser(botUser, false)
+            }
+            // Verify we actually own this bot via setBotInfo (other users' bots return BOT_INVALID / USER_BOT_INVALID).
+            val localMeta = ProfileInvisibleMetadata.getSelfMetadataSnapshot(account, self)
+            val fullReq = TLRPC.TL_users_getFullUser()
+            val inputUser = TLRPC.TL_inputUser()
+            inputUser.user_id = botUser.id
+            inputUser.access_hash = botUser.access_hash
+            fullReq.id = inputUser
+            ConnectionsManager.getInstance(account).sendRequest(fullReq) { fullResp, _ ->
+                val fullRes = fullResp as? TLRPC.TL_users_userFull
+                val botMeta = ProfileInvisibleMetadata.decode(fullRes?.full_user?.about)
+                    ?: ProfileInvisibleMetadata.decode(fullRes?.full_user?.bot_info?.description)
+                val effectiveMeta = if (localMeta.isEmpty && botMeta != null && !botMeta.isEmpty) botMeta else localMeta
+                sendSetBotInfo(account, self.id, botUser, effectiveMeta) { ok, _ ->
+                    if (ok) {
+                        saveSelfBot(self.id, botUser, seed)
+                        if (localMeta.isEmpty && botMeta != null && !botMeta.isEmpty) {
+                            ProfileInvisibleMetadata.restoreSelfMetadataFromBot(account, self, botMeta)
+                        }
+                        callback(BotSetupResult(true, botUser, botUser.username ?: targetUsername, seed))
+                    } else {
+                        tryRecoverKnownBotByUsername(account, self, candidates, index + 1, callback)
+                    }
+                }
+            }
         }
     }
 
@@ -612,7 +768,12 @@ object BotMetadataSyncHelper {
                     val botUser = resolved?.users?.firstOrNull { it.bot && it.username.equals(candidateUsername, ignoreCase = true) }
                         ?: resolved?.users?.firstOrNull { it.bot }
                     if (resErr != null || botUser == null) {
-                        findOwnedSyncBot(account, ownerId) { owned, _ ->
+                        val curSelf = UserConfig.getInstance(account).currentUser
+                        if (curSelf == null) {
+                            finish(BotSetupResult(false, errorType = ErrorType.NOT_AUTHORIZED))
+                            return@sendRequest
+                        }
+                        findOwnedSyncBot(account, curSelf) { owned, _ ->
                             if (owned != null) {
                                 val actualSeed = parseSeedFromUsername(ownerId, owned.username) ?: seed
                                 finalizeCreatedBot(account, ownerId, owned, actualSeed, finish)
@@ -653,7 +814,7 @@ object BotMetadataSyncHelper {
         saveSelfBot(ownerId, botUser, seed)
         val self = UserConfig.getInstance(account).currentUser
         val meta = if (self != null) ProfileInvisibleMetadata.getSelfMetadataSnapshot(account, self) else ProfileInvisibleMetadata.Metadata()
-        sendSetBotInfo(account, ownerId, botUser, meta) { ok ->
+        sendSetBotInfo(account, ownerId, botUser, meta) { ok, _ ->
             if (ok) {
                 finish(BotSetupResult(true, botUser, botUser.username ?: buildBotUsername(ownerId, seed), seed))
             } else {
