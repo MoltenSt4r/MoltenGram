@@ -480,8 +480,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                     return;
                 }
 
-                final int position = indexToPosition(index); // News moves Chats: the position is the one now
-
                 if (viewPager.getCurrentPosition() == position) {
                     final BaseFragment fragment = getCurrentVisibleFragment();
                     if (fragment instanceof MainTabsActivity.TabFragmentDelegate) {
@@ -1088,7 +1086,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 dropFragmentAtPosition(pos);
             }
 
-            dropCallsFragmentAfterPageScroll = false;
             lastHideContacts = hideContacts;
             lastHideCalls = hideCalls;
             lastHideProfile = hideProfile;

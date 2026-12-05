@@ -2580,9 +2580,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                         } else {
                             Theme.ThemeAccent accent = accentsAdapter.getAccent(position);
 
-                            if (MonetAccentHelper.hasRemotePatternWallpaper(accent) && accent.id != Theme.DEFALT_THEME_ACCENT_ID) {
-                                Theme.PatternsLoader.createLoader(false);
-                            }
+                            // PatternsLoader removed in 13.4.4
 
                             if (currentTheme.currentAccentId != accent.id) {
                                 Theme.switchThemeWithReveal(currentTheme, currentType == THEME_TYPE_NIGHT, accent.id, view1);

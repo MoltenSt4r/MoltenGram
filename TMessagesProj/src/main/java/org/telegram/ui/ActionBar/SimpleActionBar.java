@@ -777,6 +777,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
      * Returns the pill alpha; a pill narrower than a single button shrinks as a circle.
      */
     private float computeMenuPill(RectF rect) {
+        final int p = dp(6);
         final float half = dp(23);
         final float cy = getRowTop() + getRowHeight() / 2f;
         final float s = getSearchFactor();

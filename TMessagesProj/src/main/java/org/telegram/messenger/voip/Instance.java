@@ -117,10 +117,6 @@ public final class Instance {
         return 92;
     }
 
-    public static String getVersion() {
-        return instance != null ? instance.getVersion() : null;
-    }
-
     private static void checkHasDelegate() {
         if (instance == null) {
             throw new IllegalStateException("tgvoip version is not set");

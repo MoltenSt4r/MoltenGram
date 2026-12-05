@@ -9642,64 +9642,6 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         }
     }
 
-    public class LightningView extends View {
-        private int[] currentColors;
-        private int parentBackgroundColor;
-        private final Paint paint;
-        private float shadowOffset;
-
-        public LightningView(Context context) {
-            super(context);
-
-            paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setAlpha(0);
-        }
-
-        @Override
-        protected void onDraw(@NonNull Canvas canvas) {
-            super.onDraw(canvas);
-            if (needTextureLightning && renderersContainer.progressToFullscreenMode < 0.1) {
-                canvas.drawRect(0, 0, getMeasuredWidth(), getMeasuredHeight(), paint);
-            }
-        }
-
-        public void setNewColors(int[] colors) {
-            boolean needInvalidate = false;
-            if (currentColors == null || colors[0] != currentColors[0] || colors[1] != currentColors[1]) {
-                if (currentColors == null) {
-                    paint.setAlpha(255);
-                }
-                currentColors = colors;
-                if (liveLabelBgColorAnimator != null && textureLightningViewAnimatingAlpha != 1) {
-                    currentColors[0] = ColorUtils.setAlphaComponent(currentColors[0], (int) (255 * textureLightningViewAnimatingAlpha));
-                    currentColors[1] = ColorUtils.setAlphaComponent(currentColors[1], (int) (255 * textureLightningViewAnimatingAlpha));
-                }
-
-                LinearGradient gradient = new LinearGradient(0, 0, 0, textureLightningView.getMeasuredHeight(), currentColors, null, Shader.TileMode.CLAMP);
-                paint.setShader(gradient);
-                needInvalidate = true;
-            }
-            if (parentBackgroundColor != backgroundColor) {
-                paint.setShadowLayer(dp(36), 0, shadowOffset, backgroundColor);
-                parentBackgroundColor = backgroundColor;
-                needInvalidate = true;
-            }
-            if (needInvalidate) {
-                invalidate();
-            }
-            runUpdateTextureLightningRunnable();
-        }
-
-        public void setShadowOffset(int offset) {
-            if (shadowOffset != offset) {
-                paint.setShadowLayer(dp(36), 0, shadowOffset, backgroundColor);
-                shadowOffset = offset;
-                invalidate();
-            }
-        }
-    }
-
     private static String getRandomEmoji() {
         String[] set = EmojiData.data[(int) Math.floor(Math.random() * EmojiData.data.length)];
         return set[(int) Math.floor(Math.random() * set.length)];

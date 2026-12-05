@@ -58,18 +58,6 @@ public class VoIpGradientLayout extends FrameLayout {
         this.backgroundProvider = backgroundProvider;
         allowAnimations = LiteMode.isEnabled(LiteMode.FLAG_CALLS_ANIMATIONS);
 
-        // the canvas is rotated and scaled in onDraw, the gradient has to cover it beyond the bounds
-        for (Drawable d : new Drawable[] {
-            bgBlueViolet, bgBlueGreen, bgGreen, bgOrangeRed,
-            bgBlueVioletDark, bgBlueGreenDark, bgGreenDark, bgOrangeRedDark,
-            bgBlueVioletLight, bgBlueGreenLight, bgGreenLight, bgOrangeRedLight,
-            bgGreenLightReveal, bgGreenDarkReveal
-        }) {
-            if (d instanceof MotionBackgroundDrawable) {
-                ((MotionBackgroundDrawable) d).setDrawOutsideBounds(true);
-            }
-        }
-
         setWillNotDraw(false);
         setLayerType(LAYER_TYPE_HARDWARE, null);
 

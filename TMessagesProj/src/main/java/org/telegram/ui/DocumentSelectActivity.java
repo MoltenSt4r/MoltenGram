@@ -525,7 +525,9 @@ public class DocumentSelectActivity extends BaseFragment {
                     HashMap<Object, Object> selectedPhotos = new HashMap<>();
                     ArrayList<Object> selectedPhotosOrder = new ArrayList<>();
 
-                    PhotoPickerActivity fragment = new PhotoPickerActivity(0, MediaController.allMediaAlbumEntry, selectedPhotos, selectedPhotosOrder, 0, chatActivity != null, chatActivity, false);
+                    org.telegram.utils.gallery.GallerySnapshot gallerySnapshot = org.telegram.utils.gallery.GalleryStore.getInstance().snapshot();
+                    MediaController.AlbumEntry allMediaAlbum = gallerySnapshot != null && gallerySnapshot.allMedia != null ? new MediaController.AlbumEntry(gallerySnapshot.allMedia, new org.telegram.messenger.GalleryPhotoPool()) : null;
+                    PhotoPickerActivity fragment = new PhotoPickerActivity(0, allMediaAlbum, selectedPhotos, selectedPhotosOrder, 0, chatActivity != null, chatActivity, false);
                     fragment.setDocumentsPicker(true);
                     fragment.setDelegate(new PhotoPickerActivity.PhotoPickerActivityDelegate() {
                         @Override

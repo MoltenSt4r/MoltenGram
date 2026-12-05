@@ -68,12 +68,7 @@ public class WindowAnimatedInsetsProvider extends WindowInsetsAnimationCompat.Ca
     @Override
     public void onEnd(@NonNull WindowInsetsAnimationCompat animation) {
         super.onEnd(animation);
-        if (activeAnimationsCounter == 0) {
-            // forgotten by resetActiveAnimations()
-            return;
-        }
-        activeAnimationsCounter--;
-        if (activeAnimationsCounter == 0) {
+        if (activeImeAnimations.remove(animation) && activeImeAnimations.isEmpty()) {
             dispatchWindowInsetsAnimationFinish();
         }
     }
@@ -83,7 +78,7 @@ public class WindowAnimatedInsetsProvider extends WindowInsetsAnimationCompat.Ca
      * from none.
      */
     public void resetActiveAnimations() {
-        activeAnimationsCounter = 0;
+        activeImeAnimations.clear();
     }
 
     private final ReferenceList<Listener> listeners =  new ReferenceList<>();

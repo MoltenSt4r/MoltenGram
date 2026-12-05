@@ -153,7 +153,8 @@ public class QuickAttachMenu extends QuickTilesMenu {
 
     @Override
     protected void load() {
-        MediaController.AlbumEntry album = MediaController.allPhotosAlbumEntry;
+        org.telegram.utils.gallery.GallerySnapshot gallerySnapshot = org.telegram.utils.gallery.GalleryStore.getInstance().snapshot();
+        MediaController.AlbumEntry album = gallerySnapshot != null && gallerySnapshot.allPhotos != null ? new MediaController.AlbumEntry(gallerySnapshot.allPhotos, new org.telegram.messenger.GalleryPhotoPool()) : null;
         ArrayList<MediaController.PhotoEntry> cached = album == null ? null : new ArrayList<>(album.photos.subList(0, Math.min(slots - 1, album.photos.size())));
         File thumbFile = new File(ApplicationLoader.getFilesDirFixed(), "cthumb.jpg");
         long thumbModified = thumbFile.lastModified();

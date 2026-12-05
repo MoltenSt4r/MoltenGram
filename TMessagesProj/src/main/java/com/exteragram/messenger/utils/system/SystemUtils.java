@@ -15,7 +15,7 @@ public final class SystemUtils {
     }
 
     public static int getRoundVideoBitrate() {
-        return Math.max(1, SharedSettings.roundVideoBitrate.get() / 1000);
+        return Math.max(1, SharedSettings.roundVideoVideoBitrate.get() / 1000);
     }
 
     public static int getRoundAudioBitrate() {

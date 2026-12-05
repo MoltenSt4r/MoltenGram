@@ -101,9 +101,8 @@ public class SpoilerEffectBitmapFactory {
                 if (backgroundBitmap == null) {
                     backgroundBitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ALPHA_8);
                     backgroundCanvas = new Canvas(backgroundBitmap);
-                    doDraw(backgroundCanvas, new Rect(0, 0, size, size));
                 } else {
-                    backgroundCanvas.drawRect(clipRegionDump, clearPaint);
+                    backgroundBitmap.eraseColor(Color.TRANSPARENT);
                 }
                 doDraw(backgroundCanvas);
                 Utilities.copyBitmaps(backgroundBitmap, bitmapBuffers[nextBitmapBuffer].bitmap);

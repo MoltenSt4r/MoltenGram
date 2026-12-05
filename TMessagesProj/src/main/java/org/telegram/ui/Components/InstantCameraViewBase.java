@@ -15,6 +15,8 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
 
+import app.exteraless.camera.InstantCameraZoomSlider;
+
 /** UI contract of the round-video camera view used by chats and story replies. */
 public abstract class InstantCameraViewBase extends FrameLayout {
 

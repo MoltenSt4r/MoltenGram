@@ -4889,7 +4889,8 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
             return keys;
         }
 
-        private MediaController.PhotoEntry getPhoto(int position) {
+        int adapterPositionToPhotoIndex(int position) {
+            int index = position;
             if (hasCameraSpaceRow && position > itemsPerRow) {
                 index--;
             }
