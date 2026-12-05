@@ -50,6 +50,7 @@ public class PluginStoreSettingsActivity extends BaseNekoSettingsActivity {
 
     private int searchHeaderRow = -1;
     private int hideOldVersionsRow = -1;
+    private int showClosedSourceRow = -1;
     private int deepSearchRow = -1;
     private int autoUpdateRow = -1;
     private int pageSizeRow = -1;
@@ -80,6 +81,7 @@ public class PluginStoreSettingsActivity extends BaseNekoSettingsActivity {
 
         searchHeaderRow = addRow("searchHeader");
         hideOldVersionsRow = addRow("hideOldVersions");
+        showClosedSourceRow = addRow("showClosedSource");
         deepSearchRow = addRow("deepSearch");
         autoUpdateRow = addRow("autoUpdate");
         pageSizeRow = addRow("pageSize");
@@ -138,6 +140,12 @@ public class PluginStoreSettingsActivity extends BaseNekoSettingsActivity {
         if (position == hideOldVersionsRow) {
             boolean next = !config.isHideOldVersionsEnabled();
             config.setHideOldVersionsEnabled(next);
+            if (view instanceof TextCheckCell) {
+                ((TextCheckCell) view).setChecked(next);
+            }
+        } else if (position == showClosedSourceRow) {
+            boolean next = !config.isShowClosedSourceEnabled();
+            config.setShowClosedSourceEnabled(next);
             if (view instanceof TextCheckCell) {
                 ((TextCheckCell) view).setChecked(next);
             }
@@ -571,7 +579,7 @@ public class PluginStoreSettingsActivity extends BaseNekoSettingsActivity {
         public int getItemViewType(int position) {
             if (position == searchHeaderRow || position == sourcesHeaderRow || position == actionsHeaderRow) {
                 return TYPE_HEADER;
-            } else if (position == hideOldVersionsRow || position == deepSearchRow || position == autoUpdateRow) {
+            } else if (position == hideOldVersionsRow || position == showClosedSourceRow || position == deepSearchRow || position == autoUpdateRow) {
                 return TYPE_CHECK;
             } else if (position == pageSizeRow) {
                 return TYPE_SETTINGS;
@@ -629,6 +637,8 @@ public class PluginStoreSettingsActivity extends BaseNekoSettingsActivity {
                     TextCheckCell cell = (TextCheckCell) holder.itemView;
                     if (position == hideOldVersionsRow) {
                         cell.setTextAndValueAndCheck(getString(R.string.PluginsStoreSettingsHideOld), getString(R.string.PluginsStoreSettingsHideOldDesc), config.isHideOldVersionsEnabled(), true, true);
+                    } else if (position == showClosedSourceRow) {
+                        cell.setTextAndValueAndCheck(getString(R.string.PluginsStoreSettingsShowClosedSource), getString(R.string.PluginsStoreSettingsShowClosedSourceDesc), config.isShowClosedSourceEnabled(), true, true);
                     } else if (position == deepSearchRow) {
                         cell.setTextAndValueAndCheck(getString(R.string.PluginsStoreSettingsDeepSearch), getString(R.string.PluginsStoreSettingsDeepSearchDesc), config.isDeepSearchEnabled(), true, true);
                     } else if (position == autoUpdateRow) {

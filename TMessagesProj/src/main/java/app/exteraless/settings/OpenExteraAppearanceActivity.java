@@ -103,6 +103,8 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
     private int gooeyAvatarRow;
     private int customThemesRow;
     private int monetContrastRow;
+    private int appearanceNavDividerRow;
+    private int appearanceControlsDividerRow;
     private int appearanceDividerRow;
 
     // Sections (UI only)
@@ -287,10 +289,14 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         navBarStyleRow = addRow("navBarStyle");
         useSystemFontsRow = addRow("useSystemFonts");
         ndotFontHeadersRow = addRow("ndotFontHeaders");
+        appearanceNavDividerRow = addRow();
+
         md3SwitchRow = addRow("md3Switch");
         md3SwitchExpressiveColorsRow = isMd3Switch(NaConfig.INSTANCE.getSwitchStyle().Int()) ? addRow("md3SwitchExpressiveColors") : -1;
         md3SwitchSizeRow = addRow("md3SwitchSize");
         md3SliderThicknessRow = isMd3(NaConfig.INSTANCE.getSliderStyle().Int()) ? addRow("md3SliderThickness") : -1;
+        appearanceControlsDividerRow = addRow();
+
         monetContrastRow = addRow("monetContrast");
         md3GroupRow = addRow("md3Styles");
         if (md3Expanded) {
@@ -2017,7 +2023,8 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                     || position == foldersHeaderRow || position == linksHeaderRow
                     || position == hidingHeaderRow || position == qrHeaderRow) {
                 return TYPE_HEADER;
-            } else if (position == appearanceDividerRow || position == sectionsDividerRow
+            } else if (position == appearanceNavDividerRow || position == appearanceControlsDividerRow
+                    || position == appearanceDividerRow || position == sectionsDividerRow
                     || position == blurDividerRow || position == avatarsDividerRow
                     || position == chatListDividerRow || position == foldersDividerRow
                     || position == linksDividerRow || position == hidingDividerRow

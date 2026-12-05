@@ -277,6 +277,14 @@ public class PluginStoreConfig {
         prefs.edit().putBoolean("auto_update_plugins", enabled).apply();
     }
 
+    public boolean isShowClosedSourceEnabled() {
+        return prefs.getBoolean("show_closed_source", false);
+    }
+
+    public void setShowClosedSourceEnabled(boolean enabled) {
+        prefs.edit().putBoolean("show_closed_source", enabled).apply();
+    }
+
     public int getPageSize() {
         int size = prefs.getInt("page_size", DEFAULT_PAGE_SIZE);
         if (size < MIN_PAGE_SIZE) {

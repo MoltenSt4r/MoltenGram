@@ -406,7 +406,7 @@ public class PluginStoreActivity extends BaseFragment {
 
         @Override
         public void onCardClick(StorePlugin plugin) {
-            new PluginDetailsBottomSheet(getParentActivity(), plugin, PluginStoreActivity.this, allPlugins).show();
+            presentFragment(new PluginDetailsActivity(plugin, PluginStoreActivity.this, allPlugins));
         }
     };
 
@@ -485,7 +485,7 @@ public class PluginStoreActivity extends BaseFragment {
 
         LinearLayout contentView = new LinearLayout(context);
         contentView.setOrientation(LinearLayout.VERTICAL);
-        contentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        contentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
 
         // Chips bar (MD3 Expressive tabs matching Avatar Shapes style)
         HorizontalScrollView chipsScroll = new HorizontalScrollView(context);
@@ -508,7 +508,7 @@ public class PluginStoreActivity extends BaseFragment {
         // RecyclerView (App Store Grid Layout)
         listView = new UniversalRecyclerView(this, this::fillItems, null, null);
         listView.adapter.setApplyBackground(false);
-        final int spanCount = AndroidUtilities.isTablet() ? 3 : 2;
+        final int spanCount = AndroidUtilities.isTablet() ? 4 : 3;
         GridLayoutManager gridLayoutManager = new GridLayoutManager(context, spanCount);
         gridLayoutManager.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
             @Override
@@ -1865,7 +1865,11 @@ public class PluginStoreActivity extends BaseFragment {
             listCopy = new ArrayList<>(allPlugins);
         }
 
+        final boolean showClosedSource = config.isShowClosedSourceEnabled();
         for (StorePlugin p : listCopy) {
+            if (!showClosedSource && !p.isOpenSource) {
+                continue;
+            }
             // Check filter
             if (currentFilter == FILTER_UPDATES) {
                 if (!p.isInstalled() || !p.hasUpdate()) continue;
@@ -2036,7 +2040,7 @@ public class PluginStoreActivity extends BaseFragment {
 
     private void onItemClick(UItem item, View view, int position, float x, float y) {
         if (item != null && item.object instanceof StorePlugin) {
-            new PluginDetailsBottomSheet(getParentActivity(), (StorePlugin) item.object, PluginStoreActivity.this, allPlugins).show();
+            presentFragment(new PluginDetailsActivity((StorePlugin) item.object, PluginStoreActivity.this, allPlugins));
         }
     }
 
@@ -2894,7 +2898,7 @@ public class PluginStoreActivity extends BaseFragment {
         activeObservers.clear();
     }
 
-    private void showInstalledOptions(StorePlugin plugin) {
+    public void showInstalledOptions(StorePlugin plugin) {
         Activity act = getParentActivity();
         if (act == null) return;
 
@@ -3138,15 +3142,14 @@ public class PluginStoreActivity extends BaseFragment {
         public StorePluginCell(Context context) {
             super(context);
             setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            setPadding(dp(4), dp(4), dp(4), dp(4));
+            setPadding(dp(4), dp(6), dp(4), dp(6));
 
             card = new LinearLayout(context);
             card.setOrientation(LinearLayout.VERTICAL);
-            int radius = Math.max(20, app.exteraless.appearance.AppearanceConfig.sectionRadius());
-            int cardBgColor = Theme.getColor(Theme.key_windowBackgroundWhite);
+            card.setGravity(Gravity.CENTER_HORIZONTAL);
             int cardRippleColor = Theme.multAlpha(Theme.getColor(Theme.key_featuredStickers_addButton), 0.10f);
-            card.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(radius), cardBgColor, cardRippleColor));
-            card.setPadding(dp(12), dp(12), dp(12), dp(12));
+            card.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(18), Color.TRANSPARENT, cardRippleColor));
+            card.setPadding(dp(6), dp(8), dp(6), dp(8));
             card.setOnClickListener(v -> {
                 if (delegate != null && plugin != null) {
                     delegate.onCardClick(plugin);
@@ -3154,78 +3157,50 @@ public class PluginStoreActivity extends BaseFragment {
             });
             addView(card, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
-            // Top row: Plugin Squircle Icon (left) + Format/OpenSource badge (right)
-            FrameLayout topRow = new FrameLayout(context);
-            card.addView(topRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
+            // Minimal Google Play squircle icon
             FrameLayout iconContainer = new FrameLayout(context);
             GradientDrawable iconBg = new GradientDrawable();
-            iconBg.setCornerRadius(dp(14));
+            iconBg.setCornerRadius(dp(18));
             iconBg.setColor(Theme.getColor(Theme.key_windowBackgroundGray));
             iconContainer.setBackground(iconBg);
 
             defaultIconView = new ImageView(context);
             int accentInit = Theme.getColor(Theme.key_featuredStickers_addButton);
             if (accentInit == 0) accentInit = 0xff00d2b4;
-            defaultIconView.setImageDrawable(PluginIcons.createCategoryFallbackDrawable(context, null, accentInit, 14));
+            defaultIconView.setImageDrawable(PluginIcons.createCategoryFallbackDrawable(context, null, accentInit, 18));
             defaultIconView.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
             iconContainer.addView(defaultIconView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
             iconView = new BackupImageView(context);
-            iconView.setRoundRadius(dp(14));
+            iconView.setRoundRadius(dp(18));
             iconView.setVisibility(GONE);
             iconContainer.addView(iconView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-            topRow.addView(iconContainer, LayoutHelper.createFrame(48, 48, Gravity.LEFT | Gravity.TOP));
+            card.addView(iconContainer, LayoutHelper.createLinear(72, 72, Gravity.CENTER_HORIZONTAL));
 
-            typeBadge = new TextView(context);
-            typeBadge.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10);
-            typeBadge.setTypeface(AndroidUtilities.bold());
-            typeBadge.setPadding(dp(7), dp(3), dp(7), dp(3));
-            typeBadge.setSingleLine(true);
-            topRow.addView(typeBadge, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.RIGHT | Gravity.TOP));
-
-            // Plugin Title
+            // Plugin Title only (max 2 lines, Google Play style)
             nameView = new TextView(context);
-            nameView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+            nameView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             nameView.setTypeface(AndroidUtilities.bold());
             nameView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-            nameView.setSingleLine(true);
+            nameView.setGravity(Gravity.CENTER_HORIZONTAL);
+            nameView.setLines(2);
+            nameView.setMaxLines(2);
             nameView.setEllipsize(TextUtils.TruncateAt.END);
-            card.addView(nameView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 10, 0, 0));
+            card.addView(nameView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 8, 0, 0));
 
-            // Author & Version subtitle
+            // Unused legacy views kept detached/hidden for minimal tile
+            typeBadge = new TextView(context);
+            typeBadge.setVisibility(GONE);
             subView = new TextView(context);
-            subView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
-            subView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
-            subView.setSingleLine(true);
-            subView.setEllipsize(TextUtils.TruncateAt.END);
-            card.addView(subView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
-
-            // Description (fixed 2 lines in grid card for clean visual rhythm)
+            subView.setVisibility(GONE);
             descView = new TextView(context);
-            descView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
-            descView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
-            descView.setLineSpacing(0, 1.12f);
-            descView.setLines(2);
-            descView.setMaxLines(2);
-            descView.setEllipsize(TextUtils.TruncateAt.END);
-            card.addView(descView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 6, 0, 0));
-
+            descView.setVisibility(GONE);
             tagsView = new TextView(context);
             tagsView.setVisibility(GONE);
             openButton = new TextView(context);
             openButton.setVisibility(GONE);
-
-            // Full-width MD3 Action Pill Button at bottom of card
             actionButton = new TextView(context);
-            actionButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-            actionButton.setTypeface(AndroidUtilities.bold());
-            actionButton.setGravity(Gravity.CENTER);
-            actionButton.setSingleLine(true);
-            actionButton.setEllipsize(TextUtils.TruncateAt.END);
-            actionButton.setMinHeight(dp(36));
-            actionButton.setPadding(dp(12), dp(6), dp(12), dp(6));
-            card.addView(actionButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 36, 0, 10, 0, 0));
+            actionButton.setVisibility(GONE);
         }
 
         @Override
@@ -3270,7 +3245,7 @@ public class PluginStoreActivity extends BaseFragment {
 
             int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
             if (accent == 0) accent = 0xff00d2b4;
-            Drawable categoryFallback = PluginIcons.createCategoryFallbackDrawable(getContext(), plugin.category, accent, 14);
+            Drawable categoryFallback = PluginIcons.createCategoryFallbackDrawable(getContext(), plugin.category, accent, 18);
             defaultIconView.setImageDrawable(categoryFallback);
 
             boolean iconApplied = false;

@@ -2467,12 +2467,14 @@ public class ChatActivityEnterView extends FrameLayout implements
                 dictFillPaint.setAlpha((int) (Color.alpha(accent) * fill));
                 canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, dictFillPaint);
             }
-            dictRimPaint.setStyle(Paint.Style.STROKE);
-            dictRimPaint.setStrokeWidth(dpf2(.66f));
-            dictRimPaint.setColor(darkUi ? 0x26FFFFFF : 0x1A000000);
-            dictRimPaint.setAlpha((int) (Color.alpha(dictRimPaint.getColor()) * (1f - fill)));
-            AndroidUtilities.rectTmp.inset(dpf2(.33f), dpf2(.33f));
-            canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, dictRimPaint);
+            if (app.exteraless.glass.LiquidGlassConfig.isLiquidGlassEnabled()) {
+                dictRimPaint.setStyle(Paint.Style.STROKE);
+                dictRimPaint.setStrokeWidth(dpf2(.66f));
+                dictRimPaint.setColor(darkUi ? 0x26FFFFFF : 0x1A000000);
+                dictRimPaint.setAlpha((int) (Color.alpha(dictRimPaint.getColor()) * (1f - fill)));
+                AndroidUtilities.rectTmp.inset(dpf2(.33f), dpf2(.33f));
+                canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, dictRimPaint);
+            }
             canvas.restore();
             // axis unit vector towards the far (up-left) end
             final float ax = -(float) Math.sqrt(0.5), ay = ax;
@@ -2702,6 +2704,15 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
             canvas.drawPath(floatPath, floatShadow);
             canvas.restore();
+            final boolean liquidGlass = app.exteraless.glass.LiquidGlassConfig.isLiquidGlassEnabled();
+            if (!liquidGlass) {
+                // Material / non-glass surface: clean themed fill with soft shadow, no Liquid Glass rim
+                final int bgColor = getThemedColor(Theme.key_chat_messagePanelVoiceLockBackground);
+                floatFill.setColor(bgColor);
+                floatFill.setAlpha((int) (Color.alpha(bgColor) * alpha));
+                canvas.drawPath(floatPath, floatFill);
+                return;
+            }
             // 2. backdrop blur through the shape (bounds = the shape's screen-space box; the clip does the shape)
             canvas.save();
             canvas.clipPath(floatPath);
@@ -10572,6 +10583,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 final long now = SystemClock.uptimeMillis();
                 if (rc.rimK <= .003f || now - rc.rimFrameMs > 100) return; // not recording: no shader, no invalidate
                 final float level = rc.bigWaveDrawable.amplitude; // = the record waves' smoothed level
+                rimWaves.setAccentColor(getThemedColor(Theme.key_chat_messagePanelVoiceBackground));
                 rimWaves.update(level, now);
                 rimRect.set(island);
                 rimWaves.draw(canvas, rimRect, Math.min(dp(org.telegram.ui.Components.chat.ChatInputViewsContainer.INPUT_BUBBLE_RADIUS), rimRect.height() / 2f), rc.rimK, level, now, slideDelta); // [VOICE-RIM-FOLLOW]

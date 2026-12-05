@@ -268,6 +268,8 @@ Source:
 <string name="PluginsStoreSettingsDeepSearchDesc">Search live across channel message history when typing a query</string>
 <string name="PluginsStoreSettingsHideOld">Hide Older Versions</string>
 <string name="PluginsStoreSettingsHideOldDesc">Deduplicate and show only the latest release of each plugin</string>
+<string name="PluginsStoreSettingsShowClosedSource">Closed-source plugins</string>
+<string name="PluginsStoreSettingsShowClosedSourceDesc">Show closed-source plugins (.eaf, .elyx) in the store</string>
 <string name="PluginsStoreSettingsAutoUpdate">Check Plugin Updates</string>
 <string name="PluginsStoreSettingsAutoUpdateDesc">Automatically check for newer versions of installed plugins</string>
 <string name="PluginsStoreSettingsPageSize">Items per page</string>

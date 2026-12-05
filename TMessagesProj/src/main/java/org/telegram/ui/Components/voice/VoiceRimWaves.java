@@ -11,6 +11,7 @@ package org.telegram.ui.Components.voice;
 
 import android.graphics.BlendMode;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.RuntimeShader;
@@ -74,8 +75,9 @@ public final class VoiceRimWaves {
         "  return half4(half3(col * a), half(a));\n" +
         "}\n";
 
-    /** blue, cyan, mid blue (the record gem's Night mesh palette, VoiceGem.MESH_NIGHT[0..2] in Anim; inlined: no gem here) */
-    private static final int[] PAL = {0xFF2F6BFF, 0xFF33C2FF, 0xFF4A9BFF};
+    private final int[] pal = {0xFF2F6BFF, 0xFF33C2FF, 0xFF4A9BFF};
+    private int lastAccentColor;
+    private boolean accentColorSet;
 
     private Object shader; // RuntimeShader
     private final Paint paint = new Paint();
@@ -86,16 +88,38 @@ public final class VoiceRimWaves {
         if (Build.VERSION.SDK_INT >= 33) {
             try {
                 final RuntimeShader s = new RuntimeShader(SHADER);
-                for (int i = 0; i < 3; i++) {
-                    final int c = PAL[i];
-                    s.setFloatUniform("uC" + i, ((c >> 16) & 0xFF) / 255f, ((c >> 8) & 0xFF) / 255f, (c & 0xFF) / 255f);
-                }
+                applyPaletteUniforms(s);
                 shader = s;
                 paint.setShader(s);
                 paint.setBlendMode(BlendMode.PLUS);
             } catch (Throwable e) {
                 shader = null;
             }
+        }
+    }
+
+    public void setAccentColor(int accentColor) {
+        final int opaque = 0xFF000000 | accentColor;
+        if (accentColorSet && lastAccentColor == opaque) return;
+        accentColorSet = true;
+        lastAccentColor = opaque;
+        final float[] hsv = new float[3];
+        Color.colorToHSV(opaque, hsv);
+        pal[0] = opaque;
+        final float[] hsv1 = { (hsv[0] + 14f) % 360f, Math.min(1f, hsv[1] * 0.92f), Math.min(1f, hsv[2] * 1.12f) };
+        pal[1] = 0xFF000000 | Color.HSVToColor(hsv1);
+        final float[] hsv2 = { (hsv[0] + 346f) % 360f, Math.min(1f, hsv[1] * 1.08f), Math.max(0.35f, hsv[2] * 0.88f) };
+        pal[2] = 0xFF000000 | Color.HSVToColor(hsv2);
+        if (shader != null && Build.VERSION.SDK_INT >= 33) {
+            applyPaletteUniforms((RuntimeShader) shader);
+        }
+    }
+
+    private void applyPaletteUniforms(RuntimeShader s) {
+        if (Build.VERSION.SDK_INT < 33) return;
+        for (int i = 0; i < 3; i++) {
+            final int c = pal[i];
+            s.setFloatUniform("uC" + i, ((c >> 16) & 0xFF) / 255f, ((c >> 8) & 0xFF) / 255f, (c & 0xFF) / 255f);
         }
     }
 
@@ -263,7 +287,7 @@ public final class VoiceRimWaves {
         for (int c = 0; c < CB; c++) for (int ab = 0; ab < AB; ab++) for (int sb = 0; sb < SB; sb++) {
             final int bi = (c * AB + ab) * SB + sb, n = bucketN[bi];
             if (n == 0) continue;
-            grainPaint.setColor(PAL[c]);
+            grainPaint.setColor(pal[c]);
             grainPaint.setAlpha((int) (255 * k * (ab == 2 ? .85f : ab == 1 ? .5f : .22f)));
             grainPaint.setStrokeWidth((sb == 1 ? 1.8f : .8f) * dp);
             canvas.drawPoints(bucket[bi], 0, n * 2, grainPaint);

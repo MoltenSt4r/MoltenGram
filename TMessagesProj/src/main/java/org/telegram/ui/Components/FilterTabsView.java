@@ -2198,7 +2198,7 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
                 trueTabsWidth = allTabsWidth;
             }
             int prevWidth = additionalTabWidth;
-            additionalTabWidth = trueTabsWidth < width ? (width - trueTabsWidth) / tabs.size() : 0;
+            additionalTabWidth = trueTabsWidth < width ? (width - trueTabsWidth) / tabs.size() : extraTabWidth;
             if (prevWidth != additionalTabWidth) {
                 ignoreLayout = true;
                 if (localIconWidthsChanged) {
@@ -2209,20 +2209,7 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
                     adapter.notifyDataSetChanged();
                     listView.setItemAnimator(animator);
                 }
-                updateTabsWidths();
-                invalidated = false;
-            } else {
-                // Tabs without an "All Chats" tab still need their positions for the swipe indicator.
-                if (additionalTabWidth != extraTabWidth) {
-                    additionalTabWidth = extraTabWidth;
-                    ignoreLayout = true;
-                    RecyclerView.ItemAnimator animator = listView.getItemAnimator();
-                    listView.setItemAnimator(null);
-                    adapter.notifyDataSetChanged();
-                    listView.setItemAnimator(animator);
-                    ignoreLayout = false;
-                }
-                updateTabsWidths();
+                ignoreLayout = false;
             }
             localIconWidthsChanged = false;
             updateTabsWidths();

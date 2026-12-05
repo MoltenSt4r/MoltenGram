@@ -260,6 +260,8 @@
 <string name="PluginsStoreSettingsDeepSearchDesc">Искать по всей истории сообщений каналов при вводе запроса</string>
 <string name="PluginsStoreSettingsHideOld">Скрывать устаревшие версии</string>
 <string name="PluginsStoreSettingsHideOldDesc">Оставлять в списке только самую свежую версию каждого плагина</string>
+<string name="PluginsStoreSettingsShowClosedSource">Плагины с закрытым кодом</string>
+<string name="PluginsStoreSettingsShowClosedSourceDesc">Показывать в магазине плагины с закрытым исходным кодом (.eaf, .elyx)</string>
 <string name="PluginsStoreSettingsAutoUpdate">Проверять обновления плагинов</string>
 <string name="PluginsStoreSettingsAutoUpdateDesc">Автоматически проверять наличие новых версий установленных плагинов</string>
 <string name="PluginsStoreSettingsPageSize">Количество плагинов на страницу</string>
