@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="adaptive_bg_moltengram_aero_icon_background">#3ACAC5</color>
+    <color name="adaptive_bg_moltengram_altsquad_dark_icon_background">#1E222B</color>
+    <color name="adaptive_bg_moltengram_altsquad_icon_background">#F4F5F9</color>
+    <color name="adaptive_bg_moltengram_aqua_icon_background">#6CFEFF</color>
+    <color name="adaptive_bg_moltengram_blueprint_dark_icon_background">#1A2098</color>
+    <color name="adaptive_bg_moltengram_blueprint_light_icon_background">#747AE7</color>
+    <color name="adaptive_bg_moltengram_childhood_icon_background">#000000</color>
+    <color name="adaptive_bg_moltengram_coffee_icon_background">#301508</color>
+    <color name="adaptive_bg_moltengram_coffee_light_icon_background">#FFF5E6</color>
+    <color name="adaptive_bg_moltengram_damagedfile_icon_background">#000000</color>
+    <color name="adaptive_bg_moltengram_damagedfile_light_icon_background">#FFFFFF</color>
+    <color name="adaptive_bg_moltengram_dreams_icon_background">#126684</color>
+    <color name="adaptive_bg_moltengram_exteragram_dark_icon_background">#F3312F</color>
+    <color name="adaptive_bg_moltengram_exteragram_icon_background">#FEEBEC</color>
+    <color name="adaptive_bg_moltengram_google_icon_background">#FFFFFF</color>
+    <color name="adaptive_bg_moltengram_icon_background">#360E10</color>
+    <color name="adaptive_bg_moltengram_light_icon_background">#FFEDEC</color>
+    <color name="adaptive_bg_moltengram_magma_icon_background">#000000</color>
+    <color name="adaptive_bg_moltengram_mono_dark_icon_background">#000000</color>
+    <color name="adaptive_bg_moltengram_mono_light_icon_background">#FFFFFF</color>
+    <color name="adaptive_bg_moltengram_nothing_icon_background">#040000</color>
+    <color name="adaptive_bg_moltengram_nothing_light_icon_background">#FBFEFE</color>
+    <color name="adaptive_bg_moltengram_proton_icon_background">#FFFFFF</color>
+    <color name="adaptive_bg_moltengram_schizophrenia_icon_background">#F4B21A</color>
+    <color name="adaptive_bg_moltengram_winter_icon_background">#872D43</color>
+</resources>
