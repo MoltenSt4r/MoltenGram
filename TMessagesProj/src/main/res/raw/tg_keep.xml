@@ -1,2 +1,2 @@
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@array/android_wear_capabilities,@string/default_web_client_id" />
+    tools:keep="@array/android_wear_capabilities,@string/*,@plurals/*" />
