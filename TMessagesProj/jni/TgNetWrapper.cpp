@@ -548,7 +548,8 @@ void init(JNIEnv *env, jclass c, jint instanceNum, jint version, jint layer, jin
             static Delegate delegate;
             auto &manager = ConnectionsManager::getInstance(instanceNum);
             manager.setDelegate(&delegate);
-            initialized[instanceNum] = manager.init((uint32_t) version, layer, apiId, std::string(deviceModelStr), std::string(systemVersionStr), std::string(appVersionStr), std::string(langCodeStr), std::string(systemLangCodeStr), std::string(configPathStr), std::string(logPathStr), std::string(regIdStr), std::string(cFingerprintStr), std::string(installerIdStr), std::string(packageIdStr), timezoneOffset, userId, userPremium, true, enablePushConnection, hasNetwork, networkType, performanceClass);
+            manager.init((uint32_t) version, layer, apiId, std::string(deviceModelStr), std::string(systemVersionStr), std::string(appVersionStr), std::string(langCodeStr), std::string(systemLangCodeStr), std::string(configPathStr), std::string(logPathStr), std::string(regIdStr), std::string(cFingerprintStr), std::string(installerIdStr), std::string(packageIdStr), timezoneOffset, userId, userPremium, true, enablePushConnection, hasNetwork, networkType, performanceClass);
+            initialized[instanceNum] = true;
             if (!initialized[instanceNum]) {
                 jclass exception = env->FindClass("java/lang/IllegalStateException");
                 if (exception != nullptr) {
