@@ -55,6 +55,7 @@ import androidx.core.view.WindowInsetsAnimationCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import org.telegram.messenger.AndroidUtilities;
+import tw.nekomimi.nekogram.NekoConfig;
 import org.telegram.messenger.BuildConfig;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.NotificationCenter;
@@ -842,6 +843,9 @@ public abstract class AttachSheetDialog extends Dialog {
 
     /** A large screen (a tablet, an unfolded foldable): the sheet is a column narrower than the window. */
     public boolean isLargeScreen() {
+        if (NekoConfig.tabletMode.Int() != NekoConfig.TABLET_AUTO) {
+            return NekoConfig.tabletMode.Int() == NekoConfig.TABLET_ENABLE;
+        }
         return Math.min(windowWidth, windowHeight) >= dp(600);
     }
 

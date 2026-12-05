@@ -345,6 +345,7 @@ public class OpenExteraAppNavigationActivity extends BaseFragment {
             showChoice(getString(R.string.OETabletMode), tabletModes(),
                     NekoConfig.tabletMode.Int(), which -> {
                         NekoConfig.tabletMode.setConfigInt(which);
+                        AndroidUtilities.resetTabletFlag();
                         update();
                     });
             return;
