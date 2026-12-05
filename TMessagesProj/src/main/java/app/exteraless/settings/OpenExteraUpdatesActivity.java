@@ -146,7 +146,7 @@ public class OpenExteraUpdatesActivity extends BaseNekoSettingsActivity implemen
     private String getCurrentVersionString() {
         String curCommitShort = !TextUtils.isEmpty(BuildConfig.BUILD_COMMIT_ID) ?
                 (BuildConfig.BUILD_COMMIT_ID.length() > 7 ? BuildConfig.BUILD_COMMIT_ID.substring(0, 7) : BuildConfig.BUILD_COMMIT_ID) : "";
-        return "v" + BuildVars.BUILD_VERSION_STRING + (!TextUtils.isEmpty(curCommitShort) ? "-" + curCommitShort : "") + ("staging".equals(BuildConfig.BUILD_TYPE) ? " (Canary)" : "");
+        return "v" + BuildVars.BUILD_VERSION_STRING + (!TextUtils.isEmpty(curCommitShort) ? "-" + curCommitShort : "") + (!TextUtils.isEmpty(BuildVars.BUILD_CHANNEL) ? " (" + BuildVars.BUILD_CHANNEL + ")" : "");
     }
 
     private String getLastCheckString() {

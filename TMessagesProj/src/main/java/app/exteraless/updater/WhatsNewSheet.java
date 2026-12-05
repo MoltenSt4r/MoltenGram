@@ -455,8 +455,8 @@ public class WhatsNewSheet extends BottomSheet {
             sb.append(BuildVars.BUILD_CODENAME).append(" · ");
         }
         sb.append("v").append(BuildVars.BUILD_VERSION_STRING).append(" (").append(BuildConfig.VERSION_CODE).append(")");
-        if ("staging".equals(BuildConfig.BUILD_TYPE)) {
-            sb.append(" · Canary");
+        if (!TextUtils.isEmpty(BuildVars.BUILD_CHANNEL)) {
+            sb.append(" · ").append(BuildVars.BUILD_CHANNEL);
         }
         return sb.toString();
     }
@@ -501,11 +501,10 @@ public class WhatsNewSheet extends BottomSheet {
         String lang = LocaleController.getInstance().getCurrentLocaleInfo() != null
                 ? LocaleController.getInstance().getCurrentLocaleInfo().pluralLangCode : "en";
         boolean ru = "ru".equals(lang) || "uk".equals(lang) || "be".equals(lang);
-        boolean isCanary = "staging".equals(BuildConfig.BUILD_TYPE);
+        String channelSuffix = !TextUtils.isEmpty(BuildVars.BUILD_CHANNEL) ? (" · " + BuildVars.BUILD_CHANNEL) : "";
+        String verLabel = BuildVars.BUILD_VERSION_STRING + (!TextUtils.isEmpty(BuildVars.BUILD_CODENAME) ? (" " + BuildVars.BUILD_CODENAME) : "");
         if (ru) {
-            String header = isCanary
-                    ? "## 🔥 MoltenGram 13.3.1 Affogato · Canary\n"
-                    : "## ☕ MoltenGram 13.3.1 Affogato\n";
+            String header = "## 🔥 MoltenGram " + verLabel + channelSuffix + "\n";
             return header
                     + "- **База и AI:** Telegram **13.3.1** (слой 234), обновления MoltenGram (фазы 0–4), Gemini Nano и ИИ-диктовка, системное распознавание речи Android (STT), исправления для Android 17, устранение утечек памяти/OOM и настройка размера окна на десктопе — [Основные](tg://moltengram/general) и [Инструменты](tg://moltengram/tools)\n\n"
                     + "## 🎨 Интерфейс и оформление\n"
@@ -516,9 +515,7 @@ public class WhatsNewSheet extends BottomSheet {
                     + "## 🧩 Плагины и приватность\n"
                     + "- **SDK 1.4.6.5:** полная совместимость с SDK 1.4.6.5, усиление песочницы плагинов, а также исправления приватности ботов и карт Geo/OSM — [Плагины](tg://moltengram/plugins)";
         }
-        String header = isCanary
-                ? "## 🔥 MoltenGram 13.3.1 Affogato · Canary\n"
-                : "## ☕ MoltenGram 13.3.1 Affogato\n";
+        String header = "## 🔥 MoltenGram " + verLabel + channelSuffix + "\n";
         return header
                 + "- **Core & AI:** Telegram **13.3.1** (layer 234), MoltenGram Phases 0–4, Gemini Nano & Dictation AI, Android System STT, Android 17 fixes, memory/OOM leak fixes, and desktop window sizing — [General](tg://moltengram/general) and [Tools](tg://moltengram/tools)\n\n"
                 + "## 🎨 UI & Appearance\n"

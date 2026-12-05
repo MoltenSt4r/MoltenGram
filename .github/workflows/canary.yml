@@ -134,7 +134,7 @@ jobs:
           prerelease: true
           make_latest: false
           body: |
-            ## 🔥 MoltenGram 13.4.4 Affogato · Canary `#${{ github.run_number }}` (`${{ steps.release_meta.outputs.short_sha }}`)
+            ## 🔥 MoltenGram 13.4.4 Caramel · Canary `#${{ github.run_number }}` (`${{ steps.release_meta.outputs.short_sha }}`)
             - **Коммит / Commit:** [`${{ steps.release_meta.outputs.short_sha }}`](${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}) — ${{ github.event.head_commit.message }}
             - **База и AI / Core & AI:** Telegram **13.4.4** (layer 236), MoltenGram Phases 0–4, Gemini Nano & Dictation AI, Android System STT, исправления для Android 17, устранение утечек памяти/OOM и настройка размера окна на десктопе — [Основные](tg://moltengram/general) и [Инструменты](tg://moltengram/tools)
 

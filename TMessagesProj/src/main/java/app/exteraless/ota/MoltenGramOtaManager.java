@@ -722,7 +722,7 @@ public class MoltenGramOtaManager {
     }
 
     public static boolean isCurrentCanary() {
-        return "staging".equalsIgnoreCase(BuildConfig.BUILD_TYPE);
+        return "Canary".equalsIgnoreCase(BuildVars.BUILD_CHANNEL);
     }
 
     public static int extractBuildCode(String text) {

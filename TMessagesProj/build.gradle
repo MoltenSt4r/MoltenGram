@@ -54,8 +54,9 @@ def verCode = (explicitVerCode && explicitVerCode.toString().isInteger())
 
 def officialVer = APP_VERSION_NAME
 def officialCode = APP_VERSION_CODE
-def appCodename = (project.hasProperty('APP_CODENAME') ? APP_CODENAME : 'Affogato')
-def stagingCodename = (project.hasProperty('STAGING_CODENAME') ? project.property('STAGING_CODENAME').toString() : 'Affogato')
+def appCodename = (project.hasProperty('APP_CODENAME') ? APP_CODENAME : 'Caramel')
+def stagingCodename = (project.hasProperty('STAGING_CODENAME') ? project.property('STAGING_CODENAME').toString() : 'Caramel')
+def stagingChannel = (project.hasProperty('STAGING_CHANNEL') ? project.property('STAGING_CHANNEL').toString() : 'Canary')
 
 def keystorePwd = null
 def alias = null
@@ -228,6 +229,7 @@ android {
 
         buildConfigField 'String', 'BUILD_VERSION_STRING', '"' + APP_VERSION_NAME + '"'
         buildConfigField 'String', 'BUILD_CODENAME', '"' + appCodename + '"'
+        buildConfigField 'String', 'BUILD_CHANNEL', '""'
         buildConfigField 'String', 'BUILD_COMMIT_ID', '"' + shortCommit + '"'
         buildConfigField 'String', 'OFFICIAL_VERSION', '"' + officialVer + '"'
         buildConfigField 'int', 'OFFICIAL_VERSION_CODE', officialCode + ''
@@ -312,6 +314,7 @@ android {
             matchingFallbacks = ['release', 'staging', 'debug']
             signingConfig = hasReleaseKeystore ? signingConfigs.release : signingConfigs.debug
             buildConfigField 'String', 'BUILD_CODENAME', '"' + stagingCodename + '"'
+            buildConfigField 'String', 'BUILD_CHANNEL', '"' + stagingChannel + '"'
         }
 
         release {
@@ -323,7 +326,8 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             matchingFallbacks = ['release', 'staging', 'debug']
             signingConfig = hasReleaseKeystore ? signingConfigs.release : signingConfigs.debug
-            buildConfigField 'String', 'BUILD_CODENAME', '"Affogato"' // v13.2.2
+            buildConfigField 'String', 'BUILD_CODENAME', '"Caramel"' // v13.4.4
+            buildConfigField 'String', 'BUILD_CHANNEL', '""'
         }
     }
 

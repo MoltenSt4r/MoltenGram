@@ -104,11 +104,11 @@ jobs:
           export BUILD_TIMESTAMP=$(date +%s)
           echo "build_timestamp=$BUILD_TIMESTAMP" >> "$GITHUB_OUTPUT"
           export NATIVE_TARGET=arm64-v8a
-          ./gradlew TMessagesProj:assembleStaging -PSTAGING_CODENAME=Lemon
+          ./gradlew TMessagesProj:assembleStaging -PSTAGING_CODENAME=Caramel -PSTAGING_CHANNEL=Beta
       - name: Upload arm64-v8a Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: Beta-Lemon
+          name: Beta-Caramel
           path: |
             TMessagesProj/build/outputs/apk/staging/*.apk
 
@@ -116,13 +116,13 @@ jobs:
         uses: softprops/action-gh-release@v2
         if: ${{ success() && !contains(github.event.head_commit.message, '[skip publish]') }}
         with:
-          tag_name: v13.2.1-beta-lemon
+          tag_name: v13.4.4-beta-caramel
           target_commitish: ${{ github.sha }}
-          name: MoltenGram v13.2.1 Beta «Lemon»
+          name: MoltenGram v13.4.4 Beta «Caramel»
           prerelease: true
           make_latest: false
           generate_release_notes: true
           body: |
-            ### ✨ MoltenGram v13.2.1 Beta «Lemon»
+            ### ✨ MoltenGram v13.4.4 Beta «Caramel»
           files: |
             TMessagesProj/build/outputs/apk/staging/*.apk

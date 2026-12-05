@@ -115,15 +115,15 @@ public class AboutHeaderCell extends LinearLayout {
         logo.setOnClickListener(listener);
     }
 
-    /** "Affogato · 13.3.1" (или с " · Canary" для staging-сборок). */
+    /** "Caramel · 13.4.4" (или с " · Beta" / " · Canary" для staging-сборок). */
     public static String buildVersionString() {
         StringBuilder sb = new StringBuilder();
         if (!TextUtils.isEmpty(BuildVars.BUILD_CODENAME)) {
             sb.append(BuildVars.BUILD_CODENAME).append(" · ");
         }
         sb.append(BuildVars.BUILD_VERSION_STRING);
-        if ("staging".equals(BuildConfig.BUILD_TYPE)) {
-            sb.append(" · Canary");
+        if (!TextUtils.isEmpty(BuildVars.BUILD_CHANNEL)) {
+            sb.append(" · ").append(BuildVars.BUILD_CHANNEL);
         }
         return sb.toString();
     }
