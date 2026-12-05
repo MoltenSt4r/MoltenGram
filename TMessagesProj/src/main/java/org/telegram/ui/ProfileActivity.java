@@ -12477,9 +12477,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     nameTextView.setRightDrawable(null);
                     nameTextViewRightDrawableContentDescription = null;
                 }
-                if (leftIcon == null && currentEncryptedChat == null && user.bot_verification_icon != 0) {
+                long userBotVerifIcon = DialogObject.getBotVerificationIcon(user);
+                if (leftIcon == null && currentEncryptedChat == null && userBotVerifIcon != 0) {
                     nameTextView.setLeftDrawableOutside(true);
-                    leftIcon = getBotVerificationDrawable(user.bot_verification_icon, false);
+                    leftIcon = getBotVerificationDrawable(userBotVerifIcon, false);
                 } else {
                     nameTextView.setLeftDrawableOutside(false);
                 }
@@ -12758,9 +12759,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 } else {
                     nameTextView.setRightDrawable(null);
                 }
-                if (chat.bot_verification_icon != 0) {
+                long chatBotVerifIcon = DialogObject.getBotVerificationIcon(chat);
+                if (chatBotVerifIcon != 0) {
                     nameTextView.setLeftDrawableOutside(true);
-                    nameTextView.setLeftDrawable(getBotVerificationDrawable(chat.bot_verification_icon, false));
+                    nameTextView.setLeftDrawable(getBotVerificationDrawable(chatBotVerifIcon, false));
                 } else {
                     nameTextView.setLeftDrawable(null);
                 }
@@ -17763,7 +17765,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     private void updateEditColorIcon() {
         if (getContext() == null || editColorItem == null) return;
-        if (getUserConfig().isPremiumOrLocal()) {
+        if (getUserConfig().isPremiumOrLocal() || app.exteraless.chats.CustomEmojiStatusHelper.isEnabled()) {
             editColorItem.setIcon(R.drawable.menu_profile_colors);
         } else {
             Drawable icon = ContextCompat.getDrawable(getContext(), R.drawable.menu_profile_colors_locked);

@@ -2950,6 +2950,7 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
                 surfaceView.setSecure(!allowScreenshots);
             }
             if (liveView != null) {
+                if (app.exteraless.general.GeneralConfig.allowScreenshots.Bool()) allowScreenshots = true;
                 liveView.setSecure(!allowScreenshots);
             }
             if (ATTACH_TO_FRAGMENT) {

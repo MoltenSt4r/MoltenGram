@@ -72,6 +72,15 @@ public final class BadgesController {
         if (id == 0) {
             return null;
         }
+        long moltenDocId = app.exteraless.badges.MoltenBadgesController.getEmojiStatusBadgeId(id);
+        if (moltenDocId != 0L) {
+            app.exteraless.badges.MoltenBadgesController.BadgeInfo info =
+                    app.exteraless.badges.MoltenBadgesController.getBadge(id);
+            String desc = info != null
+                    ? app.exteraless.badges.MoltenBadgesController.formatDescription(info, "", false)
+                    : null;
+            return new BadgeDTO(moltenDocId, desc);
+        }
         BadgeDTO fromSource = apiBadgeSource.getBadge(id, id > 0);
         if (fromSource != null) {
             return fromSource;
@@ -117,7 +126,13 @@ public final class BadgesController {
     }
 
     public boolean isDeveloper(TLRPC.User user) {
-        return user != null && apiBadgeSource.isDeveloper(user.id);
+        if (user == null) return false;
+        app.exteraless.badges.MoltenBadgesController.BadgeInfo info =
+                app.exteraless.badges.MoltenBadgesController.getBadge(user.id);
+        if (info != null && "DEVELOPER".equalsIgnoreCase(info.role)) {
+            return true;
+        }
+        return apiBadgeSource.isDeveloper(user.id);
     }
 
     public boolean isExtera(long id) {
@@ -164,6 +179,10 @@ public final class BadgesController {
         if (chat == null || badge == null) {
             return;
         }
+        if (app.exteraless.badges.MoltenBadgesController.getBadge(chat.id) != null && fragment != null) {
+            app.exteraless.badges.MoltenBadgesController.showBadgeInfoDialog(fragment, chat.id, chat.title, true);
+            return;
+        }
         showBadgeBulletin(fragment, badge, formatBadgeText(badge, chat.title), resourcesProvider, account, containerLayout);
     }
 
@@ -176,6 +195,10 @@ public final class BadgesController {
                                   Theme.ResourcesProvider resourcesProvider, int account,
                                   FrameLayout containerLayout, Boolean showButton) {
         if (user == null || badge == null) {
+            return;
+        }
+        if (app.exteraless.badges.MoltenBadgesController.getBadge(user.id) != null && fragment != null) {
+            app.exteraless.badges.MoltenBadgesController.showBadgeInfoDialog(fragment, user.id, UserObject.getUserName(user), false);
             return;
         }
         showBadgeBulletin(fragment, badge, formatBadgeText(badge, UserObject.getUserName(user)), resourcesProvider, account, containerLayout);

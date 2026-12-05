@@ -48,6 +48,15 @@ object GeneralConfig {
     @JvmField
     val botPrivacyUserId = addConfig("OEGeneralBotPrivacyUserId", ConfigItem.configTypeLong, 0L)
 
+    @JvmField
+    val allowScreenshots = addConfig("OEGeneralAllowScreenshots", ConfigItem.configTypeBool, true)
+
+    @JvmField
+    val moltenBadgesEnabled = addConfig("OEGeneralMoltenBadgesEnabled", ConfigItem.configTypeBool, true)
+
+    @JvmField
+    val moltenBadgesDisplayMode = addConfig("OEGeneralMoltenBadgesDisplayMode", ConfigItem.configTypeInt, 0)
+
     /**
      * «Download Speed Boost» — трёхпозиционный выбор (0: обычный, 1: быстрый,
      * 2: максимальный). Применяется в FileLoadOperation.updateParams: уровень 2

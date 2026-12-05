@@ -1617,15 +1617,18 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         } else if (chat.fake) {
                             drawScam = 2;
                             Theme.dialogs_fakeDrawable.checkText();
-                        } else if (DialogObject.getEmojiStatusDocumentId(chat.emoji_status) != 0) {
+                        } else if (DialogObject.getEmojiStatusDocumentId(chat.emoji_status) != 0 || app.exteraless.badges.MoltenBadgesController.getEmojiStatusBadgeId(chat.id) != 0) {
+                            long chatBadgeDoc = DialogObject.getEmojiStatusDocumentId(chat.emoji_status);
+                            if (chatBadgeDoc == 0) chatBadgeDoc = app.exteraless.badges.MoltenBadgesController.getEmojiStatusBadgeId(chat.id);
                             drawPremium = true;
                             nameLayoutEllipsizeByGradient = true;
                             emojiStatus.center = LocaleController.isRTL;
-                            emojiStatus.set(DialogObject.getEmojiStatusDocumentId(chat.emoji_status), false);
+                            emojiStatus.set(chatBadgeDoc, false);
                             emojiStatus.setParticles(DialogObject.isEmojiStatusCollectible(chat.emoji_status), false);
+                            drawBotVerified = !forbidVerified && DialogObject.getBotVerificationIcon(chat) != 0;
                         } else {
                             drawVerified = !forbidVerified && chat.verified;
-                            drawBotVerified = !forbidVerified && chat.bot_verification_icon != 0;
+                            drawBotVerified = !forbidVerified && DialogObject.getBotVerificationIcon(chat) != 0;
                         }
                     } else if (user != null) {
                         dialogBotVerificationIcon = DialogObject.getBotVerificationIcon(user);
@@ -1640,11 +1643,15 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                             Theme.dialogs_spamDrawable.checkText();
                         } else {
                             drawVerified = !forbidVerified && user.verified;
-                            drawBotVerified = !forbidVerified && !UserObject.isUserSelf(user) && user.bot_verification_icon != 0;
+                            drawBotVerified = !forbidVerified && !UserObject.isUserSelf(user) && DialogObject.getBotVerificationIcon(user) != 0;
                         }
-                        drawPremium = drawScam != DRAW_SCAM_SPAM && (MessagesController.getInstance(currentAccount).isPremiumUser(user) || UserObject.getEmojiStatusDocumentId(user) != null) && UserConfig.getInstance(currentAccount).clientUserId != user.id && user.id != 0;
+                        long moltenUserBadgeId = app.exteraless.badges.MoltenBadgesController.getEmojiStatusBadgeId(user.id);
+                        drawPremium = drawScam != DRAW_SCAM_SPAM && (MessagesController.getInstance(currentAccount).isPremiumUser(user) || UserObject.getEmojiStatusDocumentId(user) != null || moltenUserBadgeId != 0) && UserConfig.getInstance(currentAccount).clientUserId != user.id && user.id != 0;
                         if (drawPremium) {
                             Long emojiStatusId = UserObject.getEmojiStatusDocumentId(user);
+                            if ((emojiStatusId == null || emojiStatusId == 0) && moltenUserBadgeId != 0) {
+                                emojiStatusId = moltenUserBadgeId;
+                            }
                             emojiStatus.center = LocaleController.isRTL;
                             if (emojiStatusId != null) {
                                 nameLayoutEllipsizeByGradient = true;

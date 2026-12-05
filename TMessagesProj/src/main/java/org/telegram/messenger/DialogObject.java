@@ -499,9 +499,13 @@ public class DialogObject {
 
     public static long getBotVerificationIcon(TLObject object) {
         if (object instanceof TLRPC.User) {
-            return ((TLRPC.User) object).bot_verification_icon;
+            TLRPC.User u = (TLRPC.User) object;
+            if (u.bot_verification_icon != 0) return u.bot_verification_icon;
+            return app.exteraless.badges.MoltenBadgesController.getVerificationBadgeId(u.id);
         } else if (object instanceof TLRPC.Chat) {
-            return ((TLRPC.Chat) object).bot_verification_icon;
+            TLRPC.Chat c = (TLRPC.Chat) object;
+            if (c.bot_verification_icon != 0) return c.bot_verification_icon;
+            return app.exteraless.badges.MoltenBadgesController.getVerificationBadgeId(c.id);
         } else {
             return 0;
         }

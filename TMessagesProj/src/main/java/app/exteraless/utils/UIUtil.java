@@ -195,10 +195,14 @@ public final class UIUtil {
             case FAB_COLOR_MONET_SURFACE:
                 return app.exteraless.appearance.AppearanceConfig.resolveThemeToken("on_surface", defaultIconColor);
             case FAB_COLOR_DEFAULT: {
-                if (defaultIconColor != 0) {
-                    return defaultIconColor;
-                }
                 int defaultBg = org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_featuredStickers_addButton);
+                if (defaultIconColor != 0) {
+                    double contrast = androidx.core.graphics.ColorUtils.calculateContrast(
+                            defaultIconColor | 0xFF000000, defaultBg | 0xFF000000);
+                    if (contrast >= 3.0) {
+                        return defaultIconColor;
+                    }
+                }
                 return getOnAccentColor(defaultBg);
             }
             default: {
