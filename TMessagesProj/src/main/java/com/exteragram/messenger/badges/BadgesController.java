@@ -179,8 +179,8 @@ public final class BadgesController {
         if (chat == null || badge == null) {
             return;
         }
-        if (app.exteraless.badges.MoltenBadgesController.getBadge(chat.id) != null && fragment != null) {
-            app.exteraless.badges.MoltenBadgesController.showBadgeInfoDialog(fragment, chat.id, chat.title, true);
+        if (app.exteraless.badges.MoltenBadgesController.getBadge(chat.id) != null) {
+            showMoltenBadgeBulletin(fragment, badge, chat.id, chat.title, true, resourcesProvider, account, containerLayout);
             return;
         }
         showBadgeBulletin(fragment, badge, formatBadgeText(badge, chat.title), resourcesProvider, account, containerLayout);
@@ -197,11 +197,46 @@ public final class BadgesController {
         if (user == null || badge == null) {
             return;
         }
-        if (app.exteraless.badges.MoltenBadgesController.getBadge(user.id) != null && fragment != null) {
-            app.exteraless.badges.MoltenBadgesController.showBadgeInfoDialog(fragment, user.id, UserObject.getUserName(user), false);
+        if (app.exteraless.badges.MoltenBadgesController.getBadge(user.id) != null) {
+            showMoltenBadgeBulletin(fragment, badge, user.id, UserObject.getUserName(user), false, resourcesProvider, account, containerLayout);
             return;
         }
         showBadgeBulletin(fragment, badge, formatBadgeText(badge, UserObject.getUserName(user)), resourcesProvider, account, containerLayout);
+    }
+
+    private void showMoltenBadgeBulletin(BaseFragment fragment, BadgeDTO badge, long id, String name, boolean isChat,
+                                         Theme.ResourcesProvider resourcesProvider, int account,
+                                         FrameLayout containerLayout) {
+        app.exteraless.badges.MoltenBadgesController.BadgeInfo info =
+                app.exteraless.badges.MoltenBadgesController.getBadge(id);
+        CharSequence text = info != null
+                ? app.exteraless.badges.MoltenBadgesController.formatDescription(info, name, isChat)
+                : formatBadgeText(badge, name);
+        BulletinFactory factory = containerLayout != null
+                ? BulletinFactory.of(containerLayout, resourcesProvider)
+                : BulletinFactory.of(fragment);
+        if (factory == null) {
+            return;
+        }
+        TLRPC.Document doc = AnimatedEmojiDrawable.findDocument(account, badge.getDocumentId());
+        Runnable openRegistry = () -> {
+            android.content.Context ctx = fragment != null ? fragment.getParentActivity() : null;
+            if (ctx == null && containerLayout != null) {
+                ctx = containerLayout.getContext();
+            }
+            if (ctx != null) {
+                org.telegram.messenger.browser.Browser.openUrl(ctx, app.exteraless.badges.MoltenBadgesController.REGISTRY_HTML_URL);
+            }
+        };
+        if (doc != null) {
+            factory.createEmojiBulletin(doc, text, "Реестр", openRegistry)
+                    .wrapContent()
+                    .show();
+        } else {
+            factory.createEmojiBulletin(badge.getDocumentId(), text.toString(), "AltSquad/MoltenGram-Badges")
+                    .wrapContent()
+                    .show();
+        }
     }
 
     public void showBadgeBulletin(BaseFragment fragment, TLRPC.User user,

@@ -1236,8 +1236,21 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         Drawable primaryDrawable;
         Drawable secondaryDrawable = null;
         long emojiStatusId = DialogObject.getEmojiStatusDocumentId(emojiStatus);
+        boolean isMoltenBadge = false;
+        if (emojiStatusId == 0 && parentFragment != null) {
+            TLRPC.Chat currentChat = parentFragment.getCurrentChat();
+            TLRPC.User currentUser = parentFragment.getCurrentUser();
+            long moltenId = currentChat != null
+                    ? app.exteraless.badges.MoltenBadgesController.getEmojiStatusBadgeId(currentChat.id)
+                    : (currentUser != null ? app.exteraless.badges.MoltenBadgesController.getEmojiStatusBadgeId(currentUser.id) : 0L);
+            if (moltenId != 0L) {
+                emojiStatusId = moltenId;
+                isMoltenBadge = true;
+            }
+        }
         if (emojiStatusId != 0) {
             emojiStatusDrawable.set(emojiStatusId, animated);
+            emojiStatusDrawable.setParticles(DialogObject.isEmojiStatusCollectible(emojiStatus) || isMoltenBadge, animated);
             emojiStatusDrawable.setColor(getThemedColor(Theme.key_profile_verifiedBackground));
             primaryDrawable = emojiStatusDrawable;
             rightDrawableContentDescription = getString(R.string.AccDescrPremium);
@@ -1248,6 +1261,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             emojiStatusDefaultDrawable = ContextCompat.getDrawable(ApplicationLoader.applicationContext, R.drawable.msg_premium_liststar).mutate();
             ThemeBind.drawableColorFilter(this, emojiStatusDefaultDrawable, Theme.key_profile_verifiedBackground, resourcesProvider, PorterDuff.Mode.MULTIPLY);
             emojiStatusDrawable.set(emojiStatusDefaultDrawable, animated);
+            emojiStatusDrawable.setParticles(false, animated);
             emojiStatusDrawable.setColor(getThemedColor(Theme.key_profile_verifiedBackground));
             primaryDrawable = emojiStatusDrawable;
             rightDrawableContentDescription = getString(R.string.AccDescrPremium);

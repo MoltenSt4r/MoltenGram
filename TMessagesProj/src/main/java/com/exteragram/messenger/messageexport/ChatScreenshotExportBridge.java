@@ -85,6 +85,10 @@ public final class ChatScreenshotExportBridge {
         }
     }
 
+    public static void onMediaStoreScreenshot() {
+        onScreenCaptured();
+    }
+
     private static void onScreenCaptured() {
         long now = SystemClock.elapsedRealtime();
         if (now - lastEventTime < DEDUP_MS) {

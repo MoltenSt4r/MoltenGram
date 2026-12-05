@@ -815,24 +815,38 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
         Long userDocId = user != null ? UserObject.getEmojiStatusDocumentId(user) : null;
         if (isSpamMarked(user)) {
             statusDrawable.set((Drawable) null, animated);
+            statusDrawable.setParticles(false, animated);
             statusDrawable.setColor(Theme.getColor(Theme.key_chats_verifiedBackground, resourcesProvider));
         } else if (allowEmojiStatus && verified) {
             statusDrawable.set(new CombinedDrawable(Theme.dialogs_verifiedDrawable, Theme.dialogs_verifiedCheckDrawable, 0, 0), animated);
+            statusDrawable.setParticles(false, animated);
             statusDrawable.setColor(null);
         } else if (allowEmojiStatus && user != null && !savedMessages && userDocId != null && userDocId != 0) {
             statusDrawable.set(userDocId, animated);
+            statusDrawable.setParticles(UserObject.isEmojiStatusCollectible(user), animated);
             statusDrawable.setColor(Theme.getColor(Theme.key_chats_verifiedBackground, resourcesProvider));
         } else if (allowEmojiStatus && user != null && !savedMessages && DialogObject.getEmojiStatusDocumentId(user.emoji_status) != 0) {
             statusDrawable.set(DialogObject.getEmojiStatusDocumentId(user.emoji_status), animated);
+            statusDrawable.setParticles(UserObject.isEmojiStatusCollectible(user), animated);
             statusDrawable.setColor(Theme.getColor(Theme.key_chats_verifiedBackground, resourcesProvider));
         } else if (allowEmojiStatus && chat != null && !savedMessages && DialogObject.getEmojiStatusDocumentId(chat.emoji_status) != 0) {
             statusDrawable.set(DialogObject.getEmojiStatusDocumentId(chat.emoji_status), animated);
+            statusDrawable.setParticles(DialogObject.isEmojiStatusCollectible(chat.emoji_status), animated);
+            statusDrawable.setColor(Theme.getColor(Theme.key_chats_verifiedBackground, resourcesProvider));
+        } else if (allowEmojiStatus && !savedMessages && ((user != null && app.exteraless.badges.MoltenBadgesController.getEmojiStatusBadgeId(user.id) != 0L) || (chat != null && app.exteraless.badges.MoltenBadgesController.getEmojiStatusBadgeId(chat.id) != 0L))) {
+            long moltenDoc = user != null
+                    ? app.exteraless.badges.MoltenBadgesController.getEmojiStatusBadgeId(user.id)
+                    : app.exteraless.badges.MoltenBadgesController.getEmojiStatusBadgeId(chat.id);
+            statusDrawable.set(moltenDoc, animated);
+            statusDrawable.setParticles(true, animated);
             statusDrawable.setColor(Theme.getColor(Theme.key_chats_verifiedBackground, resourcesProvider));
         } else if (allowEmojiStatus && user != null && !savedMessages && MessagesController.getInstance(currentAccount).isPremiumUser(user)) {
             statusDrawable.set(PremiumGradient.getInstance().premiumStarDrawableMini, animated);
+            statusDrawable.setParticles(false, animated);
             statusDrawable.setColor(Theme.getColor(Theme.key_chats_verifiedBackground, resourcesProvider));
         } else {
             statusDrawable.set((Drawable) null, animated);
+            statusDrawable.setParticles(false, animated);
             statusDrawable.setColor(Theme.getColor(Theme.key_chats_verifiedBackground, resourcesProvider));
         }
         long botVerificationIcon = 0;

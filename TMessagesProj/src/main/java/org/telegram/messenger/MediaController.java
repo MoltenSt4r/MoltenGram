@@ -1920,6 +1920,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 AndroidUtilities.runOnUIThread(() -> {
                     NotificationCenter.getInstance(lastChatAccount).postNotificationName(NotificationCenter.screenshotTook);
                     checkScreenshots(screenshotDates);
+                    com.exteragram.messenger.messageexport.ChatScreenshotExportBridge.onMediaStoreScreenshot();
                 });
             }
         } catch (Exception e) {

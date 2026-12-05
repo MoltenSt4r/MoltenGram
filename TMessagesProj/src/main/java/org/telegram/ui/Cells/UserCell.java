@@ -706,13 +706,21 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
             nameTextView.setLeftDrawable(botVerification);
         }
         Long userDocId = currentUser != null ? UserObject.getEmojiStatusDocumentId(currentUser) : null;
-        if (currentUser != null && (MessagesController.getInstance(currentAccount).isPremiumUser(currentUser) || userDocId != null) && !MessagesController.getInstance(currentAccount).premiumFeaturesBlocked()) {
+        long moltenUserDoc = currentUser != null ? app.exteraless.badges.MoltenBadgesController.getEmojiStatusBadgeId(currentUser.id) : 0L;
+        if (currentUser != null && (MessagesController.getInstance(currentAccount).isPremiumUser(currentUser) || userDocId != null || moltenUserDoc != 0L) && !MessagesController.getInstance(currentAccount).premiumFeaturesBlocked()) {
             if (userDocId != null && userDocId != 0) {
                 emojiStatus.set(userDocId, false);
+                emojiStatus.setParticles(UserObject.isEmojiStatusCollectible(currentUser), false);
                 emojiStatus.setColor(Theme.getColor(Theme.key_chats_verifiedBackground, resourcesProvider));
                 nameTextView.setRightDrawable(emojiStatus);
             } else if (DialogObject.getEmojiStatusDocumentId(currentUser.emoji_status) != 0) {
                 emojiStatus.set(DialogObject.getEmojiStatusDocumentId(currentUser.emoji_status), false);
+                emojiStatus.setParticles(UserObject.isEmojiStatusCollectible(currentUser), false);
+                emojiStatus.setColor(Theme.getColor(Theme.key_chats_verifiedBackground, resourcesProvider));
+                nameTextView.setRightDrawable(emojiStatus);
+            } else if (moltenUserDoc != 0L) {
+                emojiStatus.set(moltenUserDoc, false);
+                emojiStatus.setParticles(true, false);
                 emojiStatus.setColor(Theme.getColor(Theme.key_chats_verifiedBackground, resourcesProvider));
                 nameTextView.setRightDrawable(emojiStatus);
             } else {
