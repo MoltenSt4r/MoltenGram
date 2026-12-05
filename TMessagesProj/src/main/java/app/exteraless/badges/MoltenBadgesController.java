@@ -434,6 +434,22 @@ public final class MoltenBadgesController {
         // Seed built-in fallback entry so developer badge works even offline on first launch
         badgesMap.put(8451302032L, new BadgeInfo(
                 8451302032L, "USER", "DEVELOPER", 2, 0L, "{name} — разработчик MoltenGram", 1));
+        badgesMap.put(8673163423L, new BadgeInfo(
+                8673163423L, "USER", "DEVELOPER", 2, 0L, "{name} — разработчик MoltenGram", 2));
+        badgesMap.put(3901438388L, new BadgeInfo(
+                3901438388L, "CHANNEL", "OFFICIAL", 1, 0L, "{name} — официальный канал MoltenGram", 0));
+        badgesMap.put(3874815541L, new BadgeInfo(
+                3874815541L, "CHANNEL", "OFFICIAL", 1, 0L, "{name} — официальный чат MoltenGram", 0));
+        badgesMap.put(5774929090L, new BadgeInfo(
+                5774929090L, "CHANNEL", "OFFICIAL", 1, 0L, "{name} — официальный канал AltSquad", 0));
+        badgesMap.put(8877945448L, new BadgeInfo(
+                8877945448L, "USER", "OFFICIAL", 1, 0L, "{name} — официальный бот техподдержки MoltenGram", 0));
+        badgesMap.put(8688424653L, new BadgeInfo(
+                8688424653L, "USER", "OFFICIAL", 1, 0L, "{name} — официальный бот облачного хранилища MoltenGram", 0));
+        badgesMap.put(5923660205L, new BadgeInfo(
+                5923660205L, "USER", "SUPPORTER", 5, 0L, "{name} поддерживает MoltenGram", 1));
+        badgesMap.put(8639261352L, new BadgeInfo(
+                8639261352L, "USER", "SUPPORTER", 5, 0L, "{name} поддерживает MoltenGram", 2));
 
         SharedPreferences prefs = getPrefs();
         if (prefs == null) return;

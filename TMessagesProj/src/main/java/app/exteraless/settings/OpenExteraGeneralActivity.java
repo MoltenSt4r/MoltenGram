@@ -464,16 +464,14 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
 
         if (position == moltenBadgesModeRow) {
             String[] modes = new String[]{"После имени", "До имени", "Оба"};
-            int cur = app.exteraless.badges.MoltenBadgesController.getDisplayMode();
             AlertDialog.Builder b = new AlertDialog.Builder(getParentActivity(), getResourceProvider());
             b.setTitle("Позиция бейджа");
-            b.setSingleChoiceItems(modes, cur, (d, which) -> {
+            b.setItems(modes, (d, which) -> {
                 GeneralConfig.moltenBadgesDisplayMode.setConfigInt(which);
                 app.exteraless.badges.MoltenBadgesController.notifyAllAccountsUiRefresh();
                 if (listAdapter != null && moltenBadgesModeRow >= 0) {
                     listAdapter.notifyItemChanged(moltenBadgesModeRow);
                 }
-                d.dismiss();
             });
             b.setNegativeButton(getString(R.string.Cancel), null);
             showDialog(b.create());
